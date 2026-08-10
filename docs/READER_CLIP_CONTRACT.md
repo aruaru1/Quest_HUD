@@ -1,6 +1,6 @@
 # ReaderClip local handoff contract
 
-Quest HUD accepts a user-initiated Android `ACTION_SEND` intent with MIME type `text/plain`. A DeX companion should target the Quest HUD package explicitly so selected text stays on the device and is not exposed to an unintended share target.
+Quest HUD accepts a user-initiated Android `ACTION_SEND` intent with MIME type `text/plain`. When both APKs run on the same Android device, the DeX companion targets the Quest HUD package explicitly so selected text is not exposed to an unintended share target.
 
 ## Intent fields
 
@@ -32,6 +32,8 @@ val handoff = Intent(Intent.ACTION_SEND).apply {
 startActivity(handoff)
 ```
 
-The sender must obtain the text through an explicit user selection. It must not harvest a full page automatically. Quest HUD keeps the received clip in memory, opens Reader mode, and provides an explicit return to Quest mode.
+The sender must obtain the text through an explicit user selection. It must not harvest a full page automatically. Quest HUD validates the share in a transient, no-history activity, transfers the clip once through process memory, and removes that share task. The long-lived Quest HUD task is opened with a text-free internal action. Quest HUD then keeps the received clip in memory, opens Reader mode, and provides an explicit return to Quest mode.
 
-The bundled DeX companion first receives a standard `text/plain` share into an editable review screen. It sends the package-targeted intent above only after the user confirms the draft with **Send to Quest HUD**.
+The bundled DeX companion first receives a standard `text/plain` share through the same transient-task pattern and presents the in-memory draft in an editable review screen. It sends the package-targeted intent above only after the user confirms the draft with **Send to Quest HUD**.
+
+This intent contract does not cross physical devices. A future DeX-to-XR transport must carry the same validated fields after explicit pairing and must reconstruct this local intent only on the receiving headset.

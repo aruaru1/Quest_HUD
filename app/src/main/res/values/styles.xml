@@ -7,4 +7,11 @@
         <item name="android:colorAccent">#70F7C2</item>
         <item name="android:windowBackground">@android:color/transparent</item>
     </style>
+
+    <style name="Theme.QuestHUD.ShareReceiver" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorAccent">#70F7C2</item>
+    </style>
 </resources>

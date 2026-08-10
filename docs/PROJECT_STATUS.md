@@ -11,7 +11,8 @@ This is the live status entrypoint for Quest HUD. Verify it against the current 
 - Existing local root: `C:\Users\ks\CLOUD\Projects\Quest_HUD`
 - GitHub: [aruaru1/Quest_HUD](https://github.com/aruaru1/Quest_HUD) — private
 - Android application ID: `com.aruaru.questhud`
-- Functional baseline: `59f7d94` (`Integrate Conversation Mode foundation (#27)`)
+- Functional baseline: `aff982d` (`Add scripted Conversation Mode UI (#29)`)
+- Conversation Mode scripted UI baseline: `aff982d` (`Add scripted Conversation Mode UI (#29)`)
 - Conversation Mode foundation baseline: `59f7d94` (`Integrate Conversation Mode foundation (#27)`)
 - ReaderClip receiver baseline: `29760d2` (`Add local ReaderClip handoff (#21)`)
 - Spatial Reader integration baseline: `20524b3` (`Integrate spatial reader mode (#17)`)
@@ -20,8 +21,9 @@ Do not create a second source directory to register the Codex project. The saved
 
 ## Repository state at verification
 
-- `main` and `origin/main` matched at `59f7d94` after Conversation Mode foundation PR #27 merged.
-- Android CI passed for PR #27 and its merge commit on `main`; the same test, lint, and assemble gates run on future changes.
+- `main` and `origin/main` matched at `aff982d` after scripted Conversation Mode UI PR #29 merged.
+- Android CI passed for PR #29 and its merge commit on `main`; the same test, lint, and assemble gates run on future changes.
+- The scripted UI branch passed unit tests, lint, debug assembly, a launcher smoke test, and all five existing Quest HUD/DeX connected intent tests on the Android XR AVD.
 - `Creation_Application` remains a separate private repository at commit `a48535b`.
 - `Creation_Application` has user-owned untracked `AGENTS.md`, `docs/`, and `tools/`; they are outside this repository's scope and must not be moved or deleted.
 

@@ -34,6 +34,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":conversation-core"))
     implementation(project(":reader-clip-contract"))
     implementation(project(":spatial-reader"))
     val composeBom = platform("androidx.compose:compose-bom:2026.06.00")

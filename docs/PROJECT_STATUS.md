@@ -77,6 +77,17 @@ Do not create a second source directory to register the Codex project. The saved
 - evidence-bound action candidates that require explicit acceptance and a Quest/Calendar/Tasks target before export
 - provider ports for speech recognition, live translation, post-processing, and approved action publishing
 
+### Conversation Mode scripted UI
+
+- Quest HUD entry action and an exclusive 2D Conversation experience
+- setup with a manual participant label and explicit scripted-provider disclosure
+- listening, pause/resume, capture-ended processing, and review states backed by `conversation-core`
+- fixed Japanese utterances with provisional Korean translations and a deterministic full-context correction pass
+- corrected translations, summary, decisions, and evidence-bound action candidates
+- explicit Quest/Calendar/Tasks approval choices that remain review-only and perform no publication
+- collapsed peripheral Quest handles and reward suppression while Conversation Mode is active
+- no microphone, contacts, camera, network provider, persistence, or external write behavior
+
 ## Partial or prototype-only
 
 - Reader uses local sample paragraphs when opened from the HUD; shared clips can replace them for the active session.
@@ -86,7 +97,7 @@ Do not create a second source directory to register the Codex project. The saved
 - DeX companion layout, keyboard send action, and the same-device two-APK handoff were validated on an Android XR AVD.
 - Five sender/receiver contract and manifest-routing instrumentation tests pass on the Android XR AVD.
 - A package-targeted Android intent cannot reach a separate XR headset; physical cross-device transfer needs an additional reviewed transport.
-- Conversation Mode currently has a tested domain foundation and architecture only; no microphone, translation model, post-processor, 2D conversation UI, XR panel, contact picker, persistence, or action publisher is connected.
+- Conversation Mode has a tested core and scripted 2D flow. Its recognizer, translations, and post-processing are deterministic fakes; no microphone, ML model, XR panel, contact picker, persistence, or action publisher is connected.
 
 ## Not implemented
 
@@ -96,7 +107,7 @@ Do not create a second source directory to register the Codex project. The saved
 - background synchronization, offline queue, or project backend
 - Play Store or other production deployment
 - system-wide overlay
-- Conversation Mode Android/XR UI and concrete speech, translation, post-processing, contact, persistence, and publication adapters
+- Conversation Mode XR panel and concrete speech, translation, post-processing, contact, persistence, and publication adapters
 
 ## Current blockers
 
@@ -109,9 +120,9 @@ Resolved: Codex desktop now lists `Quest_HUD` as a local Git project at `C:\User
 
 ## Next milestone
 
-Build Conversation Mode's scripted 2D setup/live/review flow inside the Quest HUD app, then validate microphone capability and segmented recognition on a normal physical Android device. DeX/XR device UAT and cross-device transport selection remain independent hardware gates.
+Add a capability-aware Android `SpeechRecognizer` adapter and visible microphone permission flow, then validate denial, pause, stop, service loss, segment restart, disclosure, and battery behavior on a normal physical Android device. Keep the scripted provider as the deterministic fallback and test fixture. DeX/XR device UAT and cross-device transport selection remain independent hardware gates.
 
-Do not add a server account, cloud sync, automatic full-page harvesting, camera, facial recognition, automatic contact matching, or continuous recording. Microphone access belongs only to a visible, user-started Conversation session and is not present in the current build.
+Do not add a server account, cloud sync, automatic full-page harvesting, camera, facial recognition, automatic contact matching, or continuous recording. Microphone access belongs only to a visible, user-started Conversation session and is still not present in the current build.
 
 ## Validation command
 

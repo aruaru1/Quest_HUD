@@ -3,6 +3,7 @@ package com.aruaru.questhud.state
 import com.aruaru.questhud.data.WorkspaceQuestGateway
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestSource
+import com.aruaru.questhud.model.NavigationStatus
 import com.aruaru.questhud.model.SyncStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,22 @@ class QuestHudStoreTest {
 
         assertEquals(SyncStatus.CONNECTED, store.state.value.syncStatus)
         assertNotNull(store.state.value.quests.singleOrNull { it.id == "remote" })
+    }
+
+    @Test
+    fun liveNavigationUpdatesHeadingAndWaypoint() {
+        val store = QuestHudStore(scope, FakeGateway())
+
+        store.updateLiveHeading(361)
+        store.locationWaitingForFix()
+        store.updateLiveWaypoint(targetBearingDegrees = -30, distanceMeters = 238)
+
+        assertEquals(1, store.state.value.direction.degrees)
+        assertEquals("N", store.state.value.direction.heading)
+        assertEquals(true, store.state.value.direction.liveHeading)
+        assertEquals(330, store.state.value.direction.targetBearingDegrees)
+        assertEquals(238, store.state.value.direction.distanceMeters)
+        assertEquals(NavigationStatus.LIVE, store.state.value.navigationStatus)
     }
 
     private class FakeGateway : WorkspaceQuestGateway {

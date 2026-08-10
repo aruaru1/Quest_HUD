@@ -68,6 +68,7 @@ import androidx.xr.compose.subspace.layout.SubspaceModifier
 import androidx.xr.compose.subspace.layout.height
 import androidx.xr.compose.subspace.layout.width
 import com.aruaru.questhud.model.DirectionHud
+import com.aruaru.questhud.model.NavigationStatus
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestHudState
 import com.aruaru.questhud.model.QuestSource
@@ -88,6 +89,7 @@ fun QuestHudApp(
     stateFlow: StateFlow<QuestHudState>,
     onComplete: (String) -> Unit,
     onConnectGoogle: () -> Unit,
+    onEnableLocation: () -> Unit,
     compassSkinPath: String?,
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
@@ -101,6 +103,7 @@ fun QuestHudApp(
                 state,
                 onComplete,
                 onConnectGoogle,
+                onEnableLocation,
                 compassSkinPath,
                 compassSkinMessage,
                 onChooseCompassSkin,
@@ -111,6 +114,7 @@ fun QuestHudApp(
                 state,
                 onComplete,
                 onConnectGoogle,
+                onEnableLocation,
                 compassSkinPath,
                 compassSkinMessage,
                 onChooseCompassSkin,
@@ -126,6 +130,7 @@ private fun SpatialQuestHud(
     state: QuestHudState,
     onComplete: (String) -> Unit,
     onConnectGoogle: () -> Unit,
+    onEnableLocation: () -> Unit,
     compassSkinPath: String?,
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
@@ -166,6 +171,7 @@ private fun SpatialQuestHud(
                             IntegrationControls(
                                 state,
                                 onConnectGoogle,
+                                onEnableLocation,
                                 compassSkinMessage,
                                 compassSkinPath != null,
                                 onChooseCompassSkin,
@@ -192,6 +198,7 @@ private fun FlatQuestHud(
     state: QuestHudState,
     onComplete: (String) -> Unit,
     onConnectGoogle: () -> Unit,
+    onEnableLocation: () -> Unit,
     compassSkinPath: String?,
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
@@ -242,6 +249,7 @@ private fun FlatQuestHud(
                     IntegrationControls(
                         state,
                         onConnectGoogle,
+                        onEnableLocation,
                         compassSkinMessage,
                         compassSkinPath != null,
                         onChooseCompassSkin,
@@ -349,6 +357,13 @@ private fun CompassRibbon(direction: DirectionHud, skinPath: String?, modifier: 
             color = Gold,
             fontSize = 10.sp,
             letterSpacing = 1.5.sp,
+        )
+        Text(
+            text = if (direction.liveHeading) "LIVE SENSOR" else "DEMO HEADING",
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 4.dp),
+            color = if (direction.liveHeading) Mint else Muted,
+            fontSize = 9.sp,
+            letterSpacing = 1.1.sp,
         )
     }
 }
@@ -521,6 +536,7 @@ private fun CompactQuestRow(quest: Quest) {
 private fun IntegrationControls(
     state: QuestHudState,
     onConnectGoogle: () -> Unit,
+    onEnableLocation: () -> Unit,
     skinMessage: String,
     hasCustomSkin: Boolean,
     onChooseSkin: () -> Unit,
@@ -528,6 +544,33 @@ private fun IntegrationControls(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         SyncLine(state.syncStatus, state.syncMessage)
+        Text(
+            state.navigationMessage,
+            color = if (state.navigationStatus == NavigationStatus.LIVE) Mint else Muted,
+            fontSize = 10.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedButton(
+            onClick = onEnableLocation,
+            enabled = state.navigationStatus !in setOf(
+                NavigationStatus.REQUESTING_PERMISSION,
+                NavigationStatus.WAITING_FOR_FIX,
+                NavigationStatus.LIVE,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                when (state.navigationStatus) {
+                    NavigationStatus.REQUESTING_PERMISSION -> "LOCATION PERMISSION"
+                    NavigationStatus.WAITING_FOR_FIX -> "WAITING FOR LOCATION"
+                    NavigationStatus.LIVE -> "LOCATION LIVE"
+                    NavigationStatus.DENIED -> "RETRY LOCATION"
+                    else -> "ENABLE LOCATION"
+                },
+                fontSize = 11.sp,
+            )
+        }
         Button(
             onClick = onConnectGoogle,
             modifier = Modifier.fillMaxWidth(),

@@ -1,0 +1,63 @@
+# Quest HUD prototype implementation plan
+
+## Product boundary
+
+Quest HUD runs only while its Android XR activity is open. It is not a system-wide overlay. The prototype does not use continuous location, microphone, camera, contacts, facial recognition, or third-party game assets.
+
+## Milestones
+
+### 0.1 — interactive shell
+
+- three spatial panels on Android XR
+- responsive 2D fallback for preview and automated build validation
+- top direction/distance HUD with sample navigation state
+- left/right active quest panels
+- completion interaction and short peripheral reward animation
+
+### 0.2 — Google Workspace connection
+
+- explicit Google Authorization request
+- least-privilege Calendar read-only scope
+- Tasks read/write scope so a completed quest can update Google Tasks
+- in-memory access token only
+- Calendar events and default Tasks list mapped into one quest model
+
+### 0.3 — device data
+
+- replace sample heading and distance with sensor/location adapters
+- add runtime permission education and denial handling
+- test comfort, panel size, legibility, and visual obstruction on XR hardware
+
+## Architecture
+
+```text
+MainActivity
+  -> Google AuthorizationClient
+  -> QuestHudStore (single state owner)
+      -> WorkspaceQuestGateway
+          -> Calendar REST API
+          -> Tasks REST API
+  -> QuestHudApp
+      -> Spatial three-panel UI on XR
+      -> Responsive 2D fallback elsewhere
+```
+
+The network gateway is isolated behind `WorkspaceQuestGateway`, allowing tests to use a fake and future production code to move synchronization to a backend if offline refresh becomes necessary.
+
+## Google Cloud setup required for live sync
+
+1. Create a Google Cloud project owned by the user.
+2. Enable Google Calendar API and Google Tasks API.
+3. Configure the OAuth consent screen for a test audience.
+4. Register an Android OAuth client for package `com.aruaru.questhud` with the debug signing certificate SHA-1.
+5. Add only test accounts during prototype development.
+
+No client secret is placed in the Android project. Live sync starts only when the user selects **Connect Google**.
+
+## Validation gates
+
+- unit tests for state transitions
+- Android lint
+- debug APK assembly
+- GitHub Actions with read-only token permissions
+- XR AVD smoke launch when an emulator is available

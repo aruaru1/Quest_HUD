@@ -84,6 +84,15 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - use transparent SceneCore surfaces when 3D content is available and a Compose canvas fallback elsewhere
 - keep URL ingestion, source-preserving web clips, and the DeX companion out of this first integration boundary
 
+### 1.1 — explicit local ReaderClip handoff
+
+- accept user-initiated Android `ACTION_SEND` input with `text/plain`
+- preserve selected text, source title, HTTP(S) URL, capture time, and source-app label in an in-memory `ReaderClip`
+- validate bounded input before opening Reader mode
+- render shared text in both transparent SceneCore surfaces and the Compose fallback
+- show source provenance and retain an explicit return to Quest mode
+- keep automatic full-page harvesting, accounts, cloud sync, and persistent clip storage out of this boundary
+
 ## Architecture
 
 ```text

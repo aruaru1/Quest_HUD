@@ -25,6 +25,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Constraints
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -173,6 +174,7 @@ private fun DrawScope.drawParagraph(
             fontWeight = FontWeight.Medium,
             letterSpacing = 0.5.sp,
         ),
+        constraints = Constraints(maxWidth = (size.width * 0.68f).toInt().coerceAtLeast(1)),
     )
     withTransform({
         translate(center.x - layout.size.width / 2f, center.y - layout.size.height / 2f)

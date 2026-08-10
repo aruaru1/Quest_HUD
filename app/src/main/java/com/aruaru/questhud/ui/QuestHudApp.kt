@@ -103,6 +103,7 @@ private const val COMPASS_HALF_SPAN = 60
 private enum class ExperienceMode {
     QUEST,
     READER,
+    CONVERSATION,
 }
 
 @Composable
@@ -136,8 +137,11 @@ fun QuestHudApp(
                 clip = readerClip,
                 onClose = { experienceMode = ExperienceMode.QUEST },
             )
+        } else if (experienceMode == ExperienceMode.CONVERSATION) {
+            ConversationExperience(onClose = { experienceMode = ExperienceMode.QUEST })
         } else {
             val openReader = { experienceMode = ExperienceMode.READER }
+            val openConversation = { experienceMode = ExperienceMode.CONVERSATION }
             if (LocalSpatialCapabilities.current.isContent3dEnabled) {
                 SpatialQuestHud(
                     state,
@@ -147,6 +151,7 @@ fun QuestHudApp(
                     onConnectGoogle,
                     onEnableLocation,
                     openReader,
+                    openConversation,
                     compassSkinPath,
                     compassSkinMessage,
                     onChooseCompassSkin,
@@ -161,6 +166,7 @@ fun QuestHudApp(
                     onConnectGoogle,
                     onEnableLocation,
                     openReader,
+                    openConversation,
                     compassSkinPath,
                     compassSkinMessage,
                     onChooseCompassSkin,
@@ -181,6 +187,7 @@ private fun SpatialQuestHud(
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
     onOpenReader: () -> Unit,
+    onOpenConversation: () -> Unit,
     compassSkinPath: String?,
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
@@ -238,6 +245,7 @@ private fun SpatialQuestHud(
                                 onEnableLocation,
                                 onCancelNavigation,
                                 onOpenReader,
+                                onOpenConversation,
                                 taskListFilterLabel(taskListOptions, selectedTaskListId),
                                 taskListOptions.size > 1,
                                 {
@@ -273,6 +281,7 @@ private fun FlatQuestHud(
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
     onOpenReader: () -> Unit,
+    onOpenConversation: () -> Unit,
     compassSkinPath: String?,
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
@@ -340,6 +349,7 @@ private fun FlatQuestHud(
                         onEnableLocation,
                         onCancelNavigation,
                         onOpenReader,
+                        onOpenConversation,
                         taskListFilterLabel(taskListOptions, selectedTaskListId),
                         taskListOptions.size > 1,
                         {
@@ -803,6 +813,7 @@ private fun IntegrationControls(
     onEnableLocation: () -> Unit,
     onCancelNavigation: () -> Unit,
     onOpenReader: () -> Unit,
+    onOpenConversation: () -> Unit,
     taskListFilterLabel: String,
     showTaskListFilter: Boolean,
     onCycleTaskListFilter: () -> Unit,
@@ -818,6 +829,12 @@ private fun IntegrationControls(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("OPEN SPATIAL READER", color = Gold, fontSize = 10.sp)
+        }
+        OutlinedButton(
+            onClick = onOpenConversation,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("OPEN CONVERSATION MODE", color = Mint, fontSize = 10.sp)
         }
         if (showTaskListFilter) {
             OutlinedButton(

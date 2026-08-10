@@ -124,8 +124,8 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 
 ### 1.5 — Conversation Mode Android validation
 
-- add setup, listening, paused, processing, and review surfaces to Quest HUD's normal Android 2D fallback
-- begin with scripted recognizer, translator, and post-processor fakes
+- add setup, listening, paused, processing, and review surfaces to Quest HUD's normal Android 2D fallback (implemented)
+- begin with scripted recognizer, translator, and post-processor fakes (implemented)
 - add runtime microphone capability and permission only with an always-visible capture indicator
 - segment `SpeechRecognizer` use and test interruption, recovery, remote-processing disclosure, battery, and stop behavior on physical phones
 - benchmark selected ML Kit translation language pairs and pre-download models before a session where possible
@@ -154,8 +154,8 @@ MainActivity
       -> Spatial Reader mode
           -> transparent SceneCore text on XR
           -> Compose canvas fallback elsewhere
-      -> Conversation Mode (planned)
-          -> 2D Compose validation surface first
+      -> Conversation Mode
+          -> scripted 2D Compose validation surface
           -> XR conversation panel later
   -> conversation-core
       -> session state and utterances

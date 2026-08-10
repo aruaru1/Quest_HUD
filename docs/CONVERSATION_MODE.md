@@ -1,6 +1,6 @@
 # Quest HUD Conversation Mode
 
-Status: architecture baseline / implementation not yet connected to audio or UI
+Status: scripted 2D validation flow implemented / audio and concrete ML providers not connected
 
 Provenance: migrated from the retired `Conversation_Assist` draft at commit `941c113` on 2026-08-11. Quest HUD is now the only product and roadmap owner for this capability.
 
@@ -88,7 +88,7 @@ Quest HUD app
 
 `conversation-core` owns no Compose, XR, Google Workspace, contact-provider, or concrete ML dependencies. The 2D and XR surfaces observe the same state and call the same coordinator. Platform and provider APIs remain replaceable adapters.
 
-The initial core module contains only the state model, provider ports, approval boundary, and unit tests. It does not add microphone or contacts permissions to the shipping manifest.
+The core module contains the state model, provider ports, approval boundary, and unit tests. Quest HUD's first 2D adapter drives that core with fixed Japanese utterances, scripted provisional Korean translations, deterministic post-processing, and review-only destination choices. It does not add microphone or contacts permissions to the shipping manifest and does not publish approved candidates.
 
 ## State and data rules
 
@@ -156,8 +156,8 @@ Batch acceptance must still show every item and destination before a write. Part
 
 ## Validation order
 
-1. Unit-test `conversation-core` invariants and provider fakes.
-2. Add a 2D Conversation setup/live/review flow to the Quest HUD app using scripted utterances.
+1. Unit-test `conversation-core` invariants and provider fakes. (implemented)
+2. Add a 2D Conversation setup/live/review flow to the Quest HUD app using scripted utterances. (implemented)
 3. Add microphone permission and an Android `SpeechRecognizer` adapter; test denial, pause, stop, service loss, segment restart, battery, and disclosure on physical phones.
 4. Add and benchmark ML Kit live translation for the selected language pairs.
 5. Add a fake then capability-selected post-processor with typed output validation.

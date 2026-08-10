@@ -100,7 +100,16 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - require a second user action before targeting the Quest HUD package
 - share validation limits and intent keys through `reader-clip-contract`
 - keep all draft and clip data in memory and expose no history or background service
-- validate the complete two-APK handoff on an Android XR AVD while retaining physical Samsung DeX UAT as a device gate
+- avoid saved-instance persistence; receive shares in transient, no-history tasks, move validated fields once through process memory, and remove the share tasks
+- validate the same-device two-APK handoff on an Android XR AVD while retaining separate physical DeX and XR UAT as device gates
+
+### 1.3 — device UAT readiness
+
+- add connected-device tests for every sender and receiver intent field
+- document same-device contract testing separately from physical DeX and XR checks
+- record that package-targeted Android intents cannot cross from a DeX device to a separate headset
+- defer wireless transport selection until discovery, pairing, encryption, permissions, and XR support are reviewed
+- keep Cross device SDK and Nearby Connections out of production dependencies during this milestone
 
 ## Architecture
 
@@ -125,6 +134,8 @@ DexCompanionActivity
   -> package-targeted ACTION_SEND to Quest HUD
 ```
 
+The final arrow above applies only when both APKs run on the same Android device. A physical DeX-to-XR flow requires a transport adapter that is not yet implemented.
+
 The network gateway is isolated behind `WorkspaceQuestGateway`, allowing tests to use a fake and future production code to move synchronization to a backend if offline refresh becomes necessary.
 
 ## Google Cloud setup required for live sync
@@ -144,3 +155,4 @@ No client secret is placed in the Android project. Live sync starts only when th
 - debug APK assembly
 - GitHub Actions with read-only token permissions
 - XR AVD smoke launch when an emulator is available
+- connected sender/receiver intent contract tests when an emulator or device is available

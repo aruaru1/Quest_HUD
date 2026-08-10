@@ -2,7 +2,7 @@
 
 Quest HUD is an Android XR prototype that turns a daily plan into a compact game-like interface.
 
-The repository also contains a permission-free DeX companion that reviews user-shared text and explicitly hands it to Quest HUD over a local Android intent.
+The repository also contains a permission-free DeX companion that reviews user-shared text and explicitly hands it to Quest HUD over a same-device Android intent. A separate DeX device and XR headset still require a reviewed cross-device transport.
 
 ## Project context
 
@@ -40,9 +40,10 @@ Calendar location text is shown as quest metadata. It is resolved only after **N
 Workspace refreshes load up to 100 events from the next seven days and 200 open tasks. If one source fails, the other source still refreshes and the last successful data for the failed source remains visible; the HUD reports a partial state and allows retry.
 Tasks are loaded from up to 20 task lists with at most four list requests in flight. The expanded control drawer can cycle between all lists and each discovered list while Calendar and local quests stay visible.
 Google Tasks parent and position metadata are kept in memory so subtasks stay beside their parent, retain sibling order, and render with bounded visual indentation.
-Spatial Reader uses local sample paragraphs when opened from the HUD and accepts an explicit `text/plain` Android share with optional source title and URL. Received clips remain in memory, switch the Quest panels off while reading, and keep a safe return to Quest mode. XR devices render transparent SceneCore text surfaces; the 2D fallback uses the same reader state on a Compose canvas. Automatic URL ingestion and the DeX sender remain separate follow-up milestones.
+Spatial Reader uses local sample paragraphs when opened from the HUD and accepts an explicit `text/plain` Android share with optional source title and URL. A transient share receiver validates the text, transfers it once through process memory, and removes its share task; the long-lived Quest HUD task receives no clip text in its launch intent. Received clips remain in memory, switch the Quest panels off while reading, and keep a safe return to Quest mode. XR devices render transparent SceneCore text surfaces; the 2D fallback uses the same reader state on a Compose canvas. Automatic URL ingestion remains a separate follow-up milestone.
 
 See [ReaderClip local handoff contract](docs/READER_CLIP_CONTRACT.md) for the explicit on-device sender boundary.
+See [device UAT](docs/DEVICE_UAT.md) for the same-device contract test, separate DeX/XR hardware checks, and cross-device gate.
 
 ## Build
 

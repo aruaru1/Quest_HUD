@@ -31,6 +31,11 @@ class ReaderClipTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsOversizedText() {
+        ReaderClip.create(selectedText = "x".repeat(ReaderClip.MAX_TEXT_LENGTH + 1))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsNonWebSourceUrl() {
         ReaderClip.create(
             sourceUrl = "file:///private/data.txt",

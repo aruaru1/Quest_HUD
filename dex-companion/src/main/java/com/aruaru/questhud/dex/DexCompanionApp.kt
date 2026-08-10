@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -123,10 +122,10 @@ private fun DraftPanel(
     onSend: (ClipDraft) -> String?,
     modifier: Modifier = Modifier,
 ) {
-    var title by rememberSaveable(incomingDraft) { mutableStateOf(incomingDraft.title) }
-    var sourceUrl by rememberSaveable(incomingDraft) { mutableStateOf(incomingDraft.sourceUrl) }
-    var selectedText by rememberSaveable(incomingDraft) { mutableStateOf(incomingDraft.selectedText) }
-    var errorMessage by rememberSaveable(incomingDraft) { mutableStateOf<String?>(null) }
+    var title by remember(incomingDraft) { mutableStateOf(incomingDraft.title) }
+    var sourceUrl by remember(incomingDraft) { mutableStateOf(incomingDraft.sourceUrl) }
+    var selectedText by remember(incomingDraft) { mutableStateOf(incomingDraft.selectedText) }
+    var errorMessage by remember(incomingDraft) { mutableStateOf<String?>(null) }
     val sendFocusRequester = remember { FocusRequester() }
 
     Column(

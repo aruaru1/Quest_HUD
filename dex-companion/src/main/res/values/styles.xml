@@ -7,4 +7,11 @@
         <item name="android:statusBarColor">#071310</item>
         <item name="android:windowBackground">#071310</item>
     </style>
+
+
+    <style name="Theme.QuestHudDex.ShareReceiver" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
 </resources>

@@ -19,8 +19,8 @@ Do not create a second source directory to register the Codex project. The saved
 
 ## Repository state at verification
 
-- `main` and `origin/main` matched at `ec2ab25` after the DeX companion sender merged.
-- Android CI passed for DeX companion PR #23; the same test, lint, and assemble gates run on `main`.
+- `main` and `origin/main` matched at `b6ab269` after the DeX companion baseline status update merged.
+- Android CI passed for DeX companion PRs #23 and #24; the same test, lint, and assemble gates run on `main`.
 - `Creation_Application` remains a separate private repository at commit `a48535b`.
 - `Creation_Application` has user-owned untracked `AGENTS.md`, `docs/`, and `tools/`; they are outside this repository's scope and must not be moved or deleted.
 
@@ -61,7 +61,10 @@ Do not create a second source directory to register the Codex project. The saved
 - editable title, HTTP(S) source URL, and selected-text fields with shared contract limits
 - package-targeted handoff to Quest HUD only after the user presses send
 - no runtime permissions, account, clip history, background service, or network transport
+- no saved-instance clip state; transient no-history receivers copy validated fields once through process memory and remove the original share tasks
+- long-lived Quest HUD and DeX tasks are launched with text-free internal actions, so their task intents do not retain clip contents
 - lightweight `reader-clip-contract` module shared with the Quest HUD receiver
+- connected-device tests for receiver parsing and every sender handoff field
 
 ## Partial or prototype-only
 
@@ -69,12 +72,15 @@ Do not create a second source directory to register the Codex project. The saved
 - Google integration code exists, but a user-owned Google Cloud Android OAuth client and real account UAT are not confirmed.
 - Calendar navigation is guidance UI, not safety-critical turn-by-turn navigation.
 - XR validation used an Android XR AVD; physical headset comfort and legibility are not confirmed.
-- DeX companion layout, keyboard send action, and the complete two-APK handoff were validated on an Android XR AVD; physical Samsung DeX UAT is not confirmed.
+- DeX companion layout, keyboard send action, and the same-device two-APK handoff were validated on an Android XR AVD.
+- Five sender/receiver contract and manifest-routing instrumentation tests pass on the Android XR AVD.
+- A package-targeted Android intent cannot reach a separate XR headset; physical cross-device transfer needs an additional reviewed transport.
 
 ## Not implemented
 
 - automatic URL ingestion and a persistent source-preserving local clip collection
 - Reader last-position persistence
+- authenticated local cross-device transport between the DeX device and XR headset
 - background synchronization, offline queue, or project backend
 - Play Store or other production deployment
 - system-wide overlay
@@ -83,13 +89,14 @@ Do not create a second source directory to register the Codex project. The saved
 
 1. Live Google Calendar/Tasks UAT requires the user's Google Cloud OAuth configuration and test account.
 2. Physical Android XR hardware validation remains unavailable or unperformed.
-3. Physical Samsung DeX end-to-end handoff validation remains unavailable or unperformed.
+3. Physical Samsung DeX UI and Android XR receiver UAT remain unavailable or unperformed.
+4. Physical DeX-to-XR transfer is blocked on selection of a permission-aware, encrypted local transport.
 
 Resolved: Codex desktop now lists `Quest_HUD` as a local Git project at `C:\Users\ks\CLOUD\Projects\Quest_HUD`; no duplicate source folder was created.
 
 ## Next milestone
 
-Run the two-APK handoff on physical Samsung DeX and Android XR hardware, then design the smallest source-preserving local clip collection and Reader re-entry flow. Persistence must use app-private storage with explicit deletion and bounded retention before any implementation is accepted.
+Run the independent Samsung DeX companion and Android XR receiver checklists in `docs/DEVICE_UAT.md`, then select the cross-device transport. Do not implement persistent clip collection until discovery, pairing, encryption, permissions, and XR compatibility are resolved.
 
 Do not add a server account, cloud sync, automatic full-page harvesting, microphone, camera, or continuous recording.
 
@@ -97,6 +104,7 @@ Do not add a server account, cloud sync, automatic full-page harvesting, microph
 
 ```powershell
 .\gradlew.bat testDebugUnitTest lintDebug assembleDebug
+.\gradlew.bat :app:connectedDebugAndroidTest :dex-companion:connectedDebugAndroidTest
 ```
 
 See `docs/IMPLEMENTATION_PLAN.md` for milestone history and `docs/DECISIONS.md` for the durable project boundaries behind this status.

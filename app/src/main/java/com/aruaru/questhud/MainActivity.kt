@@ -19,7 +19,8 @@ import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.navigation.AndroidNavigationTracker
 import com.aruaru.questhud.navigation.CalendarTargetResolver
 import com.aruaru.questhud.reader.ReaderClip
-import com.aruaru.questhud.reader.toReaderClip
+import com.aruaru.questhud.reader.ReaderClipInbox
+import com.aruaru.questhud.reader.ReaderClipShareActivity
 import com.aruaru.questhud.state.QuestHudStore
 import com.aruaru.questhud.ui.QuestHudApp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -151,14 +152,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingIntent(incomingIntent: Intent) {
-        runCatching {
-            incomingIntent.toReaderClip(
-                sourcePackage = callingActivity?.packageName ?: referrer?.host,
-            )
-        }.onSuccess { clip ->
-            if (clip != null) readerClip = clip
-        }.onFailure { error ->
-            Toast.makeText(this, error.message ?: "Unable to open shared text", Toast.LENGTH_LONG).show()
+        if (incomingIntent.action == ReaderClipShareActivity.ACTION_OPEN_PENDING_CLIP) {
+            ReaderClipInbox.take()?.let { readerClip = it }
         }
     }
 

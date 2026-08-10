@@ -112,7 +112,7 @@ Decision:
 
 Reason:
 
-This proves the cross-device/product value while minimizing permissions, data transfer, and architecture commitment.
+This proves the handoff contract and same-device review UX while minimizing permissions, data transfer, and architecture commitment.
 
 ## D-008 — The Quest HUD DeX companion is an owned module
 
@@ -129,3 +129,43 @@ Decision:
 Reason:
 
 The sender and receiver now form one reviewed product boundary and need one versioned local contract. Keeping both in Quest HUD avoids cross-repository source coupling while preserving the earlier incubator unchanged.
+
+## D-009 — Android intents are a same-device bridge, not the DeX-to-XR transport
+
+Status: accepted
+
+Date: 2026-08-11
+
+Decision:
+
+- Treat the current package-targeted `ACTION_SEND` flow as a same-device contract and UI prototype.
+- Do not describe two APKs running on one AVD as a physical DeX-to-XR transfer.
+- Require a separate reviewed transport before a Samsung DeX device can send a `ReaderClip` to an Android XR headset.
+- Hold the Android Cross device SDK because its current Developer Preview is not for production and supports phone/tablet surfaces rather than XR.
+- Keep Nearby Connections as a candidate, not an adopted dependency, because it requires discovery-related runtime permissions and confirmation UX that must be reviewed against the product boundary.
+
+Reason:
+
+Android intents do not cross device boundaries. Adding wireless discovery without an explicit architecture and permission decision would invalidate the current no-permission claim and create an unreviewed trust boundary.
+
+References:
+
+- [Android Cross device SDK overview](https://developer.android.com/guide/topics/connectivity/cross-device-sdk/overview)
+- [Nearby Connections Android setup and permissions](https://developers.google.com/nearby/connections/android/get-started)
+
+## D-010 — Share payloads pass through transient tasks
+
+Status: accepted
+
+Date: 2026-08-11
+
+Decision:
+
+- Export only dedicated `text/plain` share receiver activities for inbound clips.
+- Give each receiver a separate task affinity, exclude it from Recents, and finish/remove it immediately after validation.
+- Transfer a validated clip or draft exactly once through process memory.
+- Launch the long-lived Quest HUD or DeX activity with a text-free internal action.
+
+Reason:
+
+Replacing an activity's local `Intent` reference does not rewrite the launch intent retained by Android's task manager. A transient receiver limits the lifetime of the original share extras without adding disk persistence, a background service, or another permission. If the process dies during the handoff, losing the clip is the privacy-preserving failure mode.

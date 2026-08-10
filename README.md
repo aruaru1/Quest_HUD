@@ -2,6 +2,8 @@
 
 Quest HUD is an Android XR prototype that turns a daily plan into a compact game-like interface.
 
+The repository also contains a permission-free DeX companion that reviews user-shared text and explicitly hands it to Quest HUD over a local Android intent.
+
 ## Project context
 
 - [Current project status](docs/PROJECT_STATUS.md)
@@ -24,6 +26,7 @@ Quest HUD is an Android XR prototype that turns a daily plan into a compact game
 - parent/subtask hierarchy with sibling ordering and compact visual nesting
 - an exclusive Spatial Reader mode with vertical, horizontal, depth, and cylinder motion
 - explicit local text sharing into Spatial Reader with source title and URL provenance
+- a separate DeX companion APK for reviewing and sending selected text
 - replaceable compass-frame skin from an app-local alpha-channel PNG
 - sample quests that work without credentials
 - Google Calendar read-only and Google Tasks read/write authorization
@@ -50,5 +53,7 @@ $env:JAVA_HOME = 'C:\Users\ks\DevTools\android-xr\jdk17'
 $env:ANDROID_HOME = 'C:\Users\ks\DevTools\android-xr\android-sdk'
 .\gradlew.bat testDebugUnitTest lintDebug assembleDebug
 ```
+
+Debug APKs are produced at `app/build/outputs/apk/debug/app-debug.apk` and `dex-companion/build/outputs/apk/debug/dex-companion-debug.apk`.
 
 See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for milestones and Google Cloud setup requirements.

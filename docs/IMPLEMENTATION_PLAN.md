@@ -93,6 +93,15 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - show source provenance and retain an explicit return to Quest mode
 - keep automatic full-page harvesting, accounts, cloud sync, and persistent clip storage out of this boundary
 
+### 1.2 — DeX companion sender
+
+- add a separate, resizable DeX companion application with no runtime permissions
+- accept only explicit `text/plain` shares and prefill a reviewable clip draft
+- require a second user action before targeting the Quest HUD package
+- share validation limits and intent keys through `reader-clip-contract`
+- keep all draft and clip data in memory and expose no history or background service
+- validate the complete two-APK handoff on an Android XR AVD while retaining physical Samsung DeX UAT as a device gate
+
 ## Architecture
 
 ```text
@@ -108,6 +117,12 @@ MainActivity
       -> Spatial Reader mode
           -> transparent SceneCore text on XR
           -> Compose canvas fallback elsewhere
+
+DexCompanionActivity
+  -> receives explicit text/plain share
+  -> user reviews title, source URL, and selected text
+  -> reader-clip-contract validation
+  -> package-targeted ACTION_SEND to Quest HUD
 ```
 
 The network gateway is isolated behind `WorkspaceQuestGateway`, allowing tests to use a fake and future production code to move synchronization to a backend if offline refresh becomes necessary.

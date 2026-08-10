@@ -81,6 +81,11 @@ import com.aruaru.questhud.model.TaskListFilterOption
 import com.aruaru.questhud.model.filterQuestsByTaskList
 import com.aruaru.questhud.model.nextTaskListFilter
 import com.aruaru.questhud.model.questSections
+import com.aruaru.questhud.reader.ReaderStore
+import com.aruaru.questhud.reader.ReaderTouchSurface
+import com.aruaru.questhud.reader.SpatialReader
+import com.aruaru.questhud.reader.TransparentSpatialReader
+import com.aruaru.questhud.reader.next
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -92,6 +97,11 @@ private val Mint = Color(0xFF70F7C2)
 private val Gold = Color(0xFFFFD166)
 private val Muted = Color(0xFF9BB8AE)
 private const val COMPASS_HALF_SPAN = 60
+
+private enum class ExperienceMode {
+    QUEST,
+    READER,
+}
 
 @Composable
 fun QuestHudApp(
@@ -106,37 +116,52 @@ fun QuestHudApp(
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
     onRewardConsumed: () -> Unit,
+    startInReaderMode: Boolean = false,
 ) {
     val state by stateFlow.collectAsState()
+    val readerStore = remember { ReaderStore() }
+    var experienceMode by rememberSaveable {
+        mutableStateOf(if (startInReaderMode) ExperienceMode.READER else ExperienceMode.QUEST)
+    }
     androidx.compose.material3.MaterialTheme {
-        if (LocalSpatialCapabilities.current.isContent3dEnabled) {
-            SpatialQuestHud(
-                state,
-                onComplete,
-                onNavigate,
-                onCancelNavigation,
-                onConnectGoogle,
-                onEnableLocation,
-                compassSkinPath,
-                compassSkinMessage,
-                onChooseCompassSkin,
-                onResetCompassSkin,
+        if (experienceMode == ExperienceMode.READER) {
+            ReaderExperience(
+                store = readerStore,
+                onClose = { experienceMode = ExperienceMode.QUEST },
             )
         } else {
-            FlatQuestHud(
-                state,
-                onComplete,
-                onNavigate,
-                onCancelNavigation,
-                onConnectGoogle,
-                onEnableLocation,
-                compassSkinPath,
-                compassSkinMessage,
-                onChooseCompassSkin,
-                onResetCompassSkin,
-            )
+            val openReader = { experienceMode = ExperienceMode.READER }
+            if (LocalSpatialCapabilities.current.isContent3dEnabled) {
+                SpatialQuestHud(
+                    state,
+                    onComplete,
+                    onNavigate,
+                    onCancelNavigation,
+                    onConnectGoogle,
+                    onEnableLocation,
+                    openReader,
+                    compassSkinPath,
+                    compassSkinMessage,
+                    onChooseCompassSkin,
+                    onResetCompassSkin,
+                )
+            } else {
+                FlatQuestHud(
+                    state,
+                    onComplete,
+                    onNavigate,
+                    onCancelNavigation,
+                    onConnectGoogle,
+                    onEnableLocation,
+                    openReader,
+                    compassSkinPath,
+                    compassSkinMessage,
+                    onChooseCompassSkin,
+                    onResetCompassSkin,
+                )
+            }
+            RewardOverlay(state.rewardQuest, onRewardConsumed)
         }
-        RewardOverlay(state.rewardQuest, onRewardConsumed)
     }
 }
 
@@ -148,6 +173,7 @@ private fun SpatialQuestHud(
     onCancelNavigation: () -> Unit,
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
+    onOpenReader: () -> Unit,
     compassSkinPath: String?,
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
@@ -204,6 +230,7 @@ private fun SpatialQuestHud(
                                 onConnectGoogle,
                                 onEnableLocation,
                                 onCancelNavigation,
+                                onOpenReader,
                                 taskListFilterLabel(taskListOptions, selectedTaskListId),
                                 taskListOptions.size > 1,
                                 {
@@ -238,6 +265,7 @@ private fun FlatQuestHud(
     onCancelNavigation: () -> Unit,
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
+    onOpenReader: () -> Unit,
     compassSkinPath: String?,
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
@@ -304,6 +332,7 @@ private fun FlatQuestHud(
                         onConnectGoogle,
                         onEnableLocation,
                         onCancelNavigation,
+                        onOpenReader,
                         taskListFilterLabel(taskListOptions, selectedTaskListId),
                         taskListOptions.size > 1,
                         {
@@ -320,6 +349,84 @@ private fun FlatQuestHud(
             direction = state.direction,
             modifier = Modifier.align(Alignment.BottomStart).size(136.dp),
         )
+    }
+}
+
+@Composable
+private fun ReaderExperience(
+    store: ReaderStore,
+    onClose: () -> Unit,
+) {
+    val state by store.state.collectAsState()
+    val isSpatial = LocalSpatialCapabilities.current.isContent3dEnabled
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(if (isSpatial) Color.Transparent else Ink),
+    ) {
+        if (isSpatial) {
+            TransparentSpatialReader(
+                state = state,
+                onAutoAdvance = store::advance,
+            )
+        } else {
+            SpatialReader(
+                state = state,
+                modifier = Modifier.fillMaxSize(),
+                backgroundColor = Ink,
+                onAutoAdvance = store::advance,
+            )
+        }
+
+        ReaderTouchSurface(
+            onDrag = store::drag,
+            onZoom = store::adjustFontScale,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("SPATIAL READER", color = Mint, fontSize = 11.sp, letterSpacing = 2.5.sp)
+            Text("Drag to move · pinch to scale", color = Muted, fontSize = 10.sp)
+        }
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 24.dp)
+                .fillMaxWidth(0.82f)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Panel)
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
+                .padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(onClick = onClose) {
+                Text("QUESTS", color = Gold, fontSize = 10.sp)
+            }
+            Button(
+                onClick = { store.setMode(state.mode.next()) },
+                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(state.mode.label.uppercase(), fontSize = 10.sp, maxLines = 1)
+            }
+            OutlinedButton(onClick = store::togglePlaying) {
+                Text(if (state.playing) "PAUSE" else "PLAY", color = Color.White, fontSize = 10.sp)
+            }
+            OutlinedButton(onClick = { store.adjustDepth(-0.1f) }) {
+                Text("DEPTH −", color = Muted, fontSize = 10.sp)
+            }
+            OutlinedButton(onClick = { store.adjustDepth(0.1f) }) {
+                Text("DEPTH +", color = Muted, fontSize = 10.sp)
+            }
+        }
     }
 }
 
@@ -664,6 +771,7 @@ private fun IntegrationControls(
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
     onCancelNavigation: () -> Unit,
+    onOpenReader: () -> Unit,
     taskListFilterLabel: String,
     showTaskListFilter: Boolean,
     onCycleTaskListFilter: () -> Unit,
@@ -674,6 +782,12 @@ private fun IntegrationControls(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         SyncLine(state.syncStatus, state.syncMessage)
+        OutlinedButton(
+            onClick = onOpenReader,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("OPEN SPATIAL READER", color = Gold, fontSize = 10.sp)
+        }
         if (showTaskListFilter) {
             OutlinedButton(
                 onClick = onCycleTaskListFilter,

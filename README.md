@@ -15,6 +15,7 @@ Quest HUD is an Android XR prototype that turns a daily plan into a compact game
 - bounded Calendar/Tasks pagination with partial-sync recovery and manual retry
 - multiple Google Tasks lists with list labels, cycling filters, and per-list recovery
 - parent/subtask hierarchy with sibling ordering and compact visual nesting
+- an exclusive Spatial Reader mode with vertical, horizontal, depth, and cylinder motion
 - replaceable compass-frame skin from an app-local alpha-channel PNG
 - sample quests that work without credentials
 - Google Calendar read-only and Google Tasks read/write authorization
@@ -28,6 +29,7 @@ Calendar location text is shown as quest metadata. It is resolved only after **N
 Workspace refreshes load up to 100 events from the next seven days and 200 open tasks. If one source fails, the other source still refreshes and the last successful data for the failed source remains visible; the HUD reports a partial state and allows retry.
 Tasks are loaded from up to 20 task lists with at most four list requests in flight. The expanded control drawer can cycle between all lists and each discovered list while Calendar and local quests stay visible.
 Google Tasks parent and position metadata are kept in memory so subtasks stay beside their parent, retain sibling order, and render with bounded visual indentation.
+Spatial Reader currently uses local sample paragraphs and switches the Quest panels off while reading. XR devices render transparent SceneCore text surfaces; the 2D fallback uses the same reader state on a Compose canvas. URL ingestion, source-preserving clips, and the DeX companion remain separate follow-up milestones.
 
 ## Build
 

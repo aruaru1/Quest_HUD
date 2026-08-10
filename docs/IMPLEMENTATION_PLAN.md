@@ -76,6 +76,14 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - show bounded indentation, subtask labels, and direct child counts in both drawer modes
 - keep orphaned or malformed hierarchy entries visible instead of dropping them
 
+### 1.0 — Spatial Reader integration
+
+- migrate the tested reader state and motion model from `Creation_Application` commit `a48535b`
+- isolate reader code in a reusable `spatial-reader` Android library module
+- switch between Quest and Reader modes instead of rendering both in the user's view
+- use transparent SceneCore surfaces when 3D content is available and a Compose canvas fallback elsewhere
+- keep URL ingestion, source-preserving web clips, and the DeX companion out of this first integration boundary
+
 ## Architecture
 
 ```text
@@ -88,6 +96,9 @@ MainActivity
   -> QuestHudApp
       -> Spatial three-panel UI on XR
       -> Responsive 2D fallback elsewhere
+      -> Spatial Reader mode
+          -> transparent SceneCore text on XR
+          -> Compose canvas fallback elsewhere
 ```
 
 The network gateway is isolated behind `WorkspaceQuestGateway`, allowing tests to use a fake and future production code to move synchronization to a backend if offline refresh becomes necessary.

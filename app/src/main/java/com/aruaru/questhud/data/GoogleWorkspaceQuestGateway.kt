@@ -8,6 +8,9 @@ import java.net.URLEncoder
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +50,12 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
                         timeLabel = formatCalendarTime(start),
                         source = QuestSource.CALENDAR,
                         locationLabel = item.optString("location").trim().ifEmpty { null },
+                        scheduledEpochDay = calendarEpochDay(
+                            dateTime = start?.optString("dateTime").orEmpty(),
+                            date = start?.optString("date").orEmpty(),
+                            timeZone = start?.optString("timeZone").orEmpty(),
+                            displayZone = ZoneId.systemDefault(),
+                        ),
                     ),
                 )
             }
@@ -66,6 +75,7 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
                         timeLabel = formatTaskDue(item.optString("due")),
                         source = QuestSource.TASKS,
                         remoteListId = "@default",
+                        scheduledEpochDay = taskEpochDay(item.optString("due")),
                     ),
                 )
             }
@@ -107,7 +117,13 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
             return runCatching {
                 DateTimeFormatter.ofPattern("HH:mm")
                     .withZone(ZoneId.systemDefault())
-                    .format(Instant.parse(dateTime))
+                    .format(
+                        calendarInstant(
+                            dateTime = dateTime,
+                            timeZone = start?.optString("timeZone").orEmpty(),
+                            displayZone = ZoneId.systemDefault(),
+                        ),
+                    )
             }.getOrDefault(dateTime.take(5))
         }
         return if (start?.optString("date").isNullOrBlank()) "Today" else "All day"
@@ -118,11 +134,40 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
     } else {
         runCatching {
             DateTimeFormatter.ofPattern("MMM d")
-                .withZone(ZoneId.systemDefault())
-                .format(Instant.parse(due))
+                .format(OffsetDateTime.parse(due).toLocalDate())
         }.getOrDefault("Due")
     }
 
     private fun encode(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8.name()).replace("+", "%20")
 }
+
+internal fun calendarEpochDay(
+    dateTime: String,
+    date: String,
+    timeZone: String,
+    displayZone: ZoneId,
+): Long? = when {
+    dateTime.isNotBlank() -> runCatching {
+        calendarInstant(dateTime, timeZone, displayZone)
+            .atZone(displayZone)
+            .toLocalDate()
+            .toEpochDay()
+    }.getOrNull()
+    date.isNotBlank() -> runCatching { LocalDate.parse(date).toEpochDay() }.getOrNull()
+    else -> null
+}
+
+internal fun taskEpochDay(due: String): Long? = if (due.isBlank()) {
+    null
+} else {
+    runCatching { OffsetDateTime.parse(due).toLocalDate().toEpochDay() }.getOrNull()
+}
+
+internal fun calendarInstant(dateTime: String, timeZone: String, displayZone: ZoneId): Instant =
+    runCatching { OffsetDateTime.parse(dateTime).toInstant() }
+        .getOrElse {
+            LocalDateTime.parse(dateTime)
+                .atZone(runCatching { ZoneId.of(timeZone) }.getOrDefault(displayZone))
+                .toInstant()
+        }

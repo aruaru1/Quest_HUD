@@ -12,6 +12,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -75,6 +77,8 @@ import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestHudState
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.SyncStatus
+import com.aruaru.questhud.model.questSections
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -146,7 +150,7 @@ private fun SpatialQuestHud(
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
 ) {
-    val active = state.quests.filterNot { it.completed }
+    val sections = questSections(state.quests, LocalDate.now().toEpochDay())
     var leftExpanded by rememberSaveable { mutableStateOf(false) }
     var rightExpanded by rememberSaveable { mutableStateOf(false) }
     val leftWidth by animateDpAsState(if (leftExpanded) 360.dp else 220.dp, label = "left drawer width")
@@ -160,7 +164,7 @@ private fun SpatialQuestHud(
                 SpatialPanel(SubspaceModifier.width(leftWidth).height(if (leftExpanded) 520.dp else 330.dp)) {
                     QuestDrawer(
                         title = "TODAY",
-                        quests = active.take(2),
+                        quests = sections.today,
                         onComplete = onComplete,
                         onNavigate = onNavigate,
                         activeNavigationQuestId = state.activeNavigationQuestId,
@@ -173,7 +177,7 @@ private fun SpatialQuestHud(
                 SpatialPanel(SubspaceModifier.width(rightWidth).height(if (rightExpanded) 520.dp else 330.dp)) {
                     QuestDrawer(
                         title = "NEXT",
-                        quests = active.drop(2),
+                        quests = sections.next,
                         onComplete = onComplete,
                         onNavigate = onNavigate,
                         activeNavigationQuestId = state.activeNavigationQuestId,
@@ -221,7 +225,7 @@ private fun FlatQuestHud(
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
 ) {
-    val active = state.quests.filterNot { it.completed }
+    val sections = questSections(state.quests, LocalDate.now().toEpochDay())
     var leftExpanded by rememberSaveable { mutableStateOf(false) }
     var rightExpanded by rememberSaveable { mutableStateOf(false) }
     val leftWidth by animateDpAsState(if (leftExpanded) 350.dp else 214.dp, label = "left drawer width")
@@ -239,7 +243,7 @@ private fun FlatQuestHud(
         )
         QuestDrawer(
             title = "TODAY",
-            quests = active.take(2),
+            quests = sections.today,
             onComplete = onComplete,
             onNavigate = onNavigate,
             activeNavigationQuestId = state.activeNavigationQuestId,
@@ -254,7 +258,7 @@ private fun FlatQuestHud(
         )
         QuestDrawer(
             title = "NEXT",
-            quests = active.drop(2),
+            quests = sections.next,
             onComplete = onComplete,
             onNavigate = onNavigate,
             activeNavigationQuestId = state.activeNavigationQuestId,
@@ -495,6 +499,7 @@ private fun QuestDrawer(
     footer: (@Composable () -> Unit)? = null,
 ) {
     var dragDistance by remember { mutableFloatStateOf(0f) }
+    val questScrollState = rememberScrollState()
     val panelColor = if (expanded) Panel else Color(0x73162A24)
     val innerAlignment = if (side == DrawerSide.LEFT) Alignment.CenterEnd else Alignment.CenterStart
     Column(
@@ -549,6 +554,14 @@ private fun QuestDrawer(
             quests.take(3).forEach { quest ->
                 CompactQuestRow(quest, isNavigating = quest.id == activeNavigationQuestId)
             }
+            if (quests.size > 3) {
+                Text(
+                    "+${quests.size - 3} MORE",
+                    color = Gold.copy(alpha = 0.85f),
+                    fontSize = 9.sp,
+                    letterSpacing = 1.1.sp,
+                )
+            }
             Spacer(Modifier.weight(1f))
             Text(
                 "DRAG INWARD",
@@ -558,15 +571,31 @@ private fun QuestDrawer(
                 modifier = Modifier.align(if (side == DrawerSide.LEFT) Alignment.End else Alignment.Start),
             )
         } else {
-            quests.forEach { quest ->
-                QuestCard(
-                    quest = quest,
-                    isNavigating = quest.id == activeNavigationQuestId,
-                    onComplete = onComplete,
-                    onNavigate = onNavigate,
-                )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(questScrollState),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                quests.forEach { quest ->
+                    QuestCard(
+                        quest = quest,
+                        isNavigating = quest.id == activeNavigationQuestId,
+                        onComplete = onComplete,
+                        onNavigate = onNavigate,
+                    )
+                }
+                if (questScrollState.maxValue > 0) {
+                    Text(
+                        "END OF ${title.uppercase()}",
+                        color = Muted,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.1.sp,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp),
+                    )
+                }
             }
-            Spacer(Modifier.weight(1f))
         }
         if (expanded) footer?.invoke()
     }

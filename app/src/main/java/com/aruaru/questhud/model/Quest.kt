@@ -14,7 +14,21 @@ data class Quest(
     val completed: Boolean = false,
     val remoteListId: String? = null,
     val locationLabel: String? = null,
+    val scheduledEpochDay: Long? = null,
 )
+
+data class QuestSections(
+    val today: List<Quest>,
+    val next: List<Quest>,
+)
+
+fun questSections(quests: List<Quest>, todayEpochDay: Long): QuestSections {
+    val active = quests.filterNot { it.completed }
+    val (today, next) = active.partition { quest ->
+        quest.scheduledEpochDay?.let { it <= todayEpochDay } == true
+    }
+    return QuestSections(today = today, next = next)
+}
 
 data class DirectionHud(
     val heading: String = "NW",

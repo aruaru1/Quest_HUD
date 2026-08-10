@@ -18,6 +18,8 @@ import com.aruaru.questhud.data.GoogleWorkspaceQuestGateway
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.navigation.AndroidNavigationTracker
 import com.aruaru.questhud.navigation.CalendarTargetResolver
+import com.aruaru.questhud.reader.ReaderClip
+import com.aruaru.questhud.reader.toReaderClip
 import com.aruaru.questhud.state.QuestHudStore
 import com.aruaru.questhud.ui.QuestHudApp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -31,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private val store by lazy { QuestHudStore(lifecycleScope, GoogleWorkspaceQuestGateway()) }
     private var compassSkinPath by mutableStateOf<String?>(null)
     private var compassSkinMessage by mutableStateOf("Default HUD frame")
+    private var readerClip by mutableStateOf<ReaderClip?>(null)
     private val targetResolver by lazy { CalendarTargetResolver.create(this) }
     private val navigationTracker by lazy {
         AndroidNavigationTracker(
@@ -96,6 +99,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawableResource(android.R.color.transparent)
+        handleIncomingIntent(intent)
         filesDir.resolve(COMPASS_SKIN_FILE).takeIf { it.isFile }?.let {
             compassSkinPath = it.absolutePath
             compassSkinMessage = "Custom PNG skin"
@@ -114,8 +118,15 @@ class MainActivity : ComponentActivity() {
                 onResetCompassSkin = ::resetCompassSkin,
                 onRewardConsumed = store::consumeReward,
                 startInReaderMode = intent.getBooleanExtra(EXTRA_START_IN_READER, false),
+                readerClip = readerClip,
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
     }
 
     override fun onStart() {
@@ -137,6 +148,18 @@ class MainActivity : ComponentActivity() {
         filesDir.resolve(COMPASS_SKIN_FILE).delete()
         compassSkinPath = null
         compassSkinMessage = "Default HUD frame"
+    }
+
+    private fun handleIncomingIntent(incomingIntent: Intent) {
+        runCatching {
+            incomingIntent.toReaderClip(
+                sourcePackage = callingActivity?.packageName ?: referrer?.host,
+            )
+        }.onSuccess { clip ->
+            if (clip != null) readerClip = clip
+        }.onFailure { error ->
+            Toast.makeText(this, error.message ?: "Unable to open shared text", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun requestLocation() {

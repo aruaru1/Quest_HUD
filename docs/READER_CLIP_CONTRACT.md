@@ -1,0 +1,33 @@
+# ReaderClip local handoff contract
+
+Quest HUD accepts a user-initiated Android `ACTION_SEND` intent with MIME type `text/plain`. A DeX companion should target the Quest HUD package explicitly so selected text stays on the device and is not exposed to an unintended share target.
+
+## Intent fields
+
+| Field | Type | Required | Limit | Purpose |
+| --- | --- | --- | --- | --- |
+| `Intent.EXTRA_TEXT` | `CharSequence` | yes | 6,000 characters | User-selected text |
+| `Intent.EXTRA_SUBJECT` | `String` | no | 200 characters | Source title |
+| `com.aruaru.questhud.extra.CLIP_ID` | `String` | no | 200 characters | Sender-stable clip ID |
+| `com.aruaru.questhud.extra.SOURCE_URL` | `String` | no | 2,048 characters | Source URL; only `http` and `https` are accepted |
+| `com.aruaru.questhud.extra.CAPTURED_AT` | `Long` | no | epoch milliseconds | Capture time |
+| `com.aruaru.questhud.extra.SOURCE_APP` | `String` | no | 200 characters | Human-readable source app label |
+
+Quest HUD generates an ID and receipt timestamp when they are omitted. It rejects blank or oversized text and non-web source URLs. Invalid or implausibly future timestamps are replaced with the receipt time.
+
+## Sender example
+
+```kotlin
+val handoff = Intent(Intent.ACTION_SEND).apply {
+    type = "text/plain"
+    setPackage("com.aruaru.questhud")
+    putExtra(Intent.EXTRA_TEXT, selectedText)
+    putExtra(Intent.EXTRA_SUBJECT, pageTitle)
+    putExtra("com.aruaru.questhud.extra.SOURCE_URL", pageUrl)
+    putExtra("com.aruaru.questhud.extra.CAPTURED_AT", System.currentTimeMillis())
+    putExtra("com.aruaru.questhud.extra.SOURCE_APP", "Quest HUD DeX")
+}
+startActivity(handoff)
+```
+
+The sender must obtain the text through an explicit user selection. It must not harvest a full page automatically. Quest HUD keeps the received clip in memory, opens Reader mode, and provides an explicit return to Quest mode.

@@ -3,6 +3,9 @@ package com.aruaru.questhud.reader
 import android.annotation.SuppressLint
 import android.graphics.Paint
 import android.graphics.PorterDuff
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,14 +52,14 @@ fun TransparentSpatialReader(
                     SurfaceEntity.create(
                         session = session,
                         pose = Pose(Vector3(0f, 0f, -1.5f)),
-                        shape = SurfaceEntity.Shape.Quad(FloatSize2d(1.55f, 0.18f)),
+                        shape = SurfaceEntity.Shape.Quad(FloatSize2d(1.55f, 0.3f)),
                         stereoMode = SurfaceEntity.StereoMode.MONO,
                         mediaBlendingMode = SurfaceEntity.MediaBlendingMode.TRANSPARENT,
                         superSampling = SurfaceEntity.SuperSampling.PENTAGON,
                         surfaceProtection = SurfaceEntity.SurfaceProtection.NONE,
                         parent = scene.activitySpace,
                     ).also { entity ->
-                        entity.setSurfacePixelDimensions(IntSize2d(1400, 180))
+                        entity.setSurfacePixelDimensions(IntSize2d(1400, 300))
                         drawParagraph(entity, paragraph, index == paragraphs.lastIndex / 2)
                     }
                 }
@@ -98,19 +101,25 @@ private fun drawParagraph(entity: SurfaceEntity, text: String, emphasized: Boole
     val canvas = surface.lockCanvas(null)
     try {
         canvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
-            textAlign = Paint.Align.CENTER
             textSize = if (emphasized) 58f else 49f
             typeface = android.graphics.Typeface.create("sans", android.graphics.Typeface.NORMAL)
             setShadowLayer(7f, 0f, 0f, android.graphics.Color.argb(110, 255, 255, 255))
         }
-        canvas.drawText(
-            text,
-            canvas.width / 2f,
-            canvas.height / 2f - (paint.ascent() + paint.descent()) / 2f,
-            paint,
+        val textWidth = (canvas.width * 0.9f).toInt()
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, textWidth)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setIncludePad(false)
+            .setMaxLines(4)
+            .build()
+        canvas.save()
+        canvas.translate(
+            (canvas.width - textWidth) / 2f,
+            ((canvas.height - layout.height) / 2f).coerceAtLeast(0f),
         )
+        layout.draw(canvas)
+        canvas.restore()
     } finally {
         surface.unlockCanvasAndPost(canvas)
     }

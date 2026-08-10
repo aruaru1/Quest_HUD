@@ -81,11 +81,13 @@ import com.aruaru.questhud.model.TaskListFilterOption
 import com.aruaru.questhud.model.filterQuestsByTaskList
 import com.aruaru.questhud.model.nextTaskListFilter
 import com.aruaru.questhud.model.questSections
+import com.aruaru.questhud.reader.ReaderClip
 import com.aruaru.questhud.reader.ReaderStore
 import com.aruaru.questhud.reader.ReaderTouchSurface
 import com.aruaru.questhud.reader.SpatialReader
 import com.aruaru.questhud.reader.TransparentSpatialReader
 import com.aruaru.questhud.reader.next
+import com.aruaru.questhud.reader.sampleParagraphs
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -117,16 +119,21 @@ fun QuestHudApp(
     onResetCompassSkin: () -> Unit,
     onRewardConsumed: () -> Unit,
     startInReaderMode: Boolean = false,
+    readerClip: ReaderClip? = null,
 ) {
     val state by stateFlow.collectAsState()
-    val readerStore = remember { ReaderStore() }
+    val readerStore = remember(readerClip) { ReaderStore() }
     var experienceMode by rememberSaveable {
-        mutableStateOf(if (startInReaderMode) ExperienceMode.READER else ExperienceMode.QUEST)
+        mutableStateOf(if (startInReaderMode || readerClip != null) ExperienceMode.READER else ExperienceMode.QUEST)
+    }
+    LaunchedEffect(readerClip) {
+        if (readerClip != null) experienceMode = ExperienceMode.READER
     }
     androidx.compose.material3.MaterialTheme {
         if (experienceMode == ExperienceMode.READER) {
             ReaderExperience(
                 store = readerStore,
+                clip = readerClip,
                 onClose = { experienceMode = ExperienceMode.QUEST },
             )
         } else {
@@ -355,10 +362,12 @@ private fun FlatQuestHud(
 @Composable
 private fun ReaderExperience(
     store: ReaderStore,
+    clip: ReaderClip?,
     onClose: () -> Unit,
 ) {
     val state by store.state.collectAsState()
     val isSpatial = LocalSpatialCapabilities.current.isContent3dEnabled
+    val paragraphs = remember(clip) { clip?.toReaderParagraphs() ?: sampleParagraphs }
 
     Box(
         modifier = Modifier
@@ -368,11 +377,13 @@ private fun ReaderExperience(
         if (isSpatial) {
             TransparentSpatialReader(
                 state = state,
+                paragraphs = paragraphs,
                 onAutoAdvance = store::advance,
             )
         } else {
             SpatialReader(
                 state = state,
+                paragraphs = paragraphs,
                 modifier = Modifier.fillMaxSize(),
                 backgroundColor = Ink,
                 onAutoAdvance = store::advance,
@@ -392,6 +403,26 @@ private fun ReaderExperience(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("SPATIAL READER", color = Mint, fontSize = 11.sp, letterSpacing = 2.5.sp)
+            Text(
+                clip?.title ?: "Sample reader",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val sourceLabel = listOfNotNull(clip?.sourceApp, clip?.sourceUrl).joinToString(" · ")
+            sourceLabel.takeIf(String::isNotEmpty)?.let {
+                Text(
+                    it,
+                    color = Muted,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(0.72f),
+                    textAlign = TextAlign.Center,
+                )
+            }
             Text("Drag to move · pinch to scale", color = Muted, fontSize = 10.sp)
         }
 

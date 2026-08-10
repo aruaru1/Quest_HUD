@@ -66,6 +66,16 @@ Do not create a second source directory to register the Codex project. The saved
 - lightweight `reader-clip-contract` module shared with the Quest HUD receiver
 - connected-device tests for receiver parsing and every sender handoff field
 
+### Conversation Mode foundation
+
+- Conversation Assist Lite has been retired as a separate product direction and migrated into Quest HUD product documentation
+- owned `conversation-core` module with no UI, microphone, contacts, ML provider, cloud, persistence, or Workspace dependencies
+- session state machine that permits microphone use only while explicitly listening
+- separate source transcript, live translation, and final translation fields
+- default `행인1` participant with manual-only rename and contact-reference APIs
+- evidence-bound action candidates that require explicit acceptance and a Quest/Calendar/Tasks target before export
+- provider ports for speech recognition, live translation, post-processing, and approved action publishing
+
 ## Partial or prototype-only
 
 - Reader uses local sample paragraphs when opened from the HUD; shared clips can replace them for the active session.
@@ -75,6 +85,7 @@ Do not create a second source directory to register the Codex project. The saved
 - DeX companion layout, keyboard send action, and the same-device two-APK handoff were validated on an Android XR AVD.
 - Five sender/receiver contract and manifest-routing instrumentation tests pass on the Android XR AVD.
 - A package-targeted Android intent cannot reach a separate XR headset; physical cross-device transfer needs an additional reviewed transport.
+- Conversation Mode currently has a tested domain foundation and architecture only; no microphone, translation model, post-processor, 2D conversation UI, XR panel, contact picker, persistence, or action publisher is connected.
 
 ## Not implemented
 
@@ -84,6 +95,7 @@ Do not create a second source directory to register the Codex project. The saved
 - background synchronization, offline queue, or project backend
 - Play Store or other production deployment
 - system-wide overlay
+- Conversation Mode Android/XR UI and concrete speech, translation, post-processing, contact, persistence, and publication adapters
 
 ## Current blockers
 
@@ -96,9 +108,9 @@ Resolved: Codex desktop now lists `Quest_HUD` as a local Git project at `C:\User
 
 ## Next milestone
 
-Run the independent Samsung DeX companion and Android XR receiver checklists in `docs/DEVICE_UAT.md`, then select the cross-device transport. Do not implement persistent clip collection until discovery, pairing, encryption, permissions, and XR compatibility are resolved.
+Build Conversation Mode's scripted 2D setup/live/review flow inside the Quest HUD app, then validate microphone capability and segmented recognition on a normal physical Android device. DeX/XR device UAT and cross-device transport selection remain independent hardware gates.
 
-Do not add a server account, cloud sync, automatic full-page harvesting, microphone, camera, or continuous recording.
+Do not add a server account, cloud sync, automatic full-page harvesting, camera, facial recognition, automatic contact matching, or continuous recording. Microphone access belongs only to a visible, user-started Conversation session and is not present in the current build.
 
 ## Validation command
 

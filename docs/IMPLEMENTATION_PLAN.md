@@ -2,7 +2,7 @@
 
 ## Product boundary
 
-Quest HUD runs only while its Android XR activity is open. It is not a system-wide overlay. Approximate location is optional, foreground-only, and kept in memory for navigation math. The prototype does not use background location, microphone, camera, contacts, facial recognition, or third-party game assets.
+Quest HUD runs only while its Android XR activity is open. It is not a system-wide overlay. Approximate location is optional, foreground-only, and kept in memory for navigation math. The current build does not use a microphone, camera, contacts, facial recognition, or third-party game assets. Conversation Mode may later request microphone access only after an explicit start action and may open a contact selection surface only after an explicit link action; background or continuous recording and automatic identity matching remain excluded.
 
 Calendar location text is geocoded only after an explicit **Navigate** action. Coordinate text is parsed locally; free-form address lookup may use the device's Android geocoder and is not persisted.
 
@@ -111,6 +111,34 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - defer wireless transport selection until discovery, pairing, encryption, permissions, and XR support are reviewed
 - keep Cross device SDK and Nearby Connections out of production dependencies during this milestone
 
+### 1.4 — Conversation Mode foundation
+
+- retire Conversation Assist Lite as a standalone product and migrate its scope with commit provenance
+- add `conversation-core` as the UI-independent owner of session state, utterances, provider ports, post-processing review, and action approval
+- encode that microphone access is allowed only in the user-started `LISTENING` state
+- preserve live and final translations separately
+- default the participant to `행인1` and require manual rename/contact linking
+- require evidence-bound action candidates, explicit acceptance, and a Quest/Calendar/Tasks destination before publication
+- document the 2D Android-first validation path and later XR adapter
+- do not add microphone, contacts, ML, cloud, persistence, or Workspace write behavior in this foundation milestone
+
+### 1.5 — Conversation Mode Android validation
+
+- add setup, listening, paused, processing, and review surfaces to Quest HUD's normal Android 2D fallback
+- begin with scripted recognizer, translator, and post-processor fakes
+- add runtime microphone capability and permission only with an always-visible capture indicator
+- segment `SpeechRecognizer` use and test interruption, recovery, remote-processing disclosure, battery, and stop behavior on physical phones
+- benchmark selected ML Kit translation language pairs and pre-download models before a session where possible
+- validate typed post-processing output and deterministic unavailable/failure states
+
+### 1.6 — Conversation Mode Quest/XR integration
+
+- collapse quest drawers and suppress unrelated rewards while Conversation Mode or review is active
+- connect the same core state to an XR panel while keeping the center gaze corridor clear
+- add reviewed Quest, Calendar, and Tasks candidate publishers
+- request Calendar write scope only after the user accepts a Calendar candidate and chooses to publish it
+- test physical XR comfort, legibility, thermals, battery, microphone behavior, and safe return to Quest mode
+
 ## Architecture
 
 ```text
@@ -126,6 +154,13 @@ MainActivity
       -> Spatial Reader mode
           -> transparent SceneCore text on XR
           -> Compose canvas fallback elsewhere
+      -> Conversation Mode (planned)
+          -> 2D Compose validation surface first
+          -> XR conversation panel later
+  -> conversation-core
+      -> session state and utterances
+      -> speech / translation / post-processing ports
+      -> reviewed action candidates
 
 DexCompanionActivity
   -> receives explicit text/plain share

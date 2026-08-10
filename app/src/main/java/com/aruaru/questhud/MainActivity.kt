@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
                 onChooseCompassSkin = { compassSkinLauncher.launch(arrayOf("image/png")) },
                 onResetCompassSkin = ::resetCompassSkin,
                 onRewardConsumed = store::consumeReward,
+                startInReaderMode = intent.getBooleanExtra(EXTRA_START_IN_READER, false),
             )
         }
     }
@@ -217,5 +218,6 @@ class MainActivity : ComponentActivity() {
         const val MAX_SKIN_BYTES = 10L * 1024L * 1024L
         const val CALENDAR_READONLY_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
         const val TASKS_SCOPE = "https://www.googleapis.com/auth/tasks"
+        const val EXTRA_START_IN_READER = "com.aruaru.questhud.extra.START_IN_READER"
     }
 }

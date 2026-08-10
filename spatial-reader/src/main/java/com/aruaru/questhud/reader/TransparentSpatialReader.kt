@@ -1,0 +1,164 @@
+package com.aruaru.questhud.reader
+
+import android.annotation.SuppressLint
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.xr.compose.platform.LocalSession
+import androidx.xr.runtime.Session
+import androidx.xr.runtime.math.FloatSize2d
+import androidx.xr.runtime.math.IntSize2d
+import androidx.xr.runtime.math.Pose
+import androidx.xr.runtime.math.Quaternion
+import androidx.xr.runtime.math.Vector3
+import androidx.xr.scenecore.ExperimentalSurfaceEntityPixelDimensionsApi
+import androidx.xr.scenecore.Scene
+import androidx.xr.scenecore.SurfaceEntity
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+@OptIn(ExperimentalSurfaceEntityPixelDimensionsApi::class)
+@SuppressLint("RestrictedApi")
+fun TransparentSpatialReader(
+    state: ReaderState,
+    paragraphs: List<String> = sampleParagraphs,
+    onAutoAdvance: (Float) -> Unit,
+) {
+    val session = LocalSession.current ?: return
+    var entities by remember { mutableStateOf<List<SurfaceEntity>>(emptyList()) }
+    var previousFrame by remember { mutableLongStateOf(0L) }
+
+    DisposableEffect(session, paragraphs) {
+        val scene = session.sceneOrNull()
+        val created = if (scene == null) {
+            emptyList()
+        } else {
+            runCatching {
+                paragraphs.mapIndexed { index, paragraph ->
+                    SurfaceEntity.create(
+                        session = session,
+                        pose = Pose(Vector3(0f, 0f, -1.5f)),
+                        shape = SurfaceEntity.Shape.Quad(FloatSize2d(1.55f, 0.18f)),
+                        stereoMode = SurfaceEntity.StereoMode.MONO,
+                        mediaBlendingMode = SurfaceEntity.MediaBlendingMode.TRANSPARENT,
+                        superSampling = SurfaceEntity.SuperSampling.PENTAGON,
+                        surfaceProtection = SurfaceEntity.SurfaceProtection.NONE,
+                        parent = scene.activitySpace,
+                    ).also { entity ->
+                        entity.setSurfacePixelDimensions(IntSize2d(1400, 180))
+                        drawParagraph(entity, paragraph, index == paragraphs.lastIndex / 2)
+                    }
+                }
+            }.getOrDefault(emptyList())
+        }
+        entities = created
+
+        onDispose {
+            entities = emptyList()
+            created.forEach { it.parent = null }
+        }
+    }
+
+    LaunchedEffect(state, entities) {
+        entities.forEachIndexed { index, entity ->
+            val transform = spatialTransform(state, index, entities.size)
+            entity.setPose(Pose(transform.position, transform.rotation))
+            entity.setScale(transform.scale)
+            entity.setAlpha(transform.alpha)
+        }
+    }
+
+    LaunchedEffect(state.playing) {
+        previousFrame = 0L
+        while (state.playing) {
+            withInfiniteAnimationFrameMillis { frameTime ->
+                if (previousFrame != 0L) {
+                    val seconds = (frameTime - previousFrame).coerceAtMost(50L) / 1000f
+                    onAutoAdvance(seconds * 0.14f)
+                }
+                previousFrame = frameTime
+            }
+        }
+    }
+}
+
+private fun drawParagraph(entity: SurfaceEntity, text: String, emphasized: Boolean) {
+    val surface = entity.getSurface()
+    val canvas = surface.lockCanvas(null)
+    try {
+        canvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textAlign = Paint.Align.CENTER
+            textSize = if (emphasized) 58f else 49f
+            typeface = android.graphics.Typeface.create("sans", android.graphics.Typeface.NORMAL)
+            setShadowLayer(7f, 0f, 0f, android.graphics.Color.argb(110, 255, 255, 255))
+        }
+        canvas.drawText(
+            text,
+            canvas.width / 2f,
+            canvas.height / 2f - (paint.ascent() + paint.descent()) / 2f,
+            paint,
+        )
+    } finally {
+        surface.unlockCanvasAndPost(canvas)
+    }
+}
+
+private fun Session.sceneOrNull(): Scene? = sessionConnectors.filterIsInstance<Scene>().firstOrNull()
+
+private data class SpatialTransform(
+    val position: Vector3,
+    val rotation: Quaternion = Quaternion.Identity,
+    val scale: Float = 1f,
+    val alpha: Float = 1f,
+)
+
+private fun spatialTransform(state: ReaderState, index: Int, count: Int): SpatialTransform {
+    val relative = index - (count - 1) / 2f + state.progress
+    return when (state.mode) {
+        ReaderMode.VERTICAL -> SpatialTransform(
+            position = Vector3(0f, -relative * 0.2f, -1.55f),
+            scale = (1f - abs(relative) * 0.06f).coerceAtLeast(0.7f) * state.fontScale,
+            alpha = (1f - abs(relative) * 0.19f).coerceIn(0.12f, 1f),
+        )
+        ReaderMode.HORIZONTAL -> SpatialTransform(
+            position = Vector3(relative * 0.95f, 0f, -1.6f),
+            scale = (1f - abs(relative) * 0.1f).coerceAtLeast(0.62f) * state.fontScale,
+            alpha = (1f - abs(relative) * 0.28f).coerceIn(0.08f, 1f),
+        )
+        ReaderMode.DEPTH -> SpatialTransform(
+            position = Vector3(
+                sin(relative * 0.45f) * 0.12f,
+                -relative * 0.16f,
+                -1.5f + relative * state.depth * 0.16f,
+            ),
+            scale = (1f / (1f + abs(relative) * 0.14f)).coerceAtLeast(0.62f) * state.fontScale,
+            alpha = (1f - abs(relative) * 0.15f).coerceIn(0.1f, 1f),
+        )
+        ReaderMode.CYLINDER -> {
+            val angle = index * (2f * PI.toFloat() / count.coerceAtLeast(1)) + state.progress
+            SpatialTransform(
+                position = Vector3(
+                    sin(angle) * 1.05f,
+                    sin(angle * 0.5f) * 0.12f,
+                    -1.75f + cos(angle) * 0.42f,
+                ),
+                rotation = Quaternion.fromEulerAngles(0f, -angle * 0.48f, 0f),
+                scale = (0.7f + (cos(angle) + 1f) * 0.12f) * state.fontScale,
+                alpha = (0.18f + (cos(angle) + 1f) * 0.4f).coerceIn(0.1f, 1f),
+            )
+        }
+    }
+}

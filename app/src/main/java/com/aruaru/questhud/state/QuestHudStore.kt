@@ -1,6 +1,7 @@
 package com.aruaru.questhud.state
 
 import com.aruaru.questhud.data.WorkspaceQuestGateway
+import com.aruaru.questhud.data.WorkspaceQuestSyncResult
 import com.aruaru.questhud.data.demoQuests
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestHudState
@@ -23,6 +24,7 @@ class QuestHudStore(
     val state: StateFlow<QuestHudState> = mutableState.asStateFlow()
 
     private var accessToken: String? = null
+    private var hasWorkspaceData = false
 
     fun authorizationStarted() {
         mutableState.value = mutableState.value.copy(
@@ -154,11 +156,21 @@ class QuestHudStore(
         )
         scope.launch {
             runCatching { gateway.fetchQuests(accessToken) }
-                .onSuccess { quests ->
-                    mutableState.value = mutableState.value.copy(
-                        quests = quests.ifEmpty { demoQuests() },
-                        syncStatus = SyncStatus.CONNECTED,
-                        syncMessage = if (quests.isEmpty()) "Connected · no upcoming items" else "Google Workspace connected",
+                .onSuccess { result ->
+                    val state = mutableState.value
+                    val retained = if (hasWorkspaceData) {
+                        state.quests.filter { it.source in result.failedSources }
+                    } else {
+                        emptyList()
+                    }
+                    val quests = (result.quests + retained)
+                        .distinctBy { quest -> quest.source to quest.id }
+                    hasWorkspaceData = true
+                    val isPartial = result.failedSources.isNotEmpty() || result.truncatedSources.isNotEmpty()
+                    mutableState.value = state.copy(
+                        quests = quests,
+                        syncStatus = if (isPartial) SyncStatus.PARTIAL else SyncStatus.CONNECTED,
+                        syncMessage = workspaceSyncMessage(result, quests.isEmpty()),
                     )
                 }
                 .onFailure { error -> authorizationFailed(error.message ?: "Google sync failed") }
@@ -191,5 +203,23 @@ class QuestHudStore(
 
     fun consumeReward() {
         mutableState.value = mutableState.value.copy(rewardQuest = null)
+    }
+
+    private fun workspaceSyncMessage(result: WorkspaceQuestSyncResult, isEmpty: Boolean): String {
+        val issues = buildList {
+            result.failedSources.forEach { source -> add("${source.displayName()} unavailable") }
+            result.truncatedSources.forEach { source -> add("${source.displayName()} limited") }
+        }
+        return when {
+            issues.isNotEmpty() -> "Partial · ${issues.joinToString()}"
+            isEmpty -> "Connected · no upcoming items"
+            else -> "Google Workspace connected"
+        }
+    }
+
+    private fun QuestSource.displayName(): String = when (this) {
+        QuestSource.CALENDAR -> "Calendar"
+        QuestSource.TASKS -> "Tasks"
+        QuestSource.LOCAL -> "Local"
     }
 }

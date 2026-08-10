@@ -641,12 +641,19 @@ private fun CompactQuestRow(quest: Quest, isNavigating: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (quest.hierarchyDepth > 0) {
+            Spacer(Modifier.width((quest.hierarchyDepth.coerceAtMost(3) * 8).dp))
+            Text("↳", color = Muted, fontSize = 10.sp)
+        }
         Box(
             Modifier
                 .size(if (isNavigating) 9.dp else 6.dp)
                 .background(if (isNavigating) Gold else sourceColor(quest.source), CircleShape),
         )
         Text(quest.title, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        if (quest.directSubtaskCount > 0) {
+            Text("${quest.directSubtaskCount} SUB", color = Gold.copy(alpha = 0.85f), fontSize = 8.sp, maxLines = 1)
+        }
         Text(quest.timeLabel, color = Muted, fontSize = 9.sp, maxLines = 1)
     }
 }
@@ -755,6 +762,7 @@ private fun QuestCard(
 ) {
     Row(
         modifier = Modifier
+            .padding(start = (quest.hierarchyDepth.coerceAtMost(4) * 12).dp)
             .fillMaxWidth()
             .background(Color.White.copy(alpha = 0.055f), RoundedCornerShape(18.dp))
             .border(
@@ -770,6 +778,21 @@ private fun QuestCard(
             Box(Modifier.size(8.dp).background(sourceColor(quest.source), CircleShape))
         }
         Column(Modifier.weight(1f)) {
+            if (quest.hierarchyDepth > 0) {
+                Text(
+                    "↳ SUBTASK · LEVEL ${quest.hierarchyDepth}",
+                    color = Gold.copy(alpha = 0.82f),
+                    fontSize = 9.sp,
+                    letterSpacing = 0.8.sp,
+                )
+            } else if (quest.directSubtaskCount > 0) {
+                Text(
+                    "${quest.directSubtaskCount} SUBTASK${if (quest.directSubtaskCount == 1) "" else "S"}",
+                    color = Gold.copy(alpha = 0.82f),
+                    fontSize = 9.sp,
+                    letterSpacing = 0.8.sp,
+                )
+            }
             Text(quest.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(4.dp))
             Text(

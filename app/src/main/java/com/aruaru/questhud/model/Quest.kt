@@ -14,9 +14,59 @@ data class Quest(
     val completed: Boolean = false,
     val remoteListId: String? = null,
     val remoteListTitle: String? = null,
+    val remoteParentTaskId: String? = null,
+    val remotePosition: String? = null,
+    val hierarchyDepth: Int = 0,
+    val directSubtaskCount: Int = 0,
     val locationLabel: String? = null,
     val scheduledEpochDay: Long? = null,
 )
+
+fun organizeTaskHierarchy(tasks: List<Quest>): List<Quest> {
+    if (tasks.isEmpty()) return emptyList()
+
+    data class TaskKey(val listId: String?, val taskId: String)
+
+    val indexedTasks = tasks.withIndex().toList()
+    val byKey = indexedTasks.associateBy { TaskKey(it.value.remoteListId, it.value.id) }
+    val childrenByParent = indexedTasks.groupBy { indexed ->
+        indexed.value.remoteParentTaskId
+            ?.let { parentId -> TaskKey(indexed.value.remoteListId, parentId) }
+            ?.takeIf(byKey::containsKey)
+    }
+    val siblingComparator = compareBy<IndexedValue<Quest>>(
+        { it.value.remotePosition == null },
+        { it.value.remotePosition.orEmpty() },
+        { it.index },
+    )
+    val visited = mutableSetOf<TaskKey>()
+    val ordered = mutableListOf<Quest>()
+
+    fun visit(indexed: IndexedValue<Quest>, depth: Int) {
+        val key = TaskKey(indexed.value.remoteListId, indexed.value.id)
+        if (!visited.add(key)) return
+        val children = childrenByParent[key].orEmpty().sortedWith(siblingComparator)
+        ordered += indexed.value.copy(
+            hierarchyDepth = depth,
+            directSubtaskCount = children.count { child ->
+                TaskKey(child.value.remoteListId, child.value.id) !in visited
+            },
+        )
+        children.forEach { child -> visit(child, depth + 1) }
+    }
+
+    childrenByParent[null].orEmpty()
+        .sortedWith(siblingComparator)
+        .forEach { root ->
+            val depth = if (root.value.remoteParentTaskId == null) 0 else 1
+            visit(root, depth)
+        }
+
+    indexedTasks.sortedWith(siblingComparator).forEach { remaining ->
+        visit(remaining, depth = 0)
+    }
+    return ordered
+}
 
 data class TaskListFilterOption(
     val id: String,

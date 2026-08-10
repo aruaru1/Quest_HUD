@@ -69,6 +69,13 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - cycle the HUD filter through All and each discovered Tasks list
 - retain stale tasks only for individual lists that fail during a later refresh
 
+### 0.9 — hierarchical Tasks
+
+- preserve Google Tasks parent IDs and sibling position strings
+- order each task list as a parent-first hierarchy before applying the global item bound
+- show bounded indentation, subtask labels, and direct child counts in both drawer modes
+- keep orphaned or malformed hierarchy entries visible instead of dropping them
+
 ## Architecture
 
 ```text

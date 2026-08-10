@@ -3,6 +3,7 @@ package com.aruaru.questhud.data
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.TaskListFilterOption
+import com.aruaru.questhud.model.organizeTaskHierarchy
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URLEncoder
@@ -129,7 +130,7 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
                 nextPageToken = response.optString("nextPageToken").ifBlank { null },
             )
         }
-        return SourceLoad(collected.items, collected.truncated)
+        return SourceLoad(organizeTaskHierarchy(collected.items), collected.truncated)
     }
 
     private fun taskLists(response: JSONObject): List<TaskListFilterOption> {
@@ -185,6 +186,8 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
                         source = QuestSource.TASKS,
                         remoteListId = taskList.id,
                         remoteListTitle = taskList.title,
+                        remoteParentTaskId = item.optString("parent").ifBlank { null },
+                        remotePosition = item.optString("position").ifBlank { null },
                         scheduledEpochDay = taskEpochDay(item.optString("due")),
                     ),
                 )

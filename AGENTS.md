@@ -1,5 +1,12 @@
 # Quest HUD development instructions
 
+## Context entrypoints
+
+- Start repository work by reading `README.md`, `docs/PROJECT_STATUS.md`, `docs/DECISIONS.md`, and `docs/IMPLEMENTATION_PLAN.md`, then inspect the current Git state and source.
+- Treat `docs/CHATGPT_HANDOFF_2026-08-10.md` as a historical handoff snapshot, not the live status source. When documents disagree, current source and Git history win.
+- Keep this repository and its Codex project rooted at `C:\Users\ks\CLOUD\Projects\Quest_HUD`. Do not create another source folder when registering the project in Codex.
+- `Creation_Application` is provenance and incubation context only. Do not move, delete, or edit it as part of Quest HUD work unless the user explicitly places that repository in scope.
+
 ## Product boundary
 
 - Quest HUD is an explicitly launched Android XR application, not a system-wide overlay.

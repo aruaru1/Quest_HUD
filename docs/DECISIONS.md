@@ -1,0 +1,115 @@
+# Quest HUD decisions
+
+This document records durable product, repository, and architecture decisions. Current progress belongs in `PROJECT_STATUS.md`; historical conversation context belongs in the dated handoff.
+
+## D-001 — Quest HUD is an independent top-level project
+
+Status: accepted
+
+Date: 2026-08-10
+
+Decision:
+
+- Product, Codex saved project, local source root, Git repository, and private GitHub repository all use the `Quest_HUD` boundary.
+- The existing local root is `C:\Users\ks\CLOUD\Projects\Quest_HUD`.
+- Registering the project in Codex must reuse that folder and must not create a duplicate source tree.
+
+Reason:
+
+Quest HUD moved beyond idea exploration into an implemented Android XR application with its own code, tests, PR history, and CI.
+
+## D-002 — Creation_Application remains an incubator and provenance repository
+
+Status: accepted
+
+Date: 2026-08-10
+
+Decision:
+
+- Keep general XR ideas, unrelated app concepts, and the original See-Through XR Browser prototype in `Creation_Application`.
+- Do not move, delete, or rewrite its history as part of Quest HUD work.
+- Reference its reader foundation by commit when provenance matters.
+
+Reason:
+
+`Creation_Application` contains broader exploration and a separate `app-xr`, `app-dex`, and `reader-core` scaffold. It also has user-owned untracked files. Treating it as a source folder for Quest HUD would blur repository ownership and risk unrelated changes.
+
+## D-003 — Migrate stable capabilities; do not share live source across repositories yet
+
+Status: accepted
+
+Date: 2026-08-10
+
+Decision:
+
+- The reader foundation was migrated into Quest HUD's own `spatial-reader` module with provenance to `Creation_Application` commit `a48535b`.
+- Do not add a Git submodule, composite build, or cross-repository local path dependency for the current prototype.
+
+Reason:
+
+An owned module keeps Quest HUD independently buildable and reviewable. A shared package can be reconsidered only after two active products need coordinated releases and the API stabilizes.
+
+## D-004 — Quest and Reader are exclusive experience modes
+
+Status: accepted
+
+Date: 2026-08-10
+
+Decision:
+
+- Hide Quest panels while Spatial Reader is active.
+- Provide an explicit return to Quest mode.
+- Keep a 2D fallback for non-spatial environments.
+
+Reason:
+
+Displaying both systems together obstructs the center view and weakens the game-like HUD hierarchy.
+
+## D-005 — Live status and historical handoff have different roles
+
+Status: accepted
+
+Date: 2026-08-10
+
+Decision:
+
+- `PROJECT_STATUS.md` is the live implementation and blocker record.
+- `DECISIONS.md` contains durable reasons and boundaries.
+- `IMPLEMENTATION_PLAN.md` contains milestone history and planned architecture.
+- `CHATGPT_HANDOFF_2026-08-10.md` preserves conversation context and a resume prompt.
+- Current source and Git history override every document when facts conflict.
+
+Reason:
+
+A dated handoff becomes stale. Mixing it with live status forces future sessions to repeat repository discovery or follow obsolete milestones.
+
+## D-006 — Do not commit the second downloaded handoff as another status source
+
+Status: accepted
+
+Date: 2026-08-10
+
+Decision:
+
+- Keep `C:\Users\ks\Downloads\CHATGPT_HANDOFF_2026-08-10_2.md` outside the repository.
+- Absorb its valid project-boundary and document-role guidance into the canonical files instead.
+
+Reason:
+
+The downloaded snapshot describes PR #1 and `9be8afb`, while the repository has progressed through PR #18 and `520c4fb`. Committing it beside the current handoff would create competing instructions.
+
+## D-007 — The first DeX integration is explicit and local
+
+Status: accepted
+
+Date: 2026-08-10
+
+Decision:
+
+- Start with user-selected text, source title, and URL packaged as `ReaderClip`.
+- Use a reviewed local Android intent/share boundary before considering accounts or cloud sync.
+- Do not automatically harvest full pages in the first milestone.
+
+Reason:
+
+This proves the cross-device/product value while minimizing permissions, data transfer, and architecture commitment.

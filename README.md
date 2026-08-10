@@ -2,6 +2,13 @@
 
 Quest HUD is an Android XR prototype that turns a daily plan into a compact game-like interface.
 
+## Project context
+
+- [Current project status](docs/PROJECT_STATUS.md)
+- [Product and architecture decisions](docs/DECISIONS.md)
+- [Implementation milestones](docs/IMPLEMENTATION_PLAN.md)
+- [2026-08-10 conversation handoff](docs/CHATGPT_HANDOFF_2026-08-10.md)
+
 ## Prototype scope
 
 - thin, transparent top compass with cardinal ticks and a bearing-relative distance marker

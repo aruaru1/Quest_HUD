@@ -11,8 +11,9 @@ GitHub: [aruaru1/Quest_HUD](https://github.com/aruaru1/Quest_HUD) — 비공개 
 ```text
 C:\Users\ks\CLOUD\Projects\Quest_HUD 프로젝트를 계속 개발해.
 
-먼저 AGENTS.md, docs/CHATGPT_HANDOFF_2026-08-10.md, README.md,
-docs/IMPLEMENTATION_PLAN.md를 읽고 git status, 현재 브랜치, origin/main을 확인해.
+먼저 AGENTS.md, README.md, docs/PROJECT_STATUS.md, docs/DECISIONS.md,
+docs/IMPLEMENTATION_PLAN.md, docs/CHATGPT_HANDOFF_2026-08-10.md를 읽고
+git status, 현재 브랜치, origin/main을 확인해.
 
 기능 기준점은 main의 20524b3(Spatial Reader 통합)이다.
 다음 목표는 DeX companion을 연결해 웹에서 선택한 텍스트와 원문 URL을
@@ -34,6 +35,14 @@ testDebugUnitTest, lintDebug, assembleDebug, PR CI를 통과시킨 뒤 main에 �
 - 프로젝트는 명시적으로 실행하는 Android XR 앱이며 시스템 전체 오버레이가 아니다.
 
 > 이 문서 작성 뒤 문서 전용 커밋이 `main`에 추가될 수 있다. 기능 구현 기준점은 위 SHA이고, 실제 작업 시작점은 항상 최신 `origin/main`으로 잡는다.
+
+## Codex 프로젝트 경계
+
+- Codex 데스크톱의 프로젝트 이름은 `Quest_HUD`로 둔다.
+- 새 폴더를 만들지 않고 기존 `C:\Users\ks\CLOUD\Projects\Quest_HUD`를 프로젝트 폴더로 등록한다.
+- 제품, Codex 프로젝트, 로컬 폴더, Git 저장소, GitHub 저장소의 경계를 모두 `Quest_HUD`에 맞춘다.
+- `Creation_Application`에는 범용 XR 아이디어와 원형 구현 이력을 남기되 Quest HUD 작업에서 임의로 수정하지 않는다.
+- 최신 진행 상태는 `docs/PROJECT_STATUS.md`, 장기 결정은 `docs/DECISIONS.md`를 정본으로 사용한다. 이 인수인계 문서는 당시 맥락을 보존하는 snapshot이다.
 
 ## 제품 의도와 확정된 UX
 

@@ -77,6 +77,9 @@ import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestHudState
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.SyncStatus
+import com.aruaru.questhud.model.TaskListFilterOption
+import com.aruaru.questhud.model.filterQuestsByTaskList
+import com.aruaru.questhud.model.nextTaskListFilter
 import com.aruaru.questhud.model.questSections
 import java.time.LocalDate
 import kotlinx.coroutines.delay
@@ -150,7 +153,17 @@ private fun SpatialQuestHud(
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
 ) {
-    val sections = questSections(state.quests, LocalDate.now().toEpochDay())
+    val taskListOptions = state.taskLists
+    var selectedTaskListId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(taskListOptions.map { it.id }) {
+        if (selectedTaskListId != null && taskListOptions.none { it.id == selectedTaskListId }) {
+            selectedTaskListId = null
+        }
+    }
+    val sections = questSections(
+        filterQuestsByTaskList(state.quests, selectedTaskListId),
+        LocalDate.now().toEpochDay(),
+    )
     var leftExpanded by rememberSaveable { mutableStateOf(false) }
     var rightExpanded by rememberSaveable { mutableStateOf(false) }
     val leftWidth by animateDpAsState(if (leftExpanded) 360.dp else 220.dp, label = "left drawer width")
@@ -191,6 +204,11 @@ private fun SpatialQuestHud(
                                 onConnectGoogle,
                                 onEnableLocation,
                                 onCancelNavigation,
+                                taskListFilterLabel(taskListOptions, selectedTaskListId),
+                                taskListOptions.size > 1,
+                                {
+                                    selectedTaskListId = nextTaskListFilter(selectedTaskListId, taskListOptions)
+                                },
                                 compassSkinMessage,
                                 compassSkinPath != null,
                                 onChooseCompassSkin,
@@ -225,7 +243,17 @@ private fun FlatQuestHud(
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
 ) {
-    val sections = questSections(state.quests, LocalDate.now().toEpochDay())
+    val taskListOptions = state.taskLists
+    var selectedTaskListId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(taskListOptions.map { it.id }) {
+        if (selectedTaskListId != null && taskListOptions.none { it.id == selectedTaskListId }) {
+            selectedTaskListId = null
+        }
+    }
+    val sections = questSections(
+        filterQuestsByTaskList(state.quests, selectedTaskListId),
+        LocalDate.now().toEpochDay(),
+    )
     var leftExpanded by rememberSaveable { mutableStateOf(false) }
     var rightExpanded by rememberSaveable { mutableStateOf(false) }
     val leftWidth by animateDpAsState(if (leftExpanded) 350.dp else 214.dp, label = "left drawer width")
@@ -276,6 +304,11 @@ private fun FlatQuestHud(
                         onConnectGoogle,
                         onEnableLocation,
                         onCancelNavigation,
+                        taskListFilterLabel(taskListOptions, selectedTaskListId),
+                        taskListOptions.size > 1,
+                        {
+                            selectedTaskListId = nextTaskListFilter(selectedTaskListId, taskListOptions)
+                        },
                         compassSkinMessage,
                         compassSkinPath != null,
                         onChooseCompassSkin,
@@ -624,6 +657,9 @@ private fun IntegrationControls(
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
     onCancelNavigation: () -> Unit,
+    taskListFilterLabel: String,
+    showTaskListFilter: Boolean,
+    onCycleTaskListFilter: () -> Unit,
     skinMessage: String,
     hasCustomSkin: Boolean,
     onChooseSkin: () -> Unit,
@@ -631,6 +667,19 @@ private fun IntegrationControls(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         SyncLine(state.syncStatus, state.syncMessage)
+        if (showTaskListFilter) {
+            OutlinedButton(
+                onClick = onCycleTaskListFilter,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    "TASK LIST · $taskListFilterLabel",
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Text(
             state.navigationMessage,
             color = if (state.navigationStatus == NavigationStatus.LIVE) Mint else Muted,
@@ -723,7 +772,13 @@ private fun QuestCard(
         Column(Modifier.weight(1f)) {
             Text(quest.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(4.dp))
-            Text("${quest.timeLabel} · ${quest.source.name}", color = Muted, fontSize = 11.sp)
+            Text(
+                "${quest.timeLabel} · ${questSourceLabel(quest)}",
+                color = Muted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             quest.locationLabel?.let { location ->
                 Text(
                     location,
@@ -805,4 +860,17 @@ private fun sourceColor(source: QuestSource): Color = when (source) {
     QuestSource.LOCAL -> Gold
     QuestSource.CALENDAR -> Color(0xFF8AB4F8)
     QuestSource.TASKS -> Mint
+}
+
+private fun taskListFilterLabel(
+    options: List<TaskListFilterOption>,
+    selectedTaskListId: String?,
+): String = options.firstOrNull { it.id == selectedTaskListId }?.title ?: "ALL"
+
+private fun questSourceLabel(quest: Quest): String = if (
+    quest.source == QuestSource.TASKS && !quest.remoteListTitle.isNullOrBlank()
+) {
+    "TASKS · ${quest.remoteListTitle}"
+} else {
+    quest.source.name
 }

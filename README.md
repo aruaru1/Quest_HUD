@@ -13,6 +13,7 @@ Quest HUD is an Android XR prototype that turns a daily plan into a compact game
 - edge-clamped turn guidance, active-quest highlighting, and navigation cancellation
 - date-aware Today/Next grouping with independently scrollable quest drawers
 - bounded Calendar/Tasks pagination with partial-sync recovery and manual retry
+- multiple Google Tasks lists with list labels, cycling filters, and per-list recovery
 - replaceable compass-frame skin from an app-local alpha-channel PNG
 - sample quests that work without credentials
 - Google Calendar read-only and Google Tasks read/write authorization
@@ -24,6 +25,7 @@ Google access tokens are held in memory only. No OAuth client secret or user dat
 Approximate location is requested only from the expanded integration drawer, used in memory while the activity is visible, and never persisted or sent to the project backend.
 Calendar location text is shown as quest metadata. It is resolved only after **Navigate** is selected: coordinate strings stay local, while free-form addresses may be sent to the Android system geocoder. Resolved coordinates remain in memory and geocoder results are best-effort rather than safety-critical navigation.
 Workspace refreshes load up to 100 events from the next seven days and 200 open tasks. If one source fails, the other source still refreshes and the last successful data for the failed source remains visible; the HUD reports a partial state and allows retry.
+Tasks are loaded from up to 20 task lists with at most four list requests in flight. The expanded control drawer can cycle between all lists and each discovered list while Calendar and local quests stay visible.
 
 ## Build
 

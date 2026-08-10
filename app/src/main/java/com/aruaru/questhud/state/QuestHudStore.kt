@@ -8,6 +8,7 @@ import com.aruaru.questhud.model.QuestHudState
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.NavigationStatus
 import com.aruaru.questhud.model.SyncStatus
+import com.aruaru.questhud.model.taskListFilterOptions
 import com.aruaru.questhud.navigation.headingLabel
 import com.aruaru.questhud.navigation.normalizeDegrees
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +21,13 @@ class QuestHudStore(
     private val scope: CoroutineScope,
     private val gateway: WorkspaceQuestGateway,
 ) {
-    private val mutableState = MutableStateFlow(QuestHudState(quests = demoQuests()))
+    private val initialQuests = demoQuests()
+    private val mutableState = MutableStateFlow(
+        QuestHudState(
+            quests = initialQuests,
+            taskLists = taskListFilterOptions(initialQuests),
+        ),
+    )
     val state: StateFlow<QuestHudState> = mutableState.asStateFlow()
 
     private var accessToken: String? = null
@@ -159,16 +166,27 @@ class QuestHudStore(
                 .onSuccess { result ->
                     val state = mutableState.value
                     val retained = if (hasWorkspaceData) {
-                        state.quests.filter { it.source in result.failedSources }
+                        state.quests.filter { quest ->
+                            quest.source in result.failedSources ||
+                                (quest.source == QuestSource.TASKS && quest.remoteListId in result.failedTaskListIds)
+                        }
                     } else {
                         emptyList()
                     }
                     val quests = (result.quests + retained)
-                        .distinctBy { quest -> quest.source to quest.id }
+                        .distinctBy { quest -> Triple(quest.source, quest.remoteListId, quest.id) }
+                    val taskLists = if (hasWorkspaceData && QuestSource.TASKS in result.failedSources) {
+                        state.taskLists
+                    } else {
+                        result.taskLists
+                    }
                     hasWorkspaceData = true
-                    val isPartial = result.failedSources.isNotEmpty() || result.truncatedSources.isNotEmpty()
+                    val isPartial = result.failedSources.isNotEmpty() ||
+                        result.truncatedSources.isNotEmpty() ||
+                        result.failedTaskListIds.isNotEmpty()
                     mutableState.value = state.copy(
                         quests = quests,
+                        taskLists = taskLists,
                         syncStatus = if (isPartial) SyncStatus.PARTIAL else SyncStatus.CONNECTED,
                         syncMessage = workspaceSyncMessage(result, quests.isEmpty()),
                     )
@@ -209,6 +227,10 @@ class QuestHudStore(
         val issues = buildList {
             result.failedSources.forEach { source -> add("${source.displayName()} unavailable") }
             result.truncatedSources.forEach { source -> add("${source.displayName()} limited") }
+            if (result.failedTaskListIds.isNotEmpty()) {
+                val count = result.failedTaskListIds.size
+                add("$count task list${if (count == 1) "" else "s"} unavailable")
+            }
         }
         return when {
             issues.isNotEmpty() -> "Partial · ${issues.joinToString()}"

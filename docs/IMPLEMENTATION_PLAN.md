@@ -61,6 +61,14 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - retain the last successful data only for a source that fails during a later refresh
 - expose partial and truncated states without displaying Google error response bodies
 
+### 0.8 — multiple Tasks lists
+
+- page through the authenticated user's task lists and retain each list ID/title
+- fetch up to four task lists concurrently while keeping the global 200-task bound
+- label expanded task cards with their originating list
+- cycle the HUD filter through All and each discovered Tasks list
+- retain stale tasks only for individual lists that fail during a later refresh
+
 ## Architecture
 
 ```text

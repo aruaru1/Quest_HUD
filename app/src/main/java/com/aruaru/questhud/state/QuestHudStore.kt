@@ -68,6 +68,20 @@ class QuestHudStore(
         )
     }
 
+    fun targetResolutionStarted(locationLabel: String) {
+        mutableState.value = mutableState.value.copy(
+            navigationStatus = NavigationStatus.RESOLVING_TARGET,
+            navigationMessage = "Resolving $locationLabel",
+        )
+    }
+
+    fun targetResolutionFailed(message: String) {
+        mutableState.value = mutableState.value.copy(
+            navigationStatus = NavigationStatus.UNAVAILABLE,
+            navigationMessage = message,
+        )
+    }
+
     fun locationPermissionDenied() {
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.DENIED,
@@ -89,15 +103,25 @@ class QuestHudStore(
         )
     }
 
-    fun updateLiveWaypoint(targetBearingDegrees: Int, distanceMeters: Int) {
+    fun updateLiveWaypoint(
+        destination: String,
+        targetBearingDegrees: Int,
+        distanceMeters: Int,
+        isDemo: Boolean,
+    ) {
+        if (mutableState.value.navigationStatus == NavigationStatus.RESOLVING_TARGET) return
         mutableState.value = mutableState.value.copy(
             direction = mutableState.value.direction.copy(
                 targetBearingDegrees = normalizeDegrees(targetBearingDegrees),
                 distanceMeters = distanceMeters.coerceAtLeast(0),
-                destination = "Demo waypoint",
+                destination = destination,
             ),
             navigationStatus = NavigationStatus.LIVE,
-            navigationMessage = "Live location · ephemeral 240 m waypoint",
+            navigationMessage = if (isDemo) {
+                "Live location · ephemeral 240 m waypoint"
+            } else {
+                "Navigating to $destination"
+            },
         )
     }
 

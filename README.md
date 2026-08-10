@@ -9,6 +9,7 @@ Quest HUD is an Android XR prototype that turns a daily plan into a compact game
 - lower-left circular minimap with a 100 m / 250 m range toggle
 - live foreground heading from the rotation-vector sensor with a demo fallback
 - optional approximate location for an ephemeral 240 m field-test waypoint
+- explicit navigation from a Calendar event location into the compass and minimap
 - replaceable compass-frame skin from an app-local alpha-channel PNG
 - sample quests that work without credentials
 - Google Calendar read-only and Google Tasks read/write authorization
@@ -18,6 +19,7 @@ Quest HUD is an Android XR prototype that turns a daily plan into a compact game
 
 Google access tokens are held in memory only. No OAuth client secret or user data belongs in this repository.
 Approximate location is requested only from the expanded integration drawer, used in memory while the activity is visible, and never persisted or sent to the project backend.
+Calendar location text is shown as quest metadata. It is resolved only after **Navigate** is selected: coordinate strings stay local, while free-form addresses may be sent to the Android system geocoder. Resolved coordinates remain in memory and geocoder results are best-effort rather than safety-critical navigation.
 
 ## Build
 

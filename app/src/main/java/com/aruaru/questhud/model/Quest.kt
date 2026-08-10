@@ -13,6 +13,7 @@ data class Quest(
     val source: QuestSource,
     val completed: Boolean = false,
     val remoteListId: String? = null,
+    val locationLabel: String? = null,
 )
 
 data class DirectionHud(
@@ -26,6 +27,7 @@ data class DirectionHud(
 
 enum class NavigationStatus {
     DEMO,
+    RESOLVING_TARGET,
     REQUESTING_PERMISSION,
     WAITING_FOR_FIX,
     LIVE,

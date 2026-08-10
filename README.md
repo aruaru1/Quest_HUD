@@ -11,6 +11,7 @@ Quest HUD is an Android XR prototype that turns a daily plan into a compact game
 - optional approximate location for an ephemeral 240 m field-test waypoint
 - explicit navigation from a Calendar event location into the compass and minimap
 - edge-clamped turn guidance, active-quest highlighting, and navigation cancellation
+- date-aware Today/Next grouping with independently scrollable quest drawers
 - replaceable compass-frame skin from an app-local alpha-channel PNG
 - sample quests that work without credentials
 - Google Calendar read-only and Google Tasks read/write authorization

@@ -46,6 +46,13 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - allow explicit navigation cancellation and restore the ephemeral demo waypoint
 - stop navigation automatically when the tracked quest is completed
 
+### 0.6 — scalable quest drawers
+
+- classify active items as Today or Next from Calendar start dates and Tasks scheduled dates
+- keep overdue items visible in Today and undated items in Next
+- show three compact rows plus a remaining-item count when a drawer is collapsed
+- scroll only the quest list when expanded so integration controls remain reachable
+
 ## Architecture
 
 ```text

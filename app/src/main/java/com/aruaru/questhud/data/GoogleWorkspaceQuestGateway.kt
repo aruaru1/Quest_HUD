@@ -2,6 +2,7 @@ package com.aruaru.questhud.data
 
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestSource
+import com.aruaru.questhud.model.TaskListFilterOption
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URLEncoder
@@ -15,7 +16,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -36,12 +40,14 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
                 WorkspaceQuestSyncResult(
                     quests = listOfNotNull(calendar.getOrNull(), tasks.getOrNull())
                         .flatMap(SourceLoad::quests)
-                        .distinctBy { quest -> quest.source to quest.id },
+                        .distinctBy { quest -> Triple(quest.source, quest.remoteListId, quest.id) },
                     failedSources = failedSources,
                     truncatedSources = buildSet {
                         if (calendar.getOrNull()?.truncated == true) add(QuestSource.CALENDAR)
                         if (tasks.getOrNull()?.truncated == true) add(QuestSource.TASKS)
                     },
+                    failedTaskListIds = tasks.getOrNull()?.failedTaskListIds.orEmpty(),
+                    taskLists = tasks.getOrNull()?.taskLists.orEmpty(),
                 )
             }
         }
@@ -72,19 +78,73 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
         return SourceLoad(collected.items, collected.truncated)
     }
 
-    private fun fetchTasks(accessToken: String): SourceLoad {
+    private suspend fun fetchTasks(accessToken: String): SourceLoad = coroutineScope {
+        val taskLists = fetchTaskLists(accessToken)
+        val semaphore = Semaphore(TASK_LIST_CONCURRENCY)
+        val listResults = taskLists.items.map { taskList ->
+            async {
+                taskList to runCatching {
+                    semaphore.withPermit { fetchTasksForList(accessToken, taskList) }
+                }
+            }
+        }.awaitAll()
+        val successfulLoads = listResults.mapNotNull { it.second.getOrNull() }
+        val allTaskCount = successfulLoads.sumOf { it.quests.size }
+        SourceLoad(
+            quests = roundRobinTake(successfulLoads.map(SourceLoad::quests), MAX_TASK_ITEMS),
+            truncated = taskLists.truncated ||
+                successfulLoads.any(SourceLoad::truncated) ||
+                allTaskCount > MAX_TASK_ITEMS,
+            failedTaskListIds = listResults
+                .filter { it.second.isFailure }
+                .mapTo(linkedSetOf()) { it.first.id },
+            taskLists = taskLists.items,
+        )
+    }
+
+    private fun fetchTaskLists(accessToken: String): PaginatedItems<TaskListFilterOption> {
         val baseEndpoint = buildString {
-            append("https://tasks.googleapis.com/tasks/v1/lists/@default/tasks")
-            append("?showCompleted=false&showHidden=false&maxResults=").append(TASKS_PAGE_SIZE)
+            append("https://tasks.googleapis.com/tasks/v1/users/@me/lists")
+            append("?maxResults=").append(TASK_LISTS_PAGE_SIZE)
         }
-        val collected = collectPaginatedItems(MAX_TASK_ITEMS) { pageToken ->
+        return collectPaginatedItems(MAX_TASK_LISTS) { pageToken ->
             val response = JSONObject(request(pageEndpoint(baseEndpoint, pageToken), accessToken))
             PaginatedPage(
-                items = taskQuests(response),
+                items = taskLists(response),
+                nextPageToken = response.optString("nextPageToken").ifBlank { null },
+            )
+        }
+    }
+
+    private fun fetchTasksForList(accessToken: String, taskList: TaskListFilterOption): SourceLoad {
+        val baseEndpoint = buildString {
+            append("https://tasks.googleapis.com/tasks/v1/lists/")
+            append(encode(taskList.id))
+            append("/tasks?showCompleted=false&showHidden=false&maxResults=").append(TASKS_PAGE_SIZE)
+        }
+        val collected = collectPaginatedItems(MAX_TASKS_PER_LIST) { pageToken ->
+            val response = JSONObject(request(pageEndpoint(baseEndpoint, pageToken), accessToken))
+            PaginatedPage(
+                items = taskQuests(response, taskList),
                 nextPageToken = response.optString("nextPageToken").ifBlank { null },
             )
         }
         return SourceLoad(collected.items, collected.truncated)
+    }
+
+    private fun taskLists(response: JSONObject): List<TaskListFilterOption> {
+        val items = response.optJSONArray("items") ?: return emptyList()
+        return buildList {
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                add(
+                    TaskListFilterOption(
+                        id = item.getString("id"),
+                        title = item.optString("title", "Tasks").ifBlank { "Tasks" },
+                    ),
+                )
+            }
+        }
     }
 
     private fun calendarQuests(response: JSONObject): List<Quest> {
@@ -112,7 +172,7 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
         }
     }
 
-    private fun taskQuests(response: JSONObject): List<Quest> {
+    private fun taskQuests(response: JSONObject, taskList: TaskListFilterOption): List<Quest> {
         val items = response.optJSONArray("items") ?: return emptyList()
         return buildList {
             for (index in 0 until items.length()) {
@@ -123,7 +183,8 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
                         title = item.optString("title", "Google Task"),
                         timeLabel = formatTaskDue(item.optString("due")),
                         source = QuestSource.TASKS,
-                        remoteListId = "@default",
+                        remoteListId = taskList.id,
+                        remoteListTitle = taskList.title,
                         scheduledEpochDay = taskEpochDay(item.optString("due")),
                     ),
                 )
@@ -194,14 +255,23 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
     private fun pageEndpoint(baseEndpoint: String, pageToken: String?): String =
         if (pageToken == null) baseEndpoint else "$baseEndpoint&pageToken=${encode(pageToken)}"
 
-    private data class SourceLoad(val quests: List<Quest>, val truncated: Boolean)
+    private data class SourceLoad(
+        val quests: List<Quest>,
+        val truncated: Boolean,
+        val failedTaskListIds: Set<String> = emptySet(),
+        val taskLists: List<TaskListFilterOption> = emptyList(),
+    )
 
     private companion object {
         const val CALENDAR_WINDOW_DAYS = 7L
         const val CALENDAR_PAGE_SIZE = 50
         const val TASKS_PAGE_SIZE = 100
+        const val TASK_LISTS_PAGE_SIZE = 100
+        const val MAX_TASK_LISTS = 20
+        const val MAX_TASKS_PER_LIST = 100
         const val MAX_CALENDAR_ITEMS = 100
         const val MAX_TASK_ITEMS = 200
+        const val TASK_LIST_CONCURRENCY = 4
     }
 }
 
@@ -237,6 +307,26 @@ internal fun <T> collectPaginatedItems(
         }
         pageToken = nextToken
     }
+}
+
+internal fun <T> roundRobinTake(groups: List<List<T>>, maxItems: Int): List<T> {
+    require(maxItems >= 0) { "maxItems must not be negative" }
+    if (maxItems == 0) return emptyList()
+
+    val result = ArrayList<T>(minOf(groups.sumOf { it.size }, maxItems))
+    var index = 0
+    while (result.size < maxItems) {
+        var added = false
+        groups.forEach { group ->
+            if (index < group.size && result.size < maxItems) {
+                result += group[index]
+                added = true
+            }
+        }
+        if (!added) break
+        index += 1
+    }
+    return result
 }
 
 internal fun calendarEpochDay(

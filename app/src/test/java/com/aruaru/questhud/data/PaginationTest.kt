@@ -49,4 +49,21 @@ class PaginationTest {
         assertEquals(listOf(1, 2), result.items)
         assertEquals(true, result.truncated)
     }
+
+    @Test
+    fun roundRobinLimitSharesCapacityAcrossGroups() {
+        val result = roundRobinTake(
+            groups = listOf(
+                listOf("work-1", "work-2", "work-3"),
+                listOf("personal-1", "personal-2"),
+                listOf("empty-later-1"),
+            ),
+            maxItems = 5,
+        )
+
+        assertEquals(
+            listOf("work-1", "personal-1", "empty-later-1", "work-2", "personal-2"),
+            result,
+        )
+    }
 }

@@ -6,6 +6,7 @@ import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.NavigationStatus
 import com.aruaru.questhud.model.SyncStatus
+import com.aruaru.questhud.model.TaskListFilterOption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -97,6 +98,61 @@ class QuestHudStoreTest {
     }
 
     @Test
+    fun failedTaskListRetainsOnlyThatListsPreviousTasks() {
+        val taskLists = listOf(
+            TaskListFilterOption("work", "Work"),
+            TaskListFilterOption("personal", "Personal"),
+        )
+        val gateway = FakeGateway(
+            WorkspaceQuestSyncResult(
+                quests = listOf(
+                    task("work-old", "work"),
+                    task("personal-old", "personal"),
+                ),
+                taskLists = taskLists,
+            ),
+        )
+        val store = QuestHudStore(scope, gateway)
+        store.sync("token")
+        gateway.result = WorkspaceQuestSyncResult(
+            quests = listOf(task("work-new", "work")),
+            failedTaskListIds = setOf("personal"),
+            taskLists = taskLists,
+        )
+
+        store.sync("token")
+
+        assertEquals(SyncStatus.PARTIAL, store.state.value.syncStatus)
+        assertEquals("Partial · 1 task list unavailable", store.state.value.syncMessage)
+        assertEquals(
+            setOf("work-new", "personal-old"),
+            store.state.value.quests.map(Quest::id).toSet(),
+        )
+        assertEquals(taskLists, store.state.value.taskLists)
+    }
+
+    @Test
+    fun wholeTasksFailureRetainsPreviouslyLoadedListMetadata() {
+        val taskLists = listOf(TaskListFilterOption("empty", "Empty list"))
+        val gateway = FakeGateway(
+            WorkspaceQuestSyncResult(
+                quests = emptyList(),
+                taskLists = taskLists,
+            ),
+        )
+        val store = QuestHudStore(scope, gateway)
+        store.sync("token")
+        gateway.result = WorkspaceQuestSyncResult(
+            quests = listOf(Quest("calendar", "Calendar", "Now", QuestSource.CALENDAR)),
+            failedSources = setOf(QuestSource.TASKS),
+        )
+
+        store.sync("token")
+
+        assertEquals(taskLists, store.state.value.taskLists)
+    }
+
+    @Test
     fun liveNavigationUpdatesHeadingAndWaypoint() {
         val store = QuestHudStore(scope, FakeGateway())
 
@@ -155,4 +211,13 @@ class QuestHudStoreTest {
 
         override suspend fun completeQuest(accessToken: String, quest: Quest) = Unit
     }
+
+    private fun task(id: String, listId: String) = Quest(
+        id = id,
+        title = id,
+        timeLabel = "Now",
+        source = QuestSource.TASKS,
+        remoteListId = listId,
+        remoteListTitle = listId,
+    )
 }

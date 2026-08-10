@@ -1,13 +1,13 @@
 # Quest HUD project status
 
-Last verified: 2026-08-10
+Last verified: 2026-08-11
 
 This is the live status entrypoint for Quest HUD. Verify it against the current source and Git history before editing it; source and Git win if this document is stale.
 
 ## Project identity
 
 - Product: `Quest_HUD`
-- Codex saved project: should be named `Quest_HUD`
+- Codex saved project: `Quest_HUD`, registered to the existing local root on 2026-08-11
 - Existing local root: `C:\Users\ks\CLOUD\Projects\Quest_HUD`
 - GitHub: [aruaru1/Quest_HUD](https://github.com/aruaru1/Quest_HUD) — private
 - Android application ID: `com.aruaru.questhud`
@@ -18,7 +18,7 @@ Do not create a second source directory to register the Codex project. The saved
 
 ## Repository state at verification
 
-- `main` and `origin/main` matched at `520c4fb` before the documentation branch was created.
+- `main` and `origin/main` matched at `c8a70a4` before this registration-status branch was created.
 - Android CI passed for PR #17, PR #18, and both merge commits.
 - `Creation_Application` remains a separate private repository at commit `a48535b`.
 - `Creation_Application` has user-owned untracked `AGENTS.md`, `docs/`, and `tools/`; they are outside this repository's scope and must not be moved or deleted.
@@ -69,9 +69,10 @@ Do not create a second source directory to register the Codex project. The saved
 
 ## Current blockers
 
-1. The Codex desktop saved-project list did not include `Quest_HUD` when checked on 2026-08-10. Register the existing local root; do not create a new folder.
-2. Live Google Calendar/Tasks UAT requires the user's Google Cloud OAuth configuration and test account.
-3. Physical Android XR hardware validation remains unavailable or unperformed.
+1. Live Google Calendar/Tasks UAT requires the user's Google Cloud OAuth configuration and test account.
+2. Physical Android XR hardware validation remains unavailable or unperformed.
+
+Resolved: Codex desktop now lists `Quest_HUD` as a local Git project at `C:\Users\ks\CLOUD\Projects\Quest_HUD`; no duplicate source folder was created.
 
 ## Next milestone
 

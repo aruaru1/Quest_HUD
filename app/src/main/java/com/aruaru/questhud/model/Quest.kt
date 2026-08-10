@@ -21,7 +21,17 @@ data class DirectionHud(
     val targetBearingDegrees: Int = 330,
     val distanceMeters: Int = 240,
     val destination: String = "Studio",
+    val liveHeading: Boolean = false,
 )
+
+enum class NavigationStatus {
+    DEMO,
+    REQUESTING_PERMISSION,
+    WAITING_FOR_FIX,
+    LIVE,
+    DENIED,
+    UNAVAILABLE,
+}
 
 enum class SyncStatus {
     DEMO,
@@ -35,5 +45,7 @@ data class QuestHudState(
     val quests: List<Quest> = emptyList(),
     val syncStatus: SyncStatus = SyncStatus.DEMO,
     val syncMessage: String = "Sample quests",
+    val navigationStatus: NavigationStatus = NavigationStatus.DEMO,
+    val navigationMessage: String = "Sensor heading · demo waypoint",
     val rewardQuest: Quest? = null,
 )

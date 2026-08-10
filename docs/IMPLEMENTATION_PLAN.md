@@ -2,7 +2,7 @@
 
 ## Product boundary
 
-Quest HUD runs only while its Android XR activity is open. It is not a system-wide overlay. The prototype does not use continuous location, microphone, camera, contacts, facial recognition, or third-party game assets.
+Quest HUD runs only while its Android XR activity is open. It is not a system-wide overlay. Approximate location is optional, foreground-only, and kept in memory for navigation math. The prototype does not use background location, microphone, camera, contacts, facial recognition, or third-party game assets.
 
 ## Milestones
 
@@ -24,8 +24,9 @@ Quest HUD runs only while its Android XR activity is open. It is not a system-wi
 
 ### 0.3 — device data
 
-- replace sample heading and distance with sensor/location adapters
-- add runtime permission education and denial handling
+- live rotation-vector heading with a sensor-unavailable demo fallback
+- optional approximate location with runtime permission and denial handling
+- ephemeral field-test waypoint seeded 240 m from the first foreground location fix
 - test comfort, panel size, legibility, and visual obstruction on XR hardware
 
 ## Architecture

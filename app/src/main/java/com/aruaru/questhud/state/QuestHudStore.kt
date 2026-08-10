@@ -5,7 +5,10 @@ import com.aruaru.questhud.data.demoQuests
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestHudState
 import com.aruaru.questhud.model.QuestSource
+import com.aruaru.questhud.model.NavigationStatus
 import com.aruaru.questhud.model.SyncStatus
+import com.aruaru.questhud.navigation.headingLabel
+import com.aruaru.questhud.navigation.normalizeDegrees
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +35,69 @@ class QuestHudStore(
         mutableState.value = mutableState.value.copy(
             syncStatus = SyncStatus.ERROR,
             syncMessage = message,
+        )
+    }
+
+    fun updateLiveHeading(degrees: Int) {
+        val normalized = normalizeDegrees(degrees)
+        mutableState.value = mutableState.value.copy(
+            direction = mutableState.value.direction.copy(
+                heading = headingLabel(normalized),
+                degrees = normalized,
+                liveHeading = true,
+            ),
+            navigationMessage = when (mutableState.value.navigationStatus) {
+                NavigationStatus.LIVE -> mutableState.value.navigationMessage
+                NavigationStatus.WAITING_FOR_FIX -> "Live heading · waiting for location"
+                else -> "Live heading · demo waypoint"
+            },
+        )
+    }
+
+    fun headingUnavailable() {
+        mutableState.value = mutableState.value.copy(
+            navigationStatus = NavigationStatus.UNAVAILABLE,
+            navigationMessage = "Heading sensor unavailable · demo navigation",
+        )
+    }
+
+    fun locationPermissionRequested() {
+        mutableState.value = mutableState.value.copy(
+            navigationStatus = NavigationStatus.REQUESTING_PERMISSION,
+            navigationMessage = "Waiting for approximate location permission",
+        )
+    }
+
+    fun locationPermissionDenied() {
+        mutableState.value = mutableState.value.copy(
+            navigationStatus = NavigationStatus.DENIED,
+            navigationMessage = "Location denied · live heading only",
+        )
+    }
+
+    fun locationWaitingForFix() {
+        mutableState.value = mutableState.value.copy(
+            navigationStatus = NavigationStatus.WAITING_FOR_FIX,
+            navigationMessage = "Live heading · waiting for location",
+        )
+    }
+
+    fun locationUnavailable(message: String) {
+        mutableState.value = mutableState.value.copy(
+            navigationStatus = NavigationStatus.UNAVAILABLE,
+            navigationMessage = message,
+        )
+    }
+
+    fun updateLiveWaypoint(targetBearingDegrees: Int, distanceMeters: Int) {
+        mutableState.value = mutableState.value.copy(
+            direction = mutableState.value.direction.copy(
+                targetBearingDegrees = normalizeDegrees(targetBearingDegrees),
+                distanceMeters = distanceMeters.coerceAtLeast(0),
+                destination = "Demo waypoint",
+            ),
+            navigationStatus = NavigationStatus.LIVE,
+            navigationMessage = "Live location · ephemeral 240 m waypoint",
         )
     }
 

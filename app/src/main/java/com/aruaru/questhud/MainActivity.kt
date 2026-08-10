@@ -1,6 +1,8 @@
 package com.aruaru.questhud
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.widget.Toast
@@ -13,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.aruaru.questhud.data.GoogleWorkspaceQuestGateway
+import com.aruaru.questhud.navigation.AndroidNavigationTracker
 import com.aruaru.questhud.state.QuestHudStore
 import com.aruaru.questhud.ui.QuestHudApp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -25,6 +28,26 @@ class MainActivity : ComponentActivity() {
     private val store by lazy { QuestHudStore(lifecycleScope, GoogleWorkspaceQuestGateway()) }
     private var compassSkinPath by mutableStateOf<String?>(null)
     private var compassSkinMessage by mutableStateOf("Default HUD frame")
+    private val navigationTracker by lazy {
+        AndroidNavigationTracker(
+            context = this,
+            onHeading = store::updateLiveHeading,
+            onWaypoint = store::updateLiveWaypoint,
+            onHeadingUnavailable = store::headingUnavailable,
+            onLocationUnavailable = store::locationUnavailable,
+        )
+    }
+
+    private val locationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            store.locationWaitingForFix()
+            navigationTracker.startLocation()
+        } else {
+            store.locationPermissionDenied()
+        }
+    }
 
     private val compassSkinLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -78,6 +101,7 @@ class MainActivity : ComponentActivity() {
                 stateFlow = store.state,
                 onComplete = store::complete,
                 onConnectGoogle = ::requestGoogleAuthorization,
+                onEnableLocation = ::requestLocation,
                 compassSkinPath = compassSkinPath,
                 compassSkinMessage = compassSkinMessage,
                 onChooseCompassSkin = { compassSkinLauncher.launch(arrayOf("image/png")) },
@@ -87,10 +111,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        navigationTracker.startHeading()
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            store.locationWaitingForFix()
+            navigationTracker.startLocation()
+        }
+    }
+
+    override fun onStop() {
+        navigationTracker.stopLocation()
+        navigationTracker.stopHeading()
+        super.onStop()
+    }
+
     private fun resetCompassSkin() {
         filesDir.resolve(COMPASS_SKIN_FILE).delete()
         compassSkinPath = null
         compassSkinMessage = "Default HUD frame"
+    }
+
+    private fun requestLocation() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            store.locationWaitingForFix()
+            navigationTracker.startLocation()
+        } else {
+            store.locationPermissionRequested()
+            locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
     }
 
     private fun requestGoogleAuthorization() {

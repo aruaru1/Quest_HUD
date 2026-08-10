@@ -55,7 +55,7 @@ dependencies {
     implementation("androidx.xr.compose.material3:material3:1.0.0-alpha17")
     compileOnly("com.android.extensions.xr:extensions-xr:1.3.0")
 
-    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    implementation("com.google.android.gms:play-services-auth:21.6.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")

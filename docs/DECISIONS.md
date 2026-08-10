@@ -169,3 +169,24 @@ Decision:
 Reason:
 
 Replacing an activity's local `Intent` reference does not rewrite the launch intent retained by Android's task manager. A transient receiver limits the lifetime of the original share extras without adding disk persistence, a background service, or another permission. If the process dies during the handoff, losing the clip is the privacy-preserving failure mode.
+
+## D-011 — Conversation Assist Lite becomes Quest HUD Conversation Mode
+
+Status: accepted
+
+Date: 2026-08-11
+
+Decision:
+
+- Retire Conversation Assist Lite as an independent product and roadmap.
+- Move its product scope into Quest HUD as Conversation Mode, with provenance to `Conversation_Assist` commit `941c113`.
+- Keep session state, speech recognition, translation, post-processing, and action approval behind an owned `conversation-core` module and provider ports.
+- Validate the shared core and a 2D Quest HUD surface on general Android before connecting the same state to an XR conversation panel.
+- Collapse existing quest panels while a conversation or its review is active, and keep Spatial Reader mutually exclusive with Conversation Mode.
+- Permit microphone use only during an explicitly started `LISTENING` state; stop it before post-processing.
+- Treat `행인1`, speaker assignment, names, and contact links as user-controlled labels and references, never inferred identity.
+- Require review, destination selection, and confirmation before publishing any generated Quest, Calendar, or Tasks item.
+
+Reason:
+
+Conversation assistance complements the existing HUD and follow-up workflow, while a separate app would duplicate identity, authorization, and XR presentation. A UI-independent core preserves testability and provider flexibility without creating another product boundary. Explicit capture and publication states prevent always-on recording, hidden identity matching, and unreviewed external writes.

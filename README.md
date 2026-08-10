@@ -9,6 +9,7 @@ The repository also contains a permission-free DeX companion that reviews user-s
 - [Current project status](docs/PROJECT_STATUS.md)
 - [Product and architecture decisions](docs/DECISIONS.md)
 - [Implementation milestones](docs/IMPLEMENTATION_PLAN.md)
+- [Conversation Mode architecture](docs/CONVERSATION_MODE.md)
 - [2026-08-10 conversation handoff](docs/CHATGPT_HANDOFF_2026-08-10.md)
 
 ## Prototype scope
@@ -25,6 +26,7 @@ The repository also contains a permission-free DeX companion that reviews user-s
 - multiple Google Tasks lists with list labels, cycling filters, and per-list recovery
 - parent/subtask hierarchy with sibling ordering and compact visual nesting
 - an exclusive Spatial Reader mode with vertical, horizontal, depth, and cylinder motion
+- a planned user-started Conversation Mode with live translation and reviewed follow-up candidates
 - explicit local text sharing into Spatial Reader with source title and URL provenance
 - a separate DeX companion APK for reviewing and sending selected text
 - replaceable compass-frame skin from an app-local alpha-channel PNG
@@ -41,6 +43,8 @@ Workspace refreshes load up to 100 events from the next seven days and 200 open 
 Tasks are loaded from up to 20 task lists with at most four list requests in flight. The expanded control drawer can cycle between all lists and each discovered list while Calendar and local quests stay visible.
 Google Tasks parent and position metadata are kept in memory so subtasks stay beside their parent, retain sibling order, and render with bounded visual indentation.
 Spatial Reader uses local sample paragraphs when opened from the HUD and accepts an explicit `text/plain` Android share with optional source title and URL. A transient share receiver validates the text, transfers it once through process memory, and removes its share task; the long-lived Quest HUD task receives no clip text in its launch intent. Received clips remain in memory, switch the Quest panels off while reading, and keep a safe return to Quest mode. XR devices render transparent SceneCore text surfaces; the 2D fallback uses the same reader state on a Compose canvas. Automatic URL ingestion remains a separate follow-up milestone.
+
+Conversation Assist Lite is no longer planned as a separate product. Its scope now belongs to Quest HUD's Conversation Mode. The provider-independent `conversation-core` module defines session, utterance, post-processing, and explicit action-approval boundaries; microphone, translation, post-processing, 2D UI, and XR UI adapters are not connected yet.
 
 See [ReaderClip local handoff contract](docs/READER_CLIP_CONTRACT.md) for the explicit on-device sender boundary.
 See [device UAT](docs/DEVICE_UAT.md) for the same-device contract test, separate DeX/XR hardware checks, and cross-device gate.

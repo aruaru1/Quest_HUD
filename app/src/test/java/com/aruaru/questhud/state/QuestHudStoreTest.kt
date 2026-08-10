@@ -63,11 +63,27 @@ class QuestHudStoreTest {
     fun previousWaypointCannotOverwriteTargetResolution() {
         val store = QuestHudStore(scope, FakeGateway())
 
-        store.targetResolutionStarted("Tokyo Station")
+        store.targetResolutionStarted("quest-1", "Tokyo Station")
         store.updateLiveWaypoint("Demo waypoint", 330, 240, isDemo = true)
 
         assertEquals(NavigationStatus.RESOLVING_TARGET, store.state.value.navigationStatus)
         assertEquals("Resolving Tokyo Station", store.state.value.navigationMessage)
+        assertEquals("quest-1", store.state.value.activeNavigationQuestId)
+    }
+
+    @Test
+    fun cancellingNavigationRestoresDemoTarget() {
+        val store = QuestHudStore(scope, FakeGateway())
+        store.targetResolutionStarted("quest-1", "Tokyo Station")
+        store.locationWaitingForFix()
+        store.updateLiveWaypoint("Tokyo Station", 90, 850, isDemo = false)
+
+        store.navigationCancelled()
+
+        assertEquals(null, store.state.value.activeNavigationQuestId)
+        assertEquals("Demo waypoint", store.state.value.direction.destination)
+        assertEquals(240, store.state.value.direction.distanceMeters)
+        assertEquals(NavigationStatus.DEMO, store.state.value.navigationStatus)
     }
 
     private class FakeGateway : WorkspaceQuestGateway {

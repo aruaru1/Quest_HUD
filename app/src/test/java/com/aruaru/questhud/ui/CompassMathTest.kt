@@ -18,6 +18,13 @@ class CompassMathTest {
     }
 
     @Test
+    fun targetMarkerClampsToRibbonEdgesAndPreservesTurnDirection() {
+        assertEquals(CompassTargetMarker(-60, -1), compassTargetMarker(-120, halfSpan = 60))
+        assertEquals(CompassTargetMarker(60, 1), compassTargetMarker(95, halfSpan = 60))
+        assertEquals(CompassTargetMarker(25, 0), compassTargetMarker(25, halfSpan = 60))
+    }
+
+    @Test
     fun drawersOpenTowardCenterAndCloseTowardEdges() {
         assertEquals(true, drawerExpandedAfterDrag(isLeftDrawer = true, isExpanded = false, dragDistance = 50f))
         assertEquals(false, drawerExpandedAfterDrag(isLeftDrawer = true, isExpanded = true, dragDistance = -50f))

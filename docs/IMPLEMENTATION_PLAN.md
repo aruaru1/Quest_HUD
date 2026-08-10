@@ -39,6 +39,13 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - replace the demo waypoint with the selected event target in the compass and minimap
 - keep selected and resolved target data in memory only
 
+### 0.5 — target guidance UX
+
+- keep a left/right turn indicator visible when the target is outside the compass ribbon span
+- highlight the quest currently used as the navigation target
+- allow explicit navigation cancellation and restore the ephemeral demo waypoint
+- stop navigation automatically when the tracked quest is completed
+
 ## Architecture
 
 ```text

@@ -68,10 +68,11 @@ class QuestHudStore(
         )
     }
 
-    fun targetResolutionStarted(locationLabel: String) {
+    fun targetResolutionStarted(questId: String, locationLabel: String) {
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.RESOLVING_TARGET,
             navigationMessage = "Resolving $locationLabel",
+            activeNavigationQuestId = questId,
         )
     }
 
@@ -79,6 +80,25 @@ class QuestHudStore(
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.UNAVAILABLE,
             navigationMessage = message,
+            activeNavigationQuestId = null,
+        )
+    }
+
+    fun navigationCancelled() {
+        val state = mutableState.value
+        mutableState.value = state.copy(
+            direction = state.direction.copy(
+                targetBearingDegrees = 330,
+                distanceMeters = 240,
+                destination = "Demo waypoint",
+            ),
+            navigationStatus = NavigationStatus.DEMO,
+            navigationMessage = if (state.direction.liveHeading) {
+                "Live heading · demo waypoint"
+            } else {
+                "Sensor heading · demo waypoint"
+            },
+            activeNavigationQuestId = null,
         )
     }
 
@@ -122,6 +142,7 @@ class QuestHudStore(
             } else {
                 "Navigating to $destination"
             },
+            activeNavigationQuestId = if (isDemo) null else mutableState.value.activeNavigationQuestId,
         )
     }
 

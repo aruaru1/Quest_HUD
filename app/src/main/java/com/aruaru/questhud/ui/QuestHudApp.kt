@@ -91,6 +91,7 @@ fun QuestHudApp(
     stateFlow: StateFlow<QuestHudState>,
     onComplete: (String) -> Unit,
     onNavigate: (Quest) -> Unit,
+    onCancelNavigation: () -> Unit,
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
     compassSkinPath: String?,
@@ -106,6 +107,7 @@ fun QuestHudApp(
                 state,
                 onComplete,
                 onNavigate,
+                onCancelNavigation,
                 onConnectGoogle,
                 onEnableLocation,
                 compassSkinPath,
@@ -118,6 +120,7 @@ fun QuestHudApp(
                 state,
                 onComplete,
                 onNavigate,
+                onCancelNavigation,
                 onConnectGoogle,
                 onEnableLocation,
                 compassSkinPath,
@@ -135,6 +138,7 @@ private fun SpatialQuestHud(
     state: QuestHudState,
     onComplete: (String) -> Unit,
     onNavigate: (Quest) -> Unit,
+    onCancelNavigation: () -> Unit,
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
     compassSkinPath: String?,
@@ -159,6 +163,7 @@ private fun SpatialQuestHud(
                         quests = active.take(2),
                         onComplete = onComplete,
                         onNavigate = onNavigate,
+                        activeNavigationQuestId = state.activeNavigationQuestId,
                         side = DrawerSide.LEFT,
                         expanded = leftExpanded,
                         onExpandedChange = { leftExpanded = it },
@@ -171,6 +176,7 @@ private fun SpatialQuestHud(
                         quests = active.drop(2),
                         onComplete = onComplete,
                         onNavigate = onNavigate,
+                        activeNavigationQuestId = state.activeNavigationQuestId,
                         side = DrawerSide.RIGHT,
                         expanded = rightExpanded,
                         onExpandedChange = { rightExpanded = it },
@@ -180,6 +186,7 @@ private fun SpatialQuestHud(
                                 state,
                                 onConnectGoogle,
                                 onEnableLocation,
+                                onCancelNavigation,
                                 compassSkinMessage,
                                 compassSkinPath != null,
                                 onChooseCompassSkin,
@@ -206,6 +213,7 @@ private fun FlatQuestHud(
     state: QuestHudState,
     onComplete: (String) -> Unit,
     onNavigate: (Quest) -> Unit,
+    onCancelNavigation: () -> Unit,
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
     compassSkinPath: String?,
@@ -234,6 +242,7 @@ private fun FlatQuestHud(
             quests = active.take(2),
             onComplete = onComplete,
             onNavigate = onNavigate,
+            activeNavigationQuestId = state.activeNavigationQuestId,
             side = DrawerSide.LEFT,
             expanded = leftExpanded,
             onExpandedChange = { leftExpanded = it },
@@ -248,6 +257,7 @@ private fun FlatQuestHud(
             quests = active.drop(2),
             onComplete = onComplete,
             onNavigate = onNavigate,
+            activeNavigationQuestId = state.activeNavigationQuestId,
             side = DrawerSide.RIGHT,
             expanded = rightExpanded,
             onExpandedChange = { rightExpanded = it },
@@ -261,6 +271,7 @@ private fun FlatQuestHud(
                         state,
                         onConnectGoogle,
                         onEnableLocation,
+                        onCancelNavigation,
                         compassSkinMessage,
                         compassSkinPath != null,
                         onChooseCompassSkin,
@@ -332,25 +343,42 @@ private fun CompassRibbon(direction: DirectionHud, skinPath: String?, modifier: 
         }
 
         val relative = relativeBearingDegrees(direction.degrees, direction.targetBearingDegrees)
-        if (relative in -COMPASS_HALF_SPAN..COMPASS_HALF_SPAN) {
-            val markerFraction = (relative + COMPASS_HALF_SPAN).toFloat() / (COMPASS_HALF_SPAN * 2f)
-            val markerX = maxWidth * markerFraction - 38.dp
-            Column(
-                modifier = Modifier.offset(x = markerX, y = 2.dp).width(76.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    "${direction.distanceMeters} m",
-                    color = Gold,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Canvas(Modifier.size(18.dp)) {
+        val marker = compassTargetMarker(relative, COMPASS_HALF_SPAN)
+        val markerFraction = (marker.offsetDegrees + COMPASS_HALF_SPAN).toFloat() / (COMPASS_HALF_SPAN * 2f)
+        val markerWidth = 76.dp
+        val markerX = (maxWidth - markerWidth) * markerFraction
+        Column(
+            modifier = Modifier.offset(x = markerX, y = 2.dp).width(markerWidth),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                when (marker.turnDirection) {
+                    -1 -> "← ${direction.distanceMeters} m"
+                    1 -> "${direction.distanceMeters} m →"
+                    else -> "${direction.distanceMeters} m"
+                },
+                color = Gold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Canvas(Modifier.size(18.dp)) {
+                if (marker.turnDirection == 0) {
                     val c = center
                     val r = size.minDimension * 0.32f
                     drawCircle(Gold.copy(alpha = 0.2f), r * 1.65f)
                     drawCircle(Gold, r, style = Stroke(3f))
                     drawLine(Gold, Offset(c.x, c.y + r), Offset(c.x, size.height), 3f)
+                } else {
+                    val pointsLeft = marker.turnDirection < 0
+                    val tipX = if (pointsLeft) size.width * 0.15f else size.width * 0.85f
+                    val tailX = if (pointsLeft) size.width * 0.78f else size.width * 0.22f
+                    val chevron = Path().apply {
+                        moveTo(tailX, size.height * 0.16f)
+                        lineTo(tipX, size.height * 0.5f)
+                        lineTo(tailX, size.height * 0.84f)
+                    }
+                    drawPath(chevron, Gold.copy(alpha = 0.26f), style = Stroke(8f, cap = StrokeCap.Round))
+                    drawPath(chevron, Gold, style = Stroke(3f, cap = StrokeCap.Round))
                 }
             }
         }
@@ -459,6 +487,7 @@ private fun QuestDrawer(
     quests: List<Quest>,
     onComplete: (String) -> Unit,
     onNavigate: (Quest) -> Unit,
+    activeNavigationQuestId: String?,
     side: DrawerSide,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -517,7 +546,9 @@ private fun QuestDrawer(
                 Text("All clear", color = Muted)
             }
         } else if (!expanded) {
-            quests.take(3).forEach { quest -> CompactQuestRow(quest) }
+            quests.take(3).forEach { quest ->
+                CompactQuestRow(quest, isNavigating = quest.id == activeNavigationQuestId)
+            }
             Spacer(Modifier.weight(1f))
             Text(
                 "DRAG INWARD",
@@ -527,7 +558,14 @@ private fun QuestDrawer(
                 modifier = Modifier.align(if (side == DrawerSide.LEFT) Alignment.End else Alignment.Start),
             )
         } else {
-            quests.forEach { quest -> QuestCard(quest, onComplete, onNavigate) }
+            quests.forEach { quest ->
+                QuestCard(
+                    quest = quest,
+                    isNavigating = quest.id == activeNavigationQuestId,
+                    onComplete = onComplete,
+                    onNavigate = onNavigate,
+                )
+            }
             Spacer(Modifier.weight(1f))
         }
         if (expanded) footer?.invoke()
@@ -535,13 +573,17 @@ private fun QuestDrawer(
 }
 
 @Composable
-private fun CompactQuestRow(quest: Quest) {
+private fun CompactQuestRow(quest: Quest, isNavigating: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.size(6.dp).background(sourceColor(quest.source), CircleShape))
+        Box(
+            Modifier
+                .size(if (isNavigating) 9.dp else 6.dp)
+                .background(if (isNavigating) Gold else sourceColor(quest.source), CircleShape),
+        )
         Text(quest.title, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
         Text(quest.timeLabel, color = Muted, fontSize = 9.sp, maxLines = 1)
     }
@@ -552,6 +594,7 @@ private fun IntegrationControls(
     state: QuestHudState,
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
+    onCancelNavigation: () -> Unit,
     skinMessage: String,
     hasCustomSkin: Boolean,
     onChooseSkin: () -> Unit,
@@ -588,6 +631,14 @@ private fun IntegrationControls(
                 fontSize = 11.sp,
             )
         }
+        if (state.activeNavigationQuestId != null) {
+            OutlinedButton(
+                onClick = onCancelNavigation,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("STOP NAVIGATION", color = Gold, fontSize = 11.sp)
+            }
+        }
         Button(
             onClick = onConnectGoogle,
             modifier = Modifier.fillMaxWidth(),
@@ -610,6 +661,7 @@ private fun IntegrationControls(
 @Composable
 private fun QuestCard(
     quest: Quest,
+    isNavigating: Boolean,
     onComplete: (String) -> Unit,
     onNavigate: (Quest) -> Unit,
 ) {
@@ -617,6 +669,11 @@ private fun QuestCard(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.White.copy(alpha = 0.055f), RoundedCornerShape(18.dp))
+            .border(
+                width = if (isNavigating) 1.dp else 0.dp,
+                color = if (isNavigating) Gold.copy(alpha = 0.75f) else Color.Transparent,
+                shape = RoundedCornerShape(18.dp),
+            )
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -643,8 +700,8 @@ private fun QuestCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (quest.locationLabel != null) {
-                    TextButton(onClick = { onNavigate(quest) }) {
-                        Text("NAVIGATE", color = Gold, fontSize = 10.sp)
+                    TextButton(onClick = { onNavigate(quest) }, enabled = !isNavigating) {
+                        Text(if (isNavigating) "TRACKING" else "NAVIGATE", color = Gold, fontSize = 10.sp)
                     }
                 }
                 TextButton(onClick = { onComplete(quest.id) }) {

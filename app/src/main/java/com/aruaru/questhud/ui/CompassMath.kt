@@ -7,6 +7,17 @@ internal fun relativeBearingDegrees(headingDegrees: Int, targetDegrees: Int): In
     return if (clockwise > 180) clockwise - 360 else clockwise
 }
 
+internal data class CompassTargetMarker(
+    val offsetDegrees: Int,
+    val turnDirection: Int,
+)
+
+internal fun compassTargetMarker(relativeDegrees: Int, halfSpan: Int): CompassTargetMarker = when {
+    relativeDegrees < -halfSpan -> CompassTargetMarker(offsetDegrees = -halfSpan, turnDirection = -1)
+    relativeDegrees > halfSpan -> CompassTargetMarker(offsetDegrees = halfSpan, turnDirection = 1)
+    else -> CompassTargetMarker(offsetDegrees = relativeDegrees, turnDirection = 0)
+}
+
 internal fun compassLabel(degrees: Int): String? = when (normalizeDegrees(degrees)) {
     0 -> "N"
     45 -> "NE"

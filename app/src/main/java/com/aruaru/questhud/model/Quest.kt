@@ -49,5 +49,6 @@ data class QuestHudState(
     val syncMessage: String = "Sample quests",
     val navigationStatus: NavigationStatus = NavigationStatus.DEMO,
     val navigationMessage: String = "Sensor heading · demo waypoint",
+    val activeNavigationQuestId: String? = null,
     val rewardQuest: Quest? = null,
 )

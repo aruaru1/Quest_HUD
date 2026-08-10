@@ -103,8 +103,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             QuestHudApp(
                 stateFlow = store.state,
-                onComplete = store::complete,
+                onComplete = ::completeQuest,
                 onNavigate = ::navigateToQuest,
+                onCancelNavigation = ::cancelNavigation,
                 onConnectGoogle = ::requestGoogleAuthorization,
                 onEnableLocation = ::requestLocation,
                 compassSkinPath = compassSkinPath,
@@ -149,7 +150,7 @@ class MainActivity : ComponentActivity() {
 
     private fun navigateToQuest(quest: Quest) {
         val locationLabel = quest.locationLabel ?: return
-        store.targetResolutionStarted(locationLabel)
+        store.targetResolutionStarted(quest.id, locationLabel)
         lifecycleScope.launch {
             runCatching { targetResolver.resolve(locationLabel) }
                 .onSuccess { target ->
@@ -160,6 +161,17 @@ class MainActivity : ComponentActivity() {
                     store.targetResolutionFailed(error.message ?: "Event location could not be resolved")
                 }
         }
+    }
+
+    private fun cancelNavigation() {
+        store.navigationCancelled()
+        navigationTracker.clearWaypoint()
+    }
+
+    private fun completeQuest(questId: String) {
+        val wasActiveTarget = store.state.value.activeNavigationQuestId == questId
+        store.complete(questId)
+        if (wasActiveTarget) cancelNavigation()
     }
 
     private fun requestGoogleAuthorization() {

@@ -1,16 +1,20 @@
 package com.aruaru.questhud.ui
 
+import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,38 +22,52 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.spatial.Subspace
+import androidx.xr.compose.subspace.SpatialColumn
 import androidx.xr.compose.subspace.SpatialPanel
 import androidx.xr.compose.subspace.SpatialRow
 import androidx.xr.compose.subspace.layout.SpatialArrangement
 import androidx.xr.compose.subspace.layout.SubspaceModifier
 import androidx.xr.compose.subspace.layout.height
 import androidx.xr.compose.subspace.layout.width
+import com.aruaru.questhud.model.DirectionHud
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestHudState
 import com.aruaru.questhud.model.QuestSource
@@ -59,23 +77,45 @@ import kotlinx.coroutines.flow.StateFlow
 
 private val Ink = Color(0xFF071310)
 private val Panel = Color(0xE6162A24)
+private val Ribbon = Color(0x180A1512)
 private val Mint = Color(0xFF70F7C2)
 private val Gold = Color(0xFFFFD166)
 private val Muted = Color(0xFF9BB8AE)
+private const val COMPASS_HALF_SPAN = 60
 
 @Composable
 fun QuestHudApp(
     stateFlow: StateFlow<QuestHudState>,
     onComplete: (String) -> Unit,
     onConnectGoogle: () -> Unit,
+    compassSkinPath: String?,
+    compassSkinMessage: String,
+    onChooseCompassSkin: () -> Unit,
+    onResetCompassSkin: () -> Unit,
     onRewardConsumed: () -> Unit,
 ) {
     val state by stateFlow.collectAsState()
-    MaterialTheme {
+    androidx.compose.material3.MaterialTheme {
         if (LocalSpatialCapabilities.current.isContent3dEnabled) {
-            SpatialQuestHud(state, onComplete, onConnectGoogle)
+            SpatialQuestHud(
+                state,
+                onComplete,
+                onConnectGoogle,
+                compassSkinPath,
+                compassSkinMessage,
+                onChooseCompassSkin,
+                onResetCompassSkin,
+            )
         } else {
-            FlatQuestHud(state, onComplete, onConnectGoogle)
+            FlatQuestHud(
+                state,
+                onComplete,
+                onConnectGoogle,
+                compassSkinPath,
+                compassSkinMessage,
+                onChooseCompassSkin,
+                onResetCompassSkin,
+            )
         }
         RewardOverlay(state.rewardQuest, onRewardConsumed)
     }
@@ -86,18 +126,62 @@ private fun SpatialQuestHud(
     state: QuestHudState,
     onComplete: (String) -> Unit,
     onConnectGoogle: () -> Unit,
+    compassSkinPath: String?,
+    compassSkinMessage: String,
+    onChooseCompassSkin: () -> Unit,
+    onResetCompassSkin: () -> Unit,
 ) {
     val active = state.quests.filterNot { it.completed }
+    var leftExpanded by rememberSaveable { mutableStateOf(false) }
+    var rightExpanded by rememberSaveable { mutableStateOf(false) }
+    val leftWidth by animateDpAsState(if (leftExpanded) 360.dp else 220.dp, label = "left drawer width")
+    val rightWidth by animateDpAsState(if (rightExpanded) 360.dp else 220.dp, label = "right drawer width")
     Subspace {
-        SpatialRow(horizontalArrangement = SpatialArrangement.spacedBy(28.dp)) {
-            SpatialPanel(SubspaceModifier.width(360.dp).height(560.dp)) {
-                QuestPanel("TODAY", active.take(2), onComplete, Modifier.fillMaxSize())
+        SpatialColumn(verticalArrangement = SpatialArrangement.spacedBy(34.dp)) {
+            SpatialPanel(SubspaceModifier.width(1040.dp).height(90.dp)) {
+                CompassRibbon(state.direction, compassSkinPath, Modifier.fillMaxSize())
             }
-            SpatialPanel(SubspaceModifier.width(520.dp).height(320.dp)) {
-                CenterPanel(state, onConnectGoogle, Modifier.fillMaxSize())
+            SpatialRow(horizontalArrangement = SpatialArrangement.spacedBy(480.dp)) {
+                SpatialPanel(SubspaceModifier.width(leftWidth).height(if (leftExpanded) 520.dp else 330.dp)) {
+                    QuestDrawer(
+                        title = "TODAY",
+                        quests = active.take(2),
+                        onComplete = onComplete,
+                        side = DrawerSide.LEFT,
+                        expanded = leftExpanded,
+                        onExpandedChange = { leftExpanded = it },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                SpatialPanel(SubspaceModifier.width(rightWidth).height(if (rightExpanded) 520.dp else 330.dp)) {
+                    QuestDrawer(
+                        title = "NEXT",
+                        quests = active.drop(2),
+                        onComplete = onComplete,
+                        side = DrawerSide.RIGHT,
+                        expanded = rightExpanded,
+                        onExpandedChange = { rightExpanded = it },
+                        modifier = Modifier.fillMaxSize(),
+                        footer = {
+                            IntegrationControls(
+                                state,
+                                onConnectGoogle,
+                                compassSkinMessage,
+                                compassSkinPath != null,
+                                onChooseCompassSkin,
+                                onResetCompassSkin,
+                            )
+                        },
+                    )
+                }
             }
-            SpatialPanel(SubspaceModifier.width(360.dp).height(560.dp)) {
-                QuestPanel("NEXT", active.drop(2), onComplete, Modifier.fillMaxSize())
+            SpatialRow(horizontalArrangement = SpatialArrangement.spacedBy(0.dp)) {
+                SpatialPanel(SubspaceModifier.width(138.dp).height(138.dp)) {
+                    MiniMap(state.direction, Modifier.fillMaxSize())
+                }
+                SpatialPanel(SubspaceModifier.width(900.dp).height(1.dp)) {
+                    Spacer(Modifier.fillMaxSize())
+                }
             }
         }
     }
@@ -108,105 +192,358 @@ private fun FlatQuestHud(
     state: QuestHudState,
     onComplete: (String) -> Unit,
     onConnectGoogle: () -> Unit,
+    compassSkinPath: String?,
+    compassSkinMessage: String,
+    onChooseCompassSkin: () -> Unit,
+    onResetCompassSkin: () -> Unit,
 ) {
     val active = state.quests.filterNot { it.completed }
-    Row(
+    var leftExpanded by rememberSaveable { mutableStateOf(false) }
+    var rightExpanded by rememberSaveable { mutableStateOf(false) }
+    val leftWidth by animateDpAsState(if (leftExpanded) 350.dp else 214.dp, label = "left drawer width")
+    val rightWidth by animateDpAsState(if (rightExpanded) 350.dp else 214.dp, label = "right drawer width")
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.radialGradient(listOf(Color(0xFF18362D), Ink)))
-            .padding(20.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(18.dp),
     ) {
-        QuestPanel("TODAY", active.take(2), onComplete, Modifier.weight(0.9f).fillMaxHeight())
-        CenterPanel(state, onConnectGoogle, Modifier.weight(1.3f))
-        QuestPanel("NEXT", active.drop(2), onComplete, Modifier.weight(0.9f).fillMaxHeight())
+        CompassRibbon(
+            state.direction,
+            compassSkinPath,
+            Modifier.align(Alignment.TopCenter).fillMaxWidth(0.72f).height(78.dp),
+        )
+        QuestDrawer(
+            title = "TODAY",
+            quests = active.take(2),
+            onComplete = onComplete,
+            side = DrawerSide.LEFT,
+            expanded = leftExpanded,
+            onExpandedChange = { leftExpanded = it },
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(top = 84.dp)
+                .width(leftWidth)
+                .height(if (leftExpanded) 500.dp else 300.dp),
+        )
+        QuestDrawer(
+            title = "NEXT",
+            quests = active.drop(2),
+            onComplete = onComplete,
+            side = DrawerSide.RIGHT,
+            expanded = rightExpanded,
+            onExpandedChange = { rightExpanded = it },
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(top = 84.dp)
+                .width(rightWidth)
+                .height(if (rightExpanded) 500.dp else 300.dp),
+                footer = {
+                    IntegrationControls(
+                        state,
+                        onConnectGoogle,
+                        compassSkinMessage,
+                        compassSkinPath != null,
+                        onChooseCompassSkin,
+                        onResetCompassSkin,
+                    )
+                },
+        )
+        MiniMap(
+            direction = state.direction,
+            modifier = Modifier.align(Alignment.BottomStart).size(136.dp),
+        )
     }
 }
 
 @Composable
-private fun CenterPanel(
-    state: QuestHudState,
-    onConnectGoogle: () -> Unit,
+private fun CompassRibbon(direction: DirectionHud, skinPath: String?, modifier: Modifier = Modifier) {
+    val skin = remember(skinPath) {
+        skinPath?.let(BitmapFactory::decodeFile)?.asImageBitmap()
+    }
+    BoxWithConstraints(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Ribbon)
+            .border(1.dp, Color.White.copy(alpha = 0.055f), RoundedCornerShape(10.dp)),
+    ) {
+        if (skin != null) {
+            Image(
+                bitmap = skin,
+                contentDescription = "Custom compass skin",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds,
+                alpha = 0.92f,
+            )
+        }
+
+        val tickStep = 10
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            for (offset in -COMPASS_HALF_SPAN..COMPASS_HALF_SPAN step tickStep) {
+                val bearing = normalizeDegrees(direction.degrees + offset)
+                val cardinal = compassLabel(bearing)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = cardinal ?: if (bearing % 30 == 0) bearing.toString() else "",
+                        color = if (offset == 0) Color.White else Muted,
+                        fontSize = if (cardinal != null) 14.sp else 10.sp,
+                        fontWeight = if (cardinal != null) FontWeight.Bold else FontWeight.Medium,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Canvas(Modifier.width(2.dp).height(if (bearing % 30 == 0) 16.dp else 9.dp)) {
+                        drawLine(
+                            color = if (offset == 0) Color.White else Muted.copy(alpha = 0.8f),
+                            start = Offset(size.width / 2f, 0f),
+                            end = Offset(size.width / 2f, size.height),
+                            strokeWidth = size.width,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+            }
+        }
+
+        Canvas(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).width(24.dp).height(30.dp)) {
+            drawLine(Gold, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), 4f)
+            drawCircle(Gold, 5f, Offset(size.width / 2f, size.height))
+        }
+
+        val relative = relativeBearingDegrees(direction.degrees, direction.targetBearingDegrees)
+        if (relative in -COMPASS_HALF_SPAN..COMPASS_HALF_SPAN) {
+            val markerFraction = (relative + COMPASS_HALF_SPAN).toFloat() / (COMPASS_HALF_SPAN * 2f)
+            val markerX = maxWidth * markerFraction - 38.dp
+            Column(
+                modifier = Modifier.offset(x = markerX, y = 2.dp).width(76.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    "${direction.distanceMeters} m",
+                    color = Gold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Canvas(Modifier.size(18.dp)) {
+                    val c = center
+                    val r = size.minDimension * 0.32f
+                    drawCircle(Gold.copy(alpha = 0.2f), r * 1.65f)
+                    drawCircle(Gold, r, style = Stroke(3f))
+                    drawLine(Gold, Offset(c.x, c.y + r), Offset(c.x, size.height), 3f)
+                }
+            }
+        }
+
+        Text(
+            text = "${direction.heading}  ${normalizeDegrees(direction.degrees)}°",
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = direction.destination.uppercase(),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 4.dp),
+            color = Gold,
+            fontSize = 10.sp,
+            letterSpacing = 1.5.sp,
+        )
+    }
+}
+
+@Composable
+private fun MiniMap(direction: DirectionHud, modifier: Modifier = Modifier) {
+    var closeRange by rememberSaveable { mutableStateOf(false) }
+    val rangeMeters = if (closeRange) 100 else 250
+    val relative = relativeBearingDegrees(direction.degrees, direction.targetBearingDegrees)
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color(0x94101D19))
+            .border(2.dp, Color.White.copy(alpha = 0.34f), CircleShape)
+            .clickable { closeRange = !closeRange },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize().padding(10.dp)) {
+            val radius = size.minDimension / 2f
+            drawCircle(Color.Black.copy(alpha = 0.16f), radius)
+            drawCircle(Muted.copy(alpha = 0.22f), radius * 0.66f, style = Stroke(1.5f))
+            drawCircle(Muted.copy(alpha = 0.15f), radius * 0.34f, style = Stroke(1.2f))
+            drawLine(Muted.copy(alpha = 0.2f), Offset(center.x, 0f), Offset(center.x, size.height), 1f)
+            drawLine(Muted.copy(alpha = 0.2f), Offset(0f, center.y), Offset(size.width, center.y), 1f)
+
+            val route = Path().apply {
+                moveTo(center.x, center.y + radius * 0.46f)
+                cubicTo(
+                    center.x - radius * 0.12f,
+                    center.y + radius * 0.18f,
+                    center.x + radius * 0.22f,
+                    center.y - radius * 0.02f,
+                    center.x + radius * 0.08f,
+                    center.y - radius * 0.36f,
+                )
+            }
+            drawPath(route, Mint.copy(alpha = 0.55f), style = Stroke(4f, cap = StrokeCap.Round))
+
+            val angle = Math.toRadians((relative - 90).toDouble())
+            val distanceRatio = (direction.distanceMeters.toFloat() / rangeMeters).coerceIn(0.24f, 0.88f)
+            val marker = Offset(
+                center.x + kotlin.math.cos(angle).toFloat() * radius * distanceRatio,
+                center.y + kotlin.math.sin(angle).toFloat() * radius * distanceRatio,
+            )
+            drawCircle(Gold.copy(alpha = 0.22f), 13f, marker)
+            drawCircle(Gold, 7f, marker)
+            drawCircle(Color.White, 3f, marker)
+
+            val player = Path().apply {
+                moveTo(center.x, center.y - 13f)
+                lineTo(center.x - 9f, center.y + 10f)
+                lineTo(center.x, center.y + 5f)
+                lineTo(center.x + 9f, center.y + 10f)
+                close()
+            }
+            drawPath(player, Mint)
+        }
+        Text(
+            "N",
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
+            color = Color.White,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            "${rangeMeters}m",
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
+            color = Muted,
+            fontSize = 8.sp,
+        )
+    }
+}
+
+private enum class DrawerSide { LEFT, RIGHT }
+
+@Composable
+private fun QuestDrawer(
+    title: String,
+    quests: List<Quest>,
+    onComplete: (String) -> Unit,
+    side: DrawerSide,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null,
 ) {
+    var dragDistance by remember { mutableFloatStateOf(0f) }
+    val panelColor = if (expanded) Panel else Color(0x73162A24)
+    val innerAlignment = if (side == DrawerSide.LEFT) Alignment.CenterEnd else Alignment.CenterStart
     Column(
         modifier = modifier
-            .background(Panel, RoundedCornerShape(28.dp))
-            .border(1.dp, Mint.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .background(panelColor, RoundedCornerShape(18.dp))
+            .border(1.dp, Color.White.copy(alpha = if (expanded) 0.14f else 0.08f), RoundedCornerShape(18.dp))
+            .pointerInput(side, expanded) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragDistance = 0f },
+                    onHorizontalDrag = { change, amount ->
+                        change.consume()
+                        dragDistance += amount
+                    },
+                    onDragEnd = {
+                        onExpandedChange(
+                            drawerExpandedAfterDrag(
+                                isLeftDrawer = side == DrawerSide.LEFT,
+                                isExpanded = expanded,
+                                dragDistance = dragDistance,
+                            ),
+                        )
+                    },
+                )
+            }
+            .padding(if (expanded) 20.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) 13.dp else 9.dp),
     ) {
-        Text("QUEST HUD", color = Muted, fontSize = 12.sp, letterSpacing = 3.sp)
-        Spacer(Modifier.height(16.dp))
-        DirectionBar(state)
-        Spacer(Modifier.height(22.dp))
-        Text(
-            text = state.direction.destination,
-            color = Color.White,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth()) {
+            Column {
+                Text(title, color = Mint, fontSize = 11.sp, letterSpacing = 2.5.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (expanded) "ACTIVE QUESTS" else "${quests.size} ACTIVE",
+                    color = Color.White,
+                    fontSize = if (expanded) 20.sp else 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Box(
+                Modifier
+                    .align(innerAlignment)
+                    .width(5.dp)
+                    .height(44.dp)
+                    .background(Mint.copy(alpha = 0.72f), RoundedCornerShape(4.dp))
+                    .clickable { onExpandedChange(!expanded) },
+            )
+        }
+        if (quests.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("All clear", color = Muted)
+            }
+        } else if (!expanded) {
+            quests.take(3).forEach { quest -> CompactQuestRow(quest) }
+            Spacer(Modifier.weight(1f))
+            Text(
+                "DRAG INWARD",
+                color = Muted,
+                fontSize = 9.sp,
+                letterSpacing = 1.2.sp,
+                modifier = Modifier.align(if (side == DrawerSide.LEFT) Alignment.End else Alignment.Start),
+            )
+        } else {
+            quests.forEach { quest -> QuestCard(quest, onComplete) }
+            Spacer(Modifier.weight(1f))
+        }
+        if (expanded) footer?.invoke()
+    }
+}
+
+@Composable
+private fun CompactQuestRow(quest: Quest) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(6.dp).background(sourceColor(quest.source), CircleShape))
+        Text(quest.title, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(quest.timeLabel, color = Muted, fontSize = 9.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun IntegrationControls(
+    state: QuestHudState,
+    onConnectGoogle: () -> Unit,
+    skinMessage: String,
+    hasCustomSkin: Boolean,
+    onChooseSkin: () -> Unit,
+    onResetSkin: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         SyncLine(state.syncStatus, state.syncMessage)
-        Spacer(Modifier.height(18.dp))
         Button(
             onClick = onConnectGoogle,
+            modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
         ) {
             Text(if (state.syncStatus == SyncStatus.CONNECTED) "SYNC AGAIN" else "CONNECT GOOGLE")
         }
-    }
-}
-
-@Composable
-private fun DirectionBar(state: QuestHudState) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("W", color = Muted, fontSize = 16.sp)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("▲", color = Gold, fontSize = 20.sp)
-            Text(
-                "${state.direction.heading}  ${state.direction.degrees}°",
-                color = Color.White,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Text("N", color = Muted, fontSize = 16.sp)
-        Box(
-            Modifier
-                .background(Mint.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Text("${state.direction.distanceMeters} m", color = Mint, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun QuestPanel(
-    title: String,
-    quests: List<Quest>,
-    onComplete: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .background(Panel, RoundedCornerShape(28.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
-            .padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text(title, color = Mint, fontSize = 12.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
-        Text("ACTIVE QUESTS", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-        if (quests.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("All clear", color = Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = onChooseSkin, modifier = Modifier.weight(1f)) {
+                Text("PNG SKIN", fontSize = 11.sp)
             }
-        } else {
-            quests.forEach { quest -> QuestCard(quest, onComplete) }
+            if (hasCustomSkin) {
+                OutlinedButton(onClick = onResetSkin) { Text("RESET", fontSize = 11.sp) }
+            }
         }
+        Text(skinMessage, color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -221,13 +558,8 @@ private fun QuestCard(quest: Quest, onComplete: (String) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            Modifier
-                .size(30.dp)
-                .border(2.dp, sourceColor(quest.source), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("✓", color = sourceColor(quest.source), fontWeight = FontWeight.Bold)
+        Box(Modifier.size(30.dp).border(2.dp, sourceColor(quest.source), CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(8.dp).background(sourceColor(quest.source), CircleShape))
         }
         Column(Modifier.weight(1f)) {
             Text(quest.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -247,17 +579,13 @@ private fun SyncLine(status: SyncStatus, message: String) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
-        Text(message, color = color, fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
+        Text(message, color = color, fontSize = 12.sp, maxLines = 2)
     }
 }
 
 @Composable
 private fun RewardOverlay(quest: Quest?, onConsumed: () -> Unit) {
-    AnimatedVisibility(
-        visible = quest != null,
-        enter = fadeIn(),
-        exit = fadeOut(),
-    ) {
+    AnimatedVisibility(visible = quest != null, enter = fadeIn(), exit = fadeOut()) {
         val progress by animateFloatAsState(
             targetValue = if (quest == null) 0f else 1f,
             animationSpec = tween(700),

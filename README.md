@@ -4,13 +4,15 @@ Quest HUD is an Android XR prototype that turns a daily plan into a compact game
 
 ## Prototype scope
 
-- top direction and distance HUD
-- left and right quest panels
+- thin, transparent top compass with cardinal ticks and a bearing-relative distance marker
+- translucent left/right quest rails that expand toward the center by drag or handle tap
+- lower-left circular minimap with a 100 m / 250 m range toggle
+- replaceable compass-frame skin from an app-local alpha-channel PNG
 - sample quests that work without credentials
 - Google Calendar read-only and Google Tasks read/write authorization
 - Calendar/Tasks REST synchronization after explicit consent
 - short completion reward animation
-- spatial three-panel layout on Android XR with a responsive 2D fallback
+- spatial HUD layout on Android XR with a responsive 2D fallback
 
 Google access tokens are held in memory only. No OAuth client secret or user data belongs in this repository.
 

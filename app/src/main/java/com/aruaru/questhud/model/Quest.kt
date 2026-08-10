@@ -18,6 +18,7 @@ data class Quest(
 data class DirectionHud(
     val heading: String = "NW",
     val degrees: Int = 315,
+    val targetBearingDegrees: Int = 330,
     val distanceMeters: Int = 240,
     val destination: String = "Studio",
 )

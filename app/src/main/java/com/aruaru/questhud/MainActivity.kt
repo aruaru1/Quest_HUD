@@ -1,11 +1,16 @@
 package com.aruaru.questhud
 
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.aruaru.questhud.data.GoogleWorkspaceQuestGateway
 import com.aruaru.questhud.state.QuestHudStore
@@ -18,6 +23,36 @@ import com.google.android.gms.common.api.Scope
 class MainActivity : ComponentActivity() {
     private val authorizationClient by lazy { Identity.getAuthorizationClient(this) }
     private val store by lazy { QuestHudStore(lifecycleScope, GoogleWorkspaceQuestGateway()) }
+    private var compassSkinPath by mutableStateOf<String?>(null)
+    private var compassSkinMessage by mutableStateOf("Default HUD frame")
+
+    private val compassSkinLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            val mimeType = contentResolver.getType(uri)
+            require(mimeType == "image/png") { "Choose a PNG image" }
+            val target = filesDir.resolve(COMPASS_SKIN_FILE)
+            contentResolver.openInputStream(uri).use { input ->
+                requireNotNull(input) { "Unable to open the selected image" }
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+            require(target.length() <= MAX_SKIN_BYTES) { "Skin must be 10 MB or smaller" }
+            val bitmap = BitmapFactory.decodeFile(target.absolutePath)
+            requireNotNull(bitmap) { "The selected PNG could not be decoded" }
+            require(bitmap.width >= 480 && bitmap.height >= 64) {
+                "Skin must be at least 480 × 64 px"
+            }
+            require(bitmap.hasAlpha()) { "Use a PNG with an alpha channel" }
+            compassSkinPath = target.absolutePath
+            compassSkinMessage = "Custom PNG skin"
+        }.onFailure { error ->
+            filesDir.resolve(COMPASS_SKIN_FILE).delete()
+            compassSkinMessage = "Default HUD frame"
+            Toast.makeText(this, error.message ?: "Skin import failed", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private val authorizationLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -34,14 +69,28 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawableResource(android.R.color.transparent)
+        filesDir.resolve(COMPASS_SKIN_FILE).takeIf { it.isFile }?.let {
+            compassSkinPath = it.absolutePath
+            compassSkinMessage = "Custom PNG skin"
+        }
         setContent {
             QuestHudApp(
                 stateFlow = store.state,
                 onComplete = store::complete,
                 onConnectGoogle = ::requestGoogleAuthorization,
+                compassSkinPath = compassSkinPath,
+                compassSkinMessage = compassSkinMessage,
+                onChooseCompassSkin = { compassSkinLauncher.launch(arrayOf("image/png")) },
+                onResetCompassSkin = ::resetCompassSkin,
                 onRewardConsumed = store::consumeReward,
             )
         }
+    }
+
+    private fun resetCompassSkin() {
+        filesDir.resolve(COMPASS_SKIN_FILE).delete()
+        compassSkinPath = null
+        compassSkinMessage = "Default HUD frame"
     }
 
     private fun requestGoogleAuthorization() {
@@ -83,6 +132,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val COMPASS_SKIN_FILE = "compass_skin.png"
+        const val MAX_SKIN_BYTES = 10L * 1024L * 1024L
         const val CALENDAR_READONLY_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
         const val TASKS_SCOPE = "https://www.googleapis.com/auth/tasks"
     }

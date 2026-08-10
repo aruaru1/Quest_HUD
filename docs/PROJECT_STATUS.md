@@ -11,15 +11,16 @@ This is the live status entrypoint for Quest HUD. Verify it against the current 
 - Existing local root: `C:\Users\ks\CLOUD\Projects\Quest_HUD`
 - GitHub: [aruaru1/Quest_HUD](https://github.com/aruaru1/Quest_HUD) — private
 - Android application ID: `com.aruaru.questhud`
-- Functional baseline: `29760d2` (`Add local ReaderClip handoff (#21)`)
+- Functional baseline: `ec2ab25` (`Add DeX companion clip sender (#23)`)
+- ReaderClip receiver baseline: `29760d2` (`Add local ReaderClip handoff (#21)`)
 - Spatial Reader integration baseline: `20524b3` (`Integrate spatial reader mode (#17)`)
 
 Do not create a second source directory to register the Codex project. The saved project must point to the existing local root above.
 
 ## Repository state at verification
 
-- `main` and `origin/main` matched at `29760d2` after the ReaderClip handoff merged.
-- Android CI passed for ReaderClip PR #21; the same test, lint, and assemble gates run on `main`.
+- `main` and `origin/main` matched at `ec2ab25` after the DeX companion sender merged.
+- Android CI passed for DeX companion PR #23; the same test, lint, and assemble gates run on `main`.
 - `Creation_Application` remains a separate private repository at commit `a48535b`.
 - `Creation_Application` has user-owned untracked `AGENTS.md`, `docs/`, and `tools/`; they are outside this repository's scope and must not be moved or deleted.
 

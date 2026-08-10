@@ -53,6 +53,7 @@ enum class SyncStatus {
     DEMO,
     CONNECTING,
     CONNECTED,
+    PARTIAL,
     ERROR,
 }
 

@@ -670,10 +670,20 @@ private fun IntegrationControls(
         }
         Button(
             onClick = onConnectGoogle,
+            enabled = state.syncStatus != SyncStatus.CONNECTING,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
         ) {
-            Text(if (state.syncStatus == SyncStatus.CONNECTED) "SYNC AGAIN" else "CONNECT GOOGLE")
+            Text(
+                when (state.syncStatus) {
+                    SyncStatus.CONNECTED,
+                    SyncStatus.PARTIAL,
+                    -> "SYNC AGAIN"
+                    SyncStatus.CONNECTING -> "SYNCING..."
+                    SyncStatus.ERROR -> "RECONNECT GOOGLE"
+                    SyncStatus.DEMO -> "CONNECT GOOGLE"
+                },
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = onChooseSkin, modifier = Modifier.weight(1f)) {
@@ -745,6 +755,7 @@ private fun QuestCard(
 private fun SyncLine(status: SyncStatus, message: String) {
     val color = when (status) {
         SyncStatus.CONNECTED -> Mint
+        SyncStatus.PARTIAL -> Gold
         SyncStatus.ERROR -> Color(0xFFFF8A80)
         SyncStatus.CONNECTING -> Gold
         SyncStatus.DEMO -> Muted

@@ -53,6 +53,14 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - show three compact rows plus a remaining-item count when a drawer is collapsed
 - scroll only the quest list when expanded so integration controls remain reachable
 
+### 0.7 — resilient Workspace refresh
+
+- follow Calendar and Tasks `nextPageToken` values across multiple pages
+- bound prototype memory use to 100 upcoming events and 200 open tasks
+- fetch Calendar and Tasks independently so one source can succeed when the other fails
+- retain the last successful data only for a source that fails during a later refresh
+- expose partial and truncated states without displaying Google error response bodies
+
 ## Architecture
 
 ```text

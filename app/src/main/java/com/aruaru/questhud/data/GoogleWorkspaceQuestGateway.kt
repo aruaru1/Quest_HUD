@@ -14,13 +14,37 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
-    override suspend fun fetchQuests(accessToken: String): List<Quest> = withContext(Dispatchers.IO) {
-        fetchCalendar(accessToken) + fetchTasks(accessToken)
-    }
+    override suspend fun fetchQuests(accessToken: String): WorkspaceQuestSyncResult =
+        withContext(Dispatchers.IO) {
+            coroutineScope {
+                val calendarDeferred = async { runCatching { fetchCalendar(accessToken) } }
+                val tasksDeferred = async { runCatching { fetchTasks(accessToken) } }
+                val calendar = calendarDeferred.await()
+                val tasks = tasksDeferred.await()
+                val failedSources = buildSet {
+                    if (calendar.isFailure) add(QuestSource.CALENDAR)
+                    if (tasks.isFailure) add(QuestSource.TASKS)
+                }
+                if (failedSources.size == 2) throw IOException("Calendar and Tasks sync failed")
+
+                WorkspaceQuestSyncResult(
+                    quests = listOfNotNull(calendar.getOrNull(), tasks.getOrNull())
+                        .flatMap(SourceLoad::quests)
+                        .distinctBy { quest -> quest.source to quest.id },
+                    failedSources = failedSources,
+                    truncatedSources = buildSet {
+                        if (calendar.getOrNull()?.truncated == true) add(QuestSource.CALENDAR)
+                        if (tasks.getOrNull()?.truncated == true) add(QuestSource.TASKS)
+                    },
+                )
+            }
+        }
 
     override suspend fun completeQuest(accessToken: String, quest: Quest) = withContext(Dispatchers.IO) {
         if (quest.source != QuestSource.TASKS) return@withContext
@@ -29,16 +53,42 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
         request(endpoint, accessToken, "PATCH", "{\"status\":\"completed\"}")
     }
 
-    private fun fetchCalendar(accessToken: String): List<Quest> {
+    private fun fetchCalendar(accessToken: String): SourceLoad {
         val now = Instant.now()
-        val tomorrow = now.plusSeconds(24 * 60 * 60)
-        val endpoint = buildString {
+        val windowEnd = now.plusSeconds(CALENDAR_WINDOW_DAYS * 24 * 60 * 60L)
+        val baseEndpoint = buildString {
             append("https://www.googleapis.com/calendar/v3/calendars/primary/events")
-            append("?singleEvents=true&orderBy=startTime&maxResults=8")
+            append("?singleEvents=true&orderBy=startTime&maxResults=").append(CALENDAR_PAGE_SIZE)
             append("&timeMin=").append(encode(now.toString()))
-            append("&timeMax=").append(encode(tomorrow.toString()))
+            append("&timeMax=").append(encode(windowEnd.toString()))
         }
-        val items = JSONObject(request(endpoint, accessToken)).optJSONArray("items") ?: return emptyList()
+        val collected = collectPaginatedItems(MAX_CALENDAR_ITEMS) { pageToken ->
+            val response = JSONObject(request(pageEndpoint(baseEndpoint, pageToken), accessToken))
+            PaginatedPage(
+                items = calendarQuests(response),
+                nextPageToken = response.optString("nextPageToken").ifBlank { null },
+            )
+        }
+        return SourceLoad(collected.items, collected.truncated)
+    }
+
+    private fun fetchTasks(accessToken: String): SourceLoad {
+        val baseEndpoint = buildString {
+            append("https://tasks.googleapis.com/tasks/v1/lists/@default/tasks")
+            append("?showCompleted=false&showHidden=false&maxResults=").append(TASKS_PAGE_SIZE)
+        }
+        val collected = collectPaginatedItems(MAX_TASK_ITEMS) { pageToken ->
+            val response = JSONObject(request(pageEndpoint(baseEndpoint, pageToken), accessToken))
+            PaginatedPage(
+                items = taskQuests(response),
+                nextPageToken = response.optString("nextPageToken").ifBlank { null },
+            )
+        }
+        return SourceLoad(collected.items, collected.truncated)
+    }
+
+    private fun calendarQuests(response: JSONObject): List<Quest> {
+        val items = response.optJSONArray("items") ?: return emptyList()
         return buildList {
             for (index in 0 until items.length()) {
                 val item = items.getJSONObject(index)
@@ -62,9 +112,8 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
         }
     }
 
-    private fun fetchTasks(accessToken: String): List<Quest> {
-        val endpoint = "https://tasks.googleapis.com/tasks/v1/lists/@default/tasks?showCompleted=false&showHidden=false&maxResults=20"
-        val items = JSONObject(request(endpoint, accessToken)).optJSONArray("items") ?: return emptyList()
+    private fun taskQuests(response: JSONObject): List<Quest> {
+        val items = response.optJSONArray("items") ?: return emptyList()
         return buildList {
             for (index in 0 until items.length()) {
                 val item = items.getJSONObject(index)
@@ -102,10 +151,11 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
         }
         return try {
             val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val payload = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) throw IOException("Google Workspace request failed ($status): $payload")
-            payload
+            if (status !in 200..299) {
+                connection.errorStream?.close()
+                throw IOException("Google Workspace request failed ($status)")
+            }
+            connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
             connection.disconnect()
         }
@@ -140,6 +190,53 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
 
     private fun encode(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8.name()).replace("+", "%20")
+
+    private fun pageEndpoint(baseEndpoint: String, pageToken: String?): String =
+        if (pageToken == null) baseEndpoint else "$baseEndpoint&pageToken=${encode(pageToken)}"
+
+    private data class SourceLoad(val quests: List<Quest>, val truncated: Boolean)
+
+    private companion object {
+        const val CALENDAR_WINDOW_DAYS = 7L
+        const val CALENDAR_PAGE_SIZE = 50
+        const val TASKS_PAGE_SIZE = 100
+        const val MAX_CALENDAR_ITEMS = 100
+        const val MAX_TASK_ITEMS = 200
+    }
+}
+
+internal data class PaginatedPage<T>(
+    val items: List<T>,
+    val nextPageToken: String?,
+)
+
+internal data class PaginatedItems<T>(
+    val items: List<T>,
+    val truncated: Boolean,
+)
+
+internal fun <T> collectPaginatedItems(
+    maxItems: Int,
+    loadPage: (pageToken: String?) -> PaginatedPage<T>,
+): PaginatedItems<T> {
+    require(maxItems > 0) { "maxItems must be positive" }
+    val items = mutableListOf<T>()
+    val seenTokens = mutableSetOf<String>()
+    var pageToken: String? = null
+
+    while (true) {
+        val page = loadPage(pageToken)
+        val remaining = maxItems - items.size
+        items += page.items.take(remaining)
+        if (page.items.size > remaining) return PaginatedItems(items, truncated = true)
+
+        val nextToken = page.nextPageToken?.takeIf(String::isNotBlank)
+            ?: return PaginatedItems(items, truncated = false)
+        if (items.size >= maxItems || !seenTokens.add(nextToken)) {
+            return PaginatedItems(items, truncated = true)
+        }
+        pageToken = nextToken
+    }
 }
 
 internal fun calendarEpochDay(

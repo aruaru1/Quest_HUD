@@ -1,6 +1,7 @@
 package com.aruaru.questhud.state
 
 import com.aruaru.questhud.data.WorkspaceQuestGateway
+import com.aruaru.questhud.data.WorkspaceQuestSyncResult
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.NavigationStatus
@@ -34,6 +35,65 @@ class QuestHudStoreTest {
 
         assertEquals(SyncStatus.CONNECTED, store.state.value.syncStatus)
         assertNotNull(store.state.value.quests.singleOrNull { it.id == "remote" })
+    }
+
+    @Test
+    fun partialRefreshReplacesSuccessfulSourceAndRetainsFailedSource() {
+        val gateway = FakeGateway(
+            WorkspaceQuestSyncResult(
+                quests = listOf(
+                    Quest("calendar-old", "Old calendar", "Now", QuestSource.CALENDAR),
+                    Quest("task-old", "Old task", "Now", QuestSource.TASKS),
+                ),
+            ),
+        )
+        val store = QuestHudStore(scope, gateway)
+        store.sync("token")
+        gateway.result = WorkspaceQuestSyncResult(
+            quests = listOf(Quest("calendar-new", "New calendar", "Now", QuestSource.CALENDAR)),
+            failedSources = setOf(QuestSource.TASKS),
+        )
+
+        store.sync("token")
+
+        assertEquals(SyncStatus.PARTIAL, store.state.value.syncStatus)
+        assertEquals("Partial · Tasks unavailable", store.state.value.syncMessage)
+        assertEquals(
+            setOf("calendar-new", "task-old"),
+            store.state.value.quests.map(Quest::id).toSet(),
+        )
+    }
+
+    @Test
+    fun firstPartialSyncDoesNotMixDemoItemsIntoLiveData() {
+        val gateway = FakeGateway(
+            WorkspaceQuestSyncResult(
+                quests = emptyList(),
+                failedSources = setOf(QuestSource.CALENDAR),
+            ),
+        )
+        val store = QuestHudStore(scope, gateway)
+
+        store.sync("token")
+
+        assertEquals(emptyList<Quest>(), store.state.value.quests)
+        assertEquals(SyncStatus.PARTIAL, store.state.value.syncStatus)
+    }
+
+    @Test
+    fun truncatedSourceUsesPartialStatus() {
+        val gateway = FakeGateway(
+            WorkspaceQuestSyncResult(
+                quests = listOf(Quest("remote", "Remote task", "Now", QuestSource.TASKS)),
+                truncatedSources = setOf(QuestSource.TASKS),
+            ),
+        )
+        val store = QuestHudStore(scope, gateway)
+
+        store.sync("token")
+
+        assertEquals(SyncStatus.PARTIAL, store.state.value.syncStatus)
+        assertEquals("Partial · Tasks limited", store.state.value.syncMessage)
     }
 
     @Test
@@ -86,9 +146,12 @@ class QuestHudStoreTest {
         assertEquals(NavigationStatus.DEMO, store.state.value.navigationStatus)
     }
 
-    private class FakeGateway : WorkspaceQuestGateway {
-        override suspend fun fetchQuests(accessToken: String): List<Quest> =
-            listOf(Quest("remote", "Remote task", "Now", QuestSource.TASKS))
+    private class FakeGateway(
+        var result: WorkspaceQuestSyncResult = WorkspaceQuestSyncResult(
+            listOf(Quest("remote", "Remote task", "Now", QuestSource.TASKS)),
+        ),
+    ) : WorkspaceQuestGateway {
+        override suspend fun fetchQuests(accessToken: String): WorkspaceQuestSyncResult = result
 
         override suspend fun completeQuest(accessToken: String, quest: Quest) = Unit
     }

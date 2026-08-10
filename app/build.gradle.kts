@@ -34,6 +34,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":reader-clip-contract"))
     implementation(project(":spatial-reader"))
     val composeBom = platform("androidx.compose:compose-bom:2026.06.00")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")

@@ -16,4 +16,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "QuestHUD"
 include(":app")
+include(":dex-companion")
+include(":reader-clip-contract")
 include(":spatial-reader")

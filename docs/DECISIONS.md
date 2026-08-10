@@ -113,3 +113,19 @@ Decision:
 Reason:
 
 This proves the cross-device/product value while minimizing permissions, data transfer, and architecture commitment.
+
+## D-008 — The Quest HUD DeX companion is an owned module
+
+Status: accepted
+
+Date: 2026-08-11
+
+Decision:
+
+- Keep the sender in this repository as the independent `dex-companion` Android application module.
+- Keep the wire model and limits in the lightweight `reader-clip-contract` library shared by the XR app and companion.
+- Use `Creation_Application/app-dex` only as read-only provenance; do not add a live source dependency or edit that repository for Quest HUD work.
+
+Reason:
+
+The sender and receiver now form one reviewed product boundary and need one versioned local contract. Keeping both in Quest HUD avoids cross-repository source coupling while preserving the earlier incubator unchanged.

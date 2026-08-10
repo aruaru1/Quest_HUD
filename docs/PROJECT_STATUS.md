@@ -53,16 +53,25 @@ Do not create a second source directory to register the Codex project. The saved
 - explicit local `text/plain` share intake with bounded `ReaderClip` validation
 - in-memory selected-text rendering with source title, HTTP(S) URL, capture time, and source-app provenance
 
+### DeX companion
+
+- independent `dex-companion` application ID `com.aruaru.questhud.dex`
+- resizable review UI that accepts explicit `text/plain` shares
+- editable title, HTTP(S) source URL, and selected-text fields with shared contract limits
+- package-targeted handoff to Quest HUD only after the user presses send
+- no runtime permissions, account, clip history, background service, or network transport
+- lightweight `reader-clip-contract` module shared with the Quest HUD receiver
+
 ## Partial or prototype-only
 
 - Reader uses local sample paragraphs when opened from the HUD; shared clips can replace them for the active session.
 - Google integration code exists, but a user-owned Google Cloud Android OAuth client and real account UAT are not confirmed.
 - Calendar navigation is guidance UI, not safety-critical turn-by-turn navigation.
 - XR validation used an Android XR AVD; physical headset comfort and legibility are not confirmed.
+- DeX companion layout, keyboard send action, and the complete two-APK handoff were validated on an Android XR AVD; physical Samsung DeX UAT is not confirmed.
 
 ## Not implemented
 
-- DeX companion sender UI for Quest HUD clip transfer
 - automatic URL ingestion and a persistent source-preserving local clip collection
 - Reader last-position persistence
 - background synchronization, offline queue, or project backend
@@ -73,31 +82,15 @@ Do not create a second source directory to register the Codex project. The saved
 
 1. Live Google Calendar/Tasks UAT requires the user's Google Cloud OAuth configuration and test account.
 2. Physical Android XR hardware validation remains unavailable or unperformed.
+3. Physical Samsung DeX end-to-end handoff validation remains unavailable or unperformed.
 
 Resolved: Codex desktop now lists `Quest_HUD` as a local Git project at `C:\Users\ks\CLOUD\Projects\Quest_HUD`; no duplicate source folder was created.
 
 ## Next milestone
 
-Build the DeX-side sender for the now-defined explicit local handoff into Spatial Reader:
+Run the two-APK handoff on physical Samsung DeX and Android XR hardware, then design the smallest source-preserving local clip collection and Reader re-entry flow. Persistence must use app-private storage with explicit deletion and bounded retention before any implementation is accepted.
 
-```text
-ReaderClip
-  id
-  title
-  sourceUrl
-  selectedText
-  capturedAt
-  sourceApp
-```
-
-Target flow:
-
-1. The user explicitly selects a web paragraph in the DeX companion.
-2. The companion packages the title, source URL, and selected text using `docs/READER_CLIP_CONTRACT.md`.
-3. It targets Quest HUD explicitly through the local Android share boundary.
-4. Validate the flow on DeX and Android XR without adding persistence or a network service.
-
-Do not add a server account, cloud sync, automatic full-page harvesting, microphone, camera, or continuous recording to this milestone.
+Do not add a server account, cloud sync, automatic full-page harvesting, microphone, camera, or continuous recording.
 
 ## Validation command
 

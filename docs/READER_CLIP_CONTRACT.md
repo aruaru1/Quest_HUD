@@ -15,6 +15,8 @@ Quest HUD accepts a user-initiated Android `ACTION_SEND` intent with MIME type `
 
 Quest HUD generates an ID and receipt timestamp when they are omitted. It rejects blank or oversized text and non-web source URLs. Invalid or implausibly future timestamps are replaced with the receipt time.
 
+The `reader-clip-contract` module is the source of truth for these limits and namespaced keys. Both Quest HUD and the DeX companion depend on it.
+
 ## Sender example
 
 ```kotlin
@@ -31,3 +33,5 @@ startActivity(handoff)
 ```
 
 The sender must obtain the text through an explicit user selection. It must not harvest a full page automatically. Quest HUD keeps the received clip in memory, opens Reader mode, and provides an explicit return to Quest mode.
+
+The bundled DeX companion first receives a standard `text/plain` share into an editable review screen. It sends the package-targeted intent above only after the user confirms the draft with **Send to Quest HUD**.

@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
 class AndroidNavigationTracker(
     context: Context,
     private val onHeading: (Int) -> Unit,
-    private val onWaypoint: (bearingDegrees: Int, distanceMeters: Int) -> Unit,
+    private val onWaypoint: (label: String, bearingDegrees: Int, distanceMeters: Int, isDemo: Boolean) -> Unit,
     private val onHeadingUnavailable: () -> Unit,
     private val onLocationUnavailable: (String) -> Unit,
 ) : SensorEventListener, LocationListener {
@@ -36,7 +36,12 @@ class AndroidNavigationTracker(
 
     private var headingSensor: Sensor? = null
     private var lastHeading: Int? = null
-    private var waypoint: GeoPoint? = null
+    private var currentPoint: GeoPoint? = null
+    private var waypoint = NavigationWaypoint(
+        label = "Demo waypoint",
+        point = null,
+        isDemo = true,
+    )
     private var activeLocationProvider: String? = null
 
     fun startHeading() {
@@ -79,6 +84,12 @@ class AndroidNavigationTracker(
         if (activeLocationProvider == null) return
         locationManager.removeUpdates(this)
         activeLocationProvider = null
+        currentPoint = null
+    }
+
+    fun selectWaypoint(label: String, point: GeoPoint) {
+        waypoint = NavigationWaypoint(label = label, point = point, isDemo = false)
+        currentPoint?.let(::publishWaypoint)
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -103,14 +114,27 @@ class AndroidNavigationTracker(
 
     override fun onLocationChanged(location: Location) {
         val current = GeoPoint(location.latitude, location.longitude)
-        val target = waypoint ?: destinationPoint(
-            origin = current,
-            bearingDegrees = INITIAL_WAYPOINT_BEARING,
-            distanceMeters = INITIAL_WAYPOINT_DISTANCE,
-        ).also { waypoint = it }
+        currentPoint = current
+        if (waypoint.point == null) {
+            waypoint = waypoint.copy(
+                point = destinationPoint(
+                    origin = current,
+                    bearingDegrees = INITIAL_WAYPOINT_BEARING,
+                    distanceMeters = INITIAL_WAYPOINT_DISTANCE,
+                ),
+            )
+        }
+        publishWaypoint(current)
+    }
+
+    private fun publishWaypoint(current: GeoPoint) {
+        val activeWaypoint = waypoint
+        val target = activeWaypoint.point ?: return
         onWaypoint(
+            activeWaypoint.label,
             initialBearingDegrees(current, target),
             distanceMeters(current, target),
+            activeWaypoint.isDemo,
         )
     }
 
@@ -146,4 +170,10 @@ class AndroidNavigationTracker(
         const val INITIAL_WAYPOINT_BEARING = 330.0
         const val INITIAL_WAYPOINT_DISTANCE = 240.0
     }
+
+    private data class NavigationWaypoint(
+        val label: String,
+        val point: GeoPoint?,
+        val isDemo: Boolean,
+    )
 }

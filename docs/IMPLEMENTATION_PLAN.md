@@ -4,6 +4,8 @@
 
 Quest HUD runs only while its Android XR activity is open. It is not a system-wide overlay. Approximate location is optional, foreground-only, and kept in memory for navigation math. The prototype does not use background location, microphone, camera, contacts, facial recognition, or third-party game assets.
 
+Calendar location text is geocoded only after an explicit **Navigate** action. Coordinate text is parsed locally; free-form address lookup may use the device's Android geocoder and is not persisted.
+
 ## Milestones
 
 ### 0.1 — interactive shell
@@ -28,6 +30,14 @@ Quest HUD runs only while its Android XR activity is open. It is not a system-wi
 - optional approximate location with runtime permission and denial handling
 - ephemeral field-test waypoint seeded 240 m from the first foreground location fix
 - test comfort, panel size, legibility, and visual obstruction on XR hardware
+
+### 0.4 — Calendar navigation targets
+
+- map the Calendar event `location` field into quest metadata
+- expose **Navigate** only for events that contain a location
+- parse latitude/longitude strings locally and use Android geocoding for free-form locations
+- replace the demo waypoint with the selected event target in the compass and minimap
+- keep selected and resolved target data in memory only
 
 ## Architecture
 

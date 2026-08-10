@@ -46,6 +46,7 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
                         title = item.optString("summary", "Calendar event"),
                         timeLabel = formatCalendarTime(start),
                         source = QuestSource.CALENDAR,
+                        locationLabel = item.optString("location").trim().ifEmpty { null },
                     ),
                 )
             }

@@ -15,19 +15,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.aruaru.questhud.data.GoogleWorkspaceQuestGateway
+import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.navigation.AndroidNavigationTracker
+import com.aruaru.questhud.navigation.CalendarTargetResolver
 import com.aruaru.questhud.state.QuestHudStore
 import com.aruaru.questhud.ui.QuestHudApp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val authorizationClient by lazy { Identity.getAuthorizationClient(this) }
     private val store by lazy { QuestHudStore(lifecycleScope, GoogleWorkspaceQuestGateway()) }
     private var compassSkinPath by mutableStateOf<String?>(null)
     private var compassSkinMessage by mutableStateOf("Default HUD frame")
+    private val targetResolver by lazy { CalendarTargetResolver.create(this) }
     private val navigationTracker by lazy {
         AndroidNavigationTracker(
             context = this,
@@ -100,6 +104,7 @@ class MainActivity : ComponentActivity() {
             QuestHudApp(
                 stateFlow = store.state,
                 onComplete = store::complete,
+                onNavigate = ::navigateToQuest,
                 onConnectGoogle = ::requestGoogleAuthorization,
                 onEnableLocation = ::requestLocation,
                 compassSkinPath = compassSkinPath,
@@ -139,6 +144,21 @@ class MainActivity : ComponentActivity() {
         } else {
             store.locationPermissionRequested()
             locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+    }
+
+    private fun navigateToQuest(quest: Quest) {
+        val locationLabel = quest.locationLabel ?: return
+        store.targetResolutionStarted(locationLabel)
+        lifecycleScope.launch {
+            runCatching { targetResolver.resolve(locationLabel) }
+                .onSuccess { target ->
+                    requestLocation()
+                    navigationTracker.selectWaypoint(quest.title, target)
+                }
+                .onFailure { error ->
+                    store.targetResolutionFailed(error.message ?: "Event location could not be resolved")
+                }
         }
     }
 

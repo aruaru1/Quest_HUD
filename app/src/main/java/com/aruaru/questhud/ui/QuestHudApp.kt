@@ -33,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,6 +57,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.xr.compose.platform.LocalSpatialCapabilities
@@ -88,6 +90,7 @@ private const val COMPASS_HALF_SPAN = 60
 fun QuestHudApp(
     stateFlow: StateFlow<QuestHudState>,
     onComplete: (String) -> Unit,
+    onNavigate: (Quest) -> Unit,
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
     compassSkinPath: String?,
@@ -102,6 +105,7 @@ fun QuestHudApp(
             SpatialQuestHud(
                 state,
                 onComplete,
+                onNavigate,
                 onConnectGoogle,
                 onEnableLocation,
                 compassSkinPath,
@@ -113,6 +117,7 @@ fun QuestHudApp(
             FlatQuestHud(
                 state,
                 onComplete,
+                onNavigate,
                 onConnectGoogle,
                 onEnableLocation,
                 compassSkinPath,
@@ -129,6 +134,7 @@ fun QuestHudApp(
 private fun SpatialQuestHud(
     state: QuestHudState,
     onComplete: (String) -> Unit,
+    onNavigate: (Quest) -> Unit,
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
     compassSkinPath: String?,
@@ -152,6 +158,7 @@ private fun SpatialQuestHud(
                         title = "TODAY",
                         quests = active.take(2),
                         onComplete = onComplete,
+                        onNavigate = onNavigate,
                         side = DrawerSide.LEFT,
                         expanded = leftExpanded,
                         onExpandedChange = { leftExpanded = it },
@@ -163,6 +170,7 @@ private fun SpatialQuestHud(
                         title = "NEXT",
                         quests = active.drop(2),
                         onComplete = onComplete,
+                        onNavigate = onNavigate,
                         side = DrawerSide.RIGHT,
                         expanded = rightExpanded,
                         onExpandedChange = { rightExpanded = it },
@@ -197,6 +205,7 @@ private fun SpatialQuestHud(
 private fun FlatQuestHud(
     state: QuestHudState,
     onComplete: (String) -> Unit,
+    onNavigate: (Quest) -> Unit,
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
     compassSkinPath: String?,
@@ -224,6 +233,7 @@ private fun FlatQuestHud(
             title = "TODAY",
             quests = active.take(2),
             onComplete = onComplete,
+            onNavigate = onNavigate,
             side = DrawerSide.LEFT,
             expanded = leftExpanded,
             onExpandedChange = { leftExpanded = it },
@@ -237,6 +247,7 @@ private fun FlatQuestHud(
             title = "NEXT",
             quests = active.drop(2),
             onComplete = onComplete,
+            onNavigate = onNavigate,
             side = DrawerSide.RIGHT,
             expanded = rightExpanded,
             onExpandedChange = { rightExpanded = it },
@@ -353,10 +364,13 @@ private fun CompassRibbon(direction: DirectionHud, skinPath: String?, modifier: 
         )
         Text(
             text = direction.destination.uppercase(),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 4.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 4.dp).width(180.dp),
             color = Gold,
             fontSize = 10.sp,
             letterSpacing = 1.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
         )
         Text(
             text = if (direction.liveHeading) "LIVE SENSOR" else "DEMO HEADING",
@@ -444,6 +458,7 @@ private fun QuestDrawer(
     title: String,
     quests: List<Quest>,
     onComplete: (String) -> Unit,
+    onNavigate: (Quest) -> Unit,
     side: DrawerSide,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -512,7 +527,7 @@ private fun QuestDrawer(
                 modifier = Modifier.align(if (side == DrawerSide.LEFT) Alignment.End else Alignment.Start),
             )
         } else {
-            quests.forEach { quest -> QuestCard(quest, onComplete) }
+            quests.forEach { quest -> QuestCard(quest, onComplete, onNavigate) }
             Spacer(Modifier.weight(1f))
         }
         if (expanded) footer?.invoke()
@@ -554,6 +569,7 @@ private fun IntegrationControls(
         OutlinedButton(
             onClick = onEnableLocation,
             enabled = state.navigationStatus !in setOf(
+                NavigationStatus.RESOLVING_TARGET,
                 NavigationStatus.REQUESTING_PERMISSION,
                 NavigationStatus.WAITING_FOR_FIX,
                 NavigationStatus.LIVE,
@@ -562,6 +578,7 @@ private fun IntegrationControls(
         ) {
             Text(
                 when (state.navigationStatus) {
+                    NavigationStatus.RESOLVING_TARGET -> "RESOLVING TARGET"
                     NavigationStatus.REQUESTING_PERMISSION -> "LOCATION PERMISSION"
                     NavigationStatus.WAITING_FOR_FIX -> "WAITING FOR LOCATION"
                     NavigationStatus.LIVE -> "LOCATION LIVE"
@@ -591,12 +608,15 @@ private fun IntegrationControls(
 }
 
 @Composable
-private fun QuestCard(quest: Quest, onComplete: (String) -> Unit) {
+private fun QuestCard(
+    quest: Quest,
+    onComplete: (String) -> Unit,
+    onNavigate: (Quest) -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.White.copy(alpha = 0.055f), RoundedCornerShape(18.dp))
-            .clickable { onComplete(quest.id) }
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -608,6 +628,29 @@ private fun QuestCard(quest: Quest, onComplete: (String) -> Unit) {
             Text(quest.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(4.dp))
             Text("${quest.timeLabel} · ${quest.source.name}", color = Muted, fontSize = 11.sp)
+            quest.locationLabel?.let { location ->
+                Text(
+                    location,
+                    color = Gold.copy(alpha = 0.9f),
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (quest.locationLabel != null) {
+                    TextButton(onClick = { onNavigate(quest) }) {
+                        Text("NAVIGATE", color = Gold, fontSize = 10.sp)
+                    }
+                }
+                TextButton(onClick = { onComplete(quest.id) }) {
+                    Text("COMPLETE", color = Mint, fontSize = 10.sp)
+                }
+            }
         }
     }
 }

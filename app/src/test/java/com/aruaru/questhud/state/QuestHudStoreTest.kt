@@ -42,14 +42,32 @@ class QuestHudStoreTest {
 
         store.updateLiveHeading(361)
         store.locationWaitingForFix()
-        store.updateLiveWaypoint(targetBearingDegrees = -30, distanceMeters = 238)
+        store.updateLiveWaypoint(
+            destination = "Tokyo Station",
+            targetBearingDegrees = -30,
+            distanceMeters = 238,
+            isDemo = false,
+        )
 
         assertEquals(1, store.state.value.direction.degrees)
         assertEquals("N", store.state.value.direction.heading)
         assertEquals(true, store.state.value.direction.liveHeading)
         assertEquals(330, store.state.value.direction.targetBearingDegrees)
         assertEquals(238, store.state.value.direction.distanceMeters)
+        assertEquals("Tokyo Station", store.state.value.direction.destination)
+        assertEquals("Navigating to Tokyo Station", store.state.value.navigationMessage)
         assertEquals(NavigationStatus.LIVE, store.state.value.navigationStatus)
+    }
+
+    @Test
+    fun previousWaypointCannotOverwriteTargetResolution() {
+        val store = QuestHudStore(scope, FakeGateway())
+
+        store.targetResolutionStarted("Tokyo Station")
+        store.updateLiveWaypoint("Demo waypoint", 330, 240, isDemo = true)
+
+        assertEquals(NavigationStatus.RESOLVING_TARGET, store.state.value.navigationStatus)
+        assertEquals("Resolving Tokyo Station", store.state.value.navigationMessage)
     }
 
     private class FakeGateway : WorkspaceQuestGateway {

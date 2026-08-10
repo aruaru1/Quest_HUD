@@ -21,4 +21,17 @@ class NavigationMathTest {
         assertEquals("W", headingLabel(-90))
         assertEquals(5, normalizeDegrees(365))
     }
+
+    @Test
+    fun coordinateEventLocationsAreParsedLocally() {
+        assertEquals(GeoPoint(35.6812, 139.7671), parseCoordinateLocation("35.6812, 139.7671"))
+        assertEquals(GeoPoint(-33.8688, 151.2093), parseCoordinateLocation("geo:-33.8688,151.2093?q=ignored"))
+    }
+
+    @Test
+    fun invalidOrFreeFormLocationsRequireGeocoding() {
+        assertEquals(null, parseCoordinateLocation("Tokyo Station"))
+        assertEquals(null, parseCoordinateLocation("91, 181"))
+        assertEquals(null, parseCoordinateLocation("35.6"))
+    }
 }

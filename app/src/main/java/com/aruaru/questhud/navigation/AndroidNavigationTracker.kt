@@ -92,6 +92,22 @@ class AndroidNavigationTracker(
         currentPoint?.let(::publishWaypoint)
     }
 
+    fun clearWaypoint() {
+        val current = currentPoint
+        waypoint = NavigationWaypoint(
+            label = "Demo waypoint",
+            point = current?.let {
+                destinationPoint(
+                    origin = it,
+                    bearingDegrees = INITIAL_WAYPOINT_BEARING,
+                    distanceMeters = INITIAL_WAYPOINT_DISTANCE,
+                )
+            },
+            isDemo = true,
+        )
+        current?.let(::publishWaypoint)
+    }
+
     override fun onSensorChanged(event: SensorEvent) {
         if (event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
         SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)

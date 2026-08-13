@@ -5,13 +5,18 @@ import com.aruaru.questhud.data.WorkspaceQuestSyncResult
 import com.aruaru.questhud.data.demoQuests
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestHudState
+import com.aruaru.questhud.model.QuestIdentity
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.NavigationStatus
 import com.aruaru.questhud.model.SyncStatus
+import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.model.taskListFilterOptions
 import com.aruaru.questhud.navigation.headingLabel
 import com.aruaru.questhud.navigation.normalizeDegrees
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +37,12 @@ class QuestHudStore(
 
     private var accessToken: String? = null
     private var hasWorkspaceData = false
+    private var stableSyncStatus: SyncStatus = SyncStatus.DEMO
+    private var stableSyncMessage: String = "Sample quests"
+    private var syncGeneration = 0L
+    private var completionGeneration = 0L
+    private var completionAttempt = 0L
+    private val completionOverlays = mutableMapOf<QuestIdentity, CompletionOverlay>()
 
     fun authorizationStarted() {
         mutableState.value = mutableState.value.copy(
@@ -77,11 +88,11 @@ class QuestHudStore(
         )
     }
 
-    fun targetResolutionStarted(questId: String, locationLabel: String) {
+    fun targetResolutionStarted(questIdentity: QuestIdentity, locationLabel: String) {
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.RESOLVING_TARGET,
             navigationMessage = "Resolving $locationLabel",
-            activeNavigationQuestId = questId,
+            activeNavigationQuestIdentity = questIdentity,
         )
     }
 
@@ -89,7 +100,7 @@ class QuestHudStore(
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.UNAVAILABLE,
             navigationMessage = message,
-            activeNavigationQuestId = null,
+            activeNavigationQuestIdentity = null,
         )
     }
 
@@ -107,7 +118,7 @@ class QuestHudStore(
             } else {
                 "Sensor heading · demo waypoint"
             },
-            activeNavigationQuestId = null,
+            activeNavigationQuestIdentity = null,
         )
     }
 
@@ -151,71 +162,161 @@ class QuestHudStore(
             } else {
                 "Navigating to $destination"
             },
-            activeNavigationQuestId = if (isDemo) null else mutableState.value.activeNavigationQuestId,
+            activeNavigationQuestIdentity = if (isDemo) null else mutableState.value.activeNavigationQuestIdentity,
         )
     }
 
     fun sync(accessToken: String) {
         this.accessToken = accessToken
+        val requestedSyncGeneration = ++syncGeneration
+        val completionGenerationAtStart = completionGeneration
+        val completionFailure = latestCompletionFailure()
         mutableState.value = mutableState.value.copy(
-            syncStatus = SyncStatus.CONNECTING,
-            syncMessage = "Loading Calendar and Tasks",
+            syncStatus = completionFailure?.let { SyncStatus.ERROR } ?: SyncStatus.CONNECTING,
+            syncMessage = completionFailure?.message ?: "Loading Calendar and Tasks",
         )
         scope.launch {
-            runCatching { gateway.fetchQuests(accessToken) }
-                .onSuccess { result ->
-                    val state = mutableState.value
-                    val retained = if (hasWorkspaceData) {
-                        state.quests.filter { quest ->
-                            quest.source in result.failedSources ||
-                                (quest.source == QuestSource.TASKS && quest.remoteListId in result.failedTaskListIds)
-                        }
-                    } else {
-                        emptyList()
+            try {
+                val result = gateway.fetchQuests(accessToken)
+                if (requestedSyncGeneration != syncGeneration) return@launch
+
+                val state = mutableState.value
+                val retained = if (hasWorkspaceData) {
+                    state.quests.filter { quest ->
+                        quest.source in result.failedSources ||
+                            (quest.source == QuestSource.TASKS && quest.remoteListId in result.failedTaskListIds)
                     }
-                    val quests = (result.quests + retained)
-                        .distinctBy { quest -> Triple(quest.source, quest.remoteListId, quest.id) }
-                    val taskLists = if (hasWorkspaceData && QuestSource.TASKS in result.failedSources) {
-                        state.taskLists
-                    } else {
-                        result.taskLists
-                    }
-                    hasWorkspaceData = true
-                    val isPartial = result.failedSources.isNotEmpty() ||
-                        result.truncatedSources.isNotEmpty() ||
-                        result.failedTaskListIds.isNotEmpty()
-                    mutableState.value = state.copy(
-                        quests = quests,
-                        taskLists = taskLists,
-                        syncStatus = if (isPartial) SyncStatus.PARTIAL else SyncStatus.CONNECTED,
-                        syncMessage = workspaceSyncMessage(result, quests.isEmpty()),
-                    )
+                } else {
+                    emptyList()
                 }
-                .onFailure { error -> authorizationFailed(error.message ?: "Google sync failed") }
+                val fetchedQuests = (result.quests + retained)
+                    .distinctBy { quest -> Triple(quest.source, quest.remoteListId, quest.id) }
+                val quests = reconcileCompletionOverlays(
+                    fetchedQuests = fetchedQuests,
+                    result = result,
+                    completionGenerationAtStart = completionGenerationAtStart,
+                )
+                val taskLists = if (hasWorkspaceData && QuestSource.TASKS in result.failedSources) {
+                    state.taskLists
+                } else {
+                    result.taskLists
+                }
+                hasWorkspaceData = true
+                val isPartial = result.failedSources.isNotEmpty() ||
+                    result.truncatedSources.isNotEmpty() ||
+                    result.failedTaskListIds.isNotEmpty()
+                val syncStatus = if (isPartial) SyncStatus.PARTIAL else SyncStatus.CONNECTED
+                val syncMessage = workspaceSyncMessage(result, quests.isEmpty())
+                stableSyncStatus = syncStatus
+                stableSyncMessage = syncMessage
+                val completionFailure = latestCompletionFailure()
+                mutableState.value = state.copy(
+                    quests = quests,
+                    taskLists = taskLists,
+                    syncStatus = if (completionFailure == null) syncStatus else SyncStatus.ERROR,
+                    syncMessage = completionFailure?.message ?: syncMessage,
+                )
+            } catch (error: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                if (requestedSyncGeneration == syncGeneration) {
+                    authorizationFailed(error.userMessage("Google sync was cancelled"))
+                }
+            } catch (error: Throwable) {
+                if (requestedSyncGeneration == syncGeneration) {
+                    authorizationFailed(error.userMessage("Google sync failed"))
+                }
+            }
         }
     }
 
-    fun complete(questId: String) {
-        val quest = mutableState.value.quests.firstOrNull { it.id == questId } ?: return
-        if (quest.completed) return
-        mutableState.value = mutableState.value.copy(
-            quests = mutableState.value.quests.map { item ->
-                if (item.id == questId) item.copy(completed = true) else item
-            },
-            rewardQuest = quest,
-        )
+    fun complete(identity: QuestIdentity) {
+        val quest = mutableState.value.quests.firstOrNull { it.identity == identity } ?: return
+        if (quest.completed || quest.completionPending) return
 
         val token = accessToken
         if (token != null && quest.source == QuestSource.TASKS) {
-            scope.launch {
-                runCatching { gateway.completeQuest(token, quest) }
-                    .onFailure { error ->
-                        mutableState.value = mutableState.value.copy(
-                            syncStatus = SyncStatus.ERROR,
-                            syncMessage = error.message ?: "Task completion sync failed",
-                        )
+            val isRetry = quest.completionError != null
+            val attempt = ++completionAttempt
+            completionOverlays[identity] = CompletionOverlay.Pending(
+                quest = quest.copy(completionPending = true, completionError = null),
+                generation = ++completionGeneration,
+                attempt = attempt,
+            )
+            val remainingFailure = latestCompletionFailure()
+            val state = mutableState.value
+            mutableState.value = state.copy(
+                quests = state.quests.map { item ->
+                    if (item.identity == identity) {
+                        item.copy(completionPending = true, completionError = null)
+                    } else {
+                        item
                     }
+                },
+                syncStatus = remainingFailure?.let { SyncStatus.ERROR }
+                    ?: if (isRetry) stableSyncStatus else state.syncStatus,
+                syncMessage = remainingFailure?.message
+                    ?: if (isRetry) stableSyncMessage else state.syncMessage,
+            )
+            scope.launch {
+                try {
+                    gateway.completeQuest(token, quest)
+                    val pending = completionOverlays[identity] as? CompletionOverlay.Pending
+                    if (pending?.attempt != attempt) return@launch
+
+                    val state = mutableState.value
+                    var completedQuest = quest.copy(
+                        completed = true,
+                        completionPending = false,
+                        completionError = null,
+                    )
+                    val quests = state.quests.map { item ->
+                        if (item.identity == identity) {
+                            item.copy(
+                                completed = true,
+                                completionPending = false,
+                                completionError = null,
+                            ).also { completedQuest = it }
+                        } else {
+                            item
+                        }
+                    }
+                    completedQuest = completedQuest.copy(
+                        completed = true,
+                        completionPending = false,
+                        completionError = null,
+                    )
+                    completionOverlays[identity] = CompletionOverlay.Completed(
+                        quest = completedQuest,
+                        generation = ++completionGeneration,
+                    )
+                    val remainingFailure = latestCompletionFailure()
+                    mutableState.value = state.copy(
+                        quests = quests,
+                        rewardQuest = completedQuest,
+                        syncStatus = remainingFailure?.let { SyncStatus.ERROR }
+                            ?: if (isRetry) stableSyncStatus else state.syncStatus,
+                        syncMessage = remainingFailure?.message
+                            ?: if (isRetry) stableSyncMessage else state.syncMessage,
+                    )
+                } catch (error: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    recordCompletionFailure(identity, quest, attempt, error)
+                } catch (error: Throwable) {
+                    recordCompletionFailure(identity, quest, attempt, error)
+                }
             }
+        } else {
+            val completedQuest = quest.copy(
+                completed = true,
+                completionPending = false,
+                completionError = null,
+            )
+            mutableState.value = mutableState.value.copy(
+                quests = mutableState.value.quests.map { item ->
+                    if (item.identity == identity) completedQuest else item
+                },
+                rewardQuest = completedQuest,
+            )
         }
     }
 
@@ -243,5 +344,110 @@ class QuestHudStore(
         QuestSource.CALENDAR -> "Calendar"
         QuestSource.TASKS -> "Tasks"
         QuestSource.LOCAL -> "Local"
+    }
+
+    private fun reconcileCompletionOverlays(
+        fetchedQuests: List<Quest>,
+        result: WorkspaceQuestSyncResult,
+        completionGenerationAtStart: Long,
+    ): List<Quest> {
+        val reconciled = fetchedQuests.map { quest ->
+            when (val overlay = completionOverlays[quest.identity]) {
+                is CompletionOverlay.Pending -> quest.copy(
+                    completed = false,
+                    completionPending = true,
+                    completionError = null,
+                )
+                is CompletionOverlay.Completed -> quest.copy(
+                    completed = true,
+                    completionPending = false,
+                    completionError = null,
+                )
+                is CompletionOverlay.Failed -> quest.copy(
+                    completed = false,
+                    completionPending = false,
+                    completionError = overlay.message,
+                )
+                null -> quest
+            }
+        }.toMutableList()
+        val fetchedIdentities = fetchedQuests.mapTo(mutableSetOf()) { it.identity }
+
+        completionOverlays.toMap().forEach { (identity, overlay) ->
+            if (identity in fetchedIdentities) return@forEach
+
+            val sourceSucceeded = identity.source !in result.failedSources &&
+                identity.source !in result.truncatedSources &&
+                !(identity.source == QuestSource.TASKS && identity.remoteListId in result.failedTaskListIds)
+            val completedWasVisibleToSync = overlay is CompletionOverlay.Completed &&
+                overlay.generation <= completionGenerationAtStart
+            if (sourceSucceeded && completedWasVisibleToSync) {
+                completionOverlays.remove(identity)
+            } else {
+                reconciled += overlay.quest
+            }
+        }
+        return reconciled
+    }
+
+    private fun latestCompletionFailure(): CompletionOverlay.Failed? = completionOverlays.values
+        .filterIsInstance<CompletionOverlay.Failed>()
+        .maxByOrNull(CompletionOverlay.Failed::generation)
+
+    private fun recordCompletionFailure(
+        identity: QuestIdentity,
+        quest: Quest,
+        attempt: Long,
+        error: Throwable,
+    ) {
+        val pending = completionOverlays[identity] as? CompletionOverlay.Pending
+        if (pending?.attempt != attempt) return
+
+        val message = error.userMessage("Task completion sync failed")
+        val state = mutableState.value
+        val failedQuest = (state.quests.firstOrNull { it.identity == identity } ?: quest)
+            .copy(
+                completed = false,
+                completionPending = false,
+                completionError = message,
+            )
+        completionOverlays[identity] = CompletionOverlay.Failed(
+            quest = failedQuest,
+            message = message,
+            generation = ++completionGeneration,
+        )
+        mutableState.value = state.copy(
+            quests = state.quests.map { item ->
+                if (item.identity == identity) failedQuest else item
+            },
+            rewardQuest = state.rewardQuest?.takeUnless { it.identity == identity },
+            syncStatus = SyncStatus.ERROR,
+            syncMessage = message,
+        )
+    }
+
+    private fun Throwable.userMessage(fallback: String): String =
+        message?.trim()?.takeIf(String::isNotEmpty) ?: fallback
+
+    private sealed interface CompletionOverlay {
+        val quest: Quest
+        val generation: Long
+
+        data class Pending(
+            override val quest: Quest,
+            override val generation: Long,
+            val attempt: Long,
+        ) : CompletionOverlay
+
+        data class Completed(
+            override val quest: Quest,
+            override val generation: Long,
+        ) : CompletionOverlay
+
+        data class Failed(
+            override val quest: Quest,
+            val message: String,
+            override val generation: Long,
+        ) : CompletionOverlay
     }
 }

@@ -1,6 +1,5 @@
 package com.aruaru.questhud.ui
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -37,13 +36,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +58,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,14 +76,18 @@ import androidx.xr.compose.subspace.layout.SpatialArrangement
 import androidx.xr.compose.subspace.layout.SubspaceModifier
 import androidx.xr.compose.subspace.layout.height
 import androidx.xr.compose.subspace.layout.width
+import com.aruaru.questhud.conversation.ConversationModeCoordinator
+import com.aruaru.questhud.conversation.ExperienceMode
 import com.aruaru.questhud.model.DirectionHud
 import com.aruaru.questhud.model.NavigationStatus
 import com.aruaru.questhud.model.Quest
+import com.aruaru.questhud.model.QuestIdentity
 import com.aruaru.questhud.model.QuestHudState
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.SyncStatus
 import com.aruaru.questhud.model.TaskListFilterOption
 import com.aruaru.questhud.model.filterQuestsByTaskList
+import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.model.nextTaskListFilter
 import com.aruaru.questhud.model.questSections
 import com.aruaru.questhud.reader.ReaderClip
@@ -88,6 +97,10 @@ import com.aruaru.questhud.reader.SpatialReader
 import com.aruaru.questhud.reader.TransparentSpatialReader
 import com.aruaru.questhud.reader.next
 import com.aruaru.questhud.reader.sampleParagraphs
+import com.aruaru.questhud.skin.CompassSkinBitmapLoadResult
+import com.aruaru.questhud.skin.CompassSkinBitmapLoader
+import com.aruaru.questhud.skin.CompassSkinBitmapRequest
+import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -99,81 +112,85 @@ private val Mint = Color(0xFF70F7C2)
 private val Gold = Color(0xFFFFD166)
 private val Muted = Color(0xFF9BB8AE)
 private const val COMPASS_HALF_SPAN = 60
-
-private enum class ExperienceMode {
-    QUEST,
-    READER,
-    CONVERSATION,
-}
+private val compassSkinBitmapLoader = CompassSkinBitmapLoader()
 
 @Composable
 fun QuestHudApp(
     stateFlow: StateFlow<QuestHudState>,
-    onComplete: (String) -> Unit,
+    onComplete: (QuestIdentity) -> Unit,
     onNavigate: (Quest) -> Unit,
     onCancelNavigation: () -> Unit,
     onConnectGoogle: () -> Unit,
     onEnableLocation: () -> Unit,
     compassSkinPath: String?,
+    compassSkinRevision: Long,
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
     onRewardConsumed: () -> Unit,
-    startInReaderMode: Boolean = false,
-    readerClip: ReaderClip? = null,
+    experienceCoordinator: ConversationModeCoordinator,
 ) {
     val state by stateFlow.collectAsState()
-    val readerStore = remember(readerClip) { ReaderStore() }
-    var experienceMode by rememberSaveable {
-        mutableStateOf(if (startInReaderMode || readerClip != null) ExperienceMode.READER else ExperienceMode.QUEST)
-    }
-    LaunchedEffect(readerClip) {
-        if (readerClip != null) experienceMode = ExperienceMode.READER
-    }
+    val experienceState by experienceCoordinator.state.collectAsState()
+    val readerStore = remember(experienceState.readerClip?.id) { ReaderStore() }
+    val modeStateHolder = rememberSaveableStateHolder()
     androidx.compose.material3.MaterialTheme {
-        if (experienceMode == ExperienceMode.READER) {
+        modeStateHolder.SaveableStateProvider(experienceState.mode.name) {
+            if (experienceState.mode == ExperienceMode.READER) {
             ReaderExperience(
                 store = readerStore,
-                clip = readerClip,
-                onClose = { experienceMode = ExperienceMode.QUEST },
+                clip = experienceState.readerClip,
+                onClose = experienceCoordinator::closeReader,
             )
-        } else if (experienceMode == ExperienceMode.CONVERSATION) {
-            ConversationExperience(onClose = { experienceMode = ExperienceMode.QUEST })
-        } else {
-            val openReader = { experienceMode = ExperienceMode.READER }
-            val openConversation = { experienceMode = ExperienceMode.CONVERSATION }
-            if (LocalSpatialCapabilities.current.isContent3dEnabled) {
-                SpatialQuestHud(
-                    state,
-                    onComplete,
-                    onNavigate,
-                    onCancelNavigation,
-                    onConnectGoogle,
-                    onEnableLocation,
-                    openReader,
-                    openConversation,
-                    compassSkinPath,
-                    compassSkinMessage,
-                    onChooseCompassSkin,
-                    onResetCompassSkin,
+            } else if (experienceState.mode == ExperienceMode.CONVERSATION) {
+                ConversationExperience(
+                    lifecycleCoordinator = experienceCoordinator,
+                    onClose = experienceCoordinator::closeConversation,
                 )
             } else {
-                FlatQuestHud(
-                    state,
-                    onComplete,
-                    onNavigate,
-                    onCancelNavigation,
-                    onConnectGoogle,
-                    onEnableLocation,
-                    openReader,
-                    openConversation,
-                    compassSkinPath,
-                    compassSkinMessage,
-                    onChooseCompassSkin,
-                    onResetCompassSkin,
-                )
+                val openReader = {
+                    experienceCoordinator.openReader()
+                    Unit
+                }
+                val openConversation = {
+                    experienceCoordinator.openConversation()
+                    Unit
+                }
+                if (LocalSpatialCapabilities.current.isContent3dEnabled) {
+                    SpatialQuestHud(
+                        state,
+                        onComplete,
+                        onNavigate,
+                        onCancelNavigation,
+                        onConnectGoogle,
+                        onEnableLocation,
+                        openReader,
+                        openConversation,
+                        compassSkinPath,
+                        compassSkinRevision,
+                        compassSkinMessage,
+                        onChooseCompassSkin,
+                        onResetCompassSkin,
+                    )
+                } else {
+                    FlatQuestHud(
+                        state,
+                        onComplete,
+                        onNavigate,
+                        onCancelNavigation,
+                        onConnectGoogle,
+                        onEnableLocation,
+                        openReader,
+                        openConversation,
+                        compassSkinPath,
+                        compassSkinRevision,
+                        compassSkinMessage,
+                        onChooseCompassSkin,
+                        onResetCompassSkin,
+                    )
+                }
+                RewardOverlay(state.rewardQuest, onRewardConsumed)
             }
-            RewardOverlay(state.rewardQuest, onRewardConsumed)
         }
     }
 }
@@ -181,7 +198,7 @@ fun QuestHudApp(
 @Composable
 private fun SpatialQuestHud(
     state: QuestHudState,
-    onComplete: (String) -> Unit,
+    onComplete: (QuestIdentity) -> Unit,
     onNavigate: (Quest) -> Unit,
     onCancelNavigation: () -> Unit,
     onConnectGoogle: () -> Unit,
@@ -189,6 +206,7 @@ private fun SpatialQuestHud(
     onOpenReader: () -> Unit,
     onOpenConversation: () -> Unit,
     compassSkinPath: String?,
+    compassSkinRevision: Long,
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
@@ -211,7 +229,7 @@ private fun SpatialQuestHud(
     Subspace {
         SpatialColumn(verticalArrangement = SpatialArrangement.spacedBy(34.dp)) {
             SpatialPanel(SubspaceModifier.width(1040.dp).height(90.dp)) {
-                CompassRibbon(state.direction, compassSkinPath, Modifier.fillMaxSize())
+                CompassRibbon(state.direction, compassSkinPath, compassSkinRevision, Modifier.fillMaxSize())
             }
             SpatialRow(horizontalArrangement = SpatialArrangement.spacedBy(480.dp)) {
                 SpatialPanel(SubspaceModifier.width(leftWidth).height(if (leftExpanded) 520.dp else 330.dp)) {
@@ -220,7 +238,7 @@ private fun SpatialQuestHud(
                         quests = sections.today,
                         onComplete = onComplete,
                         onNavigate = onNavigate,
-                        activeNavigationQuestId = state.activeNavigationQuestId,
+                        activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
                         side = DrawerSide.LEFT,
                         expanded = leftExpanded,
                         onExpandedChange = { leftExpanded = it },
@@ -233,7 +251,7 @@ private fun SpatialQuestHud(
                         quests = sections.next,
                         onComplete = onComplete,
                         onNavigate = onNavigate,
-                        activeNavigationQuestId = state.activeNavigationQuestId,
+                        activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
                         side = DrawerSide.RIGHT,
                         expanded = rightExpanded,
                         onExpandedChange = { rightExpanded = it },
@@ -275,7 +293,7 @@ private fun SpatialQuestHud(
 @Composable
 private fun FlatQuestHud(
     state: QuestHudState,
-    onComplete: (String) -> Unit,
+    onComplete: (QuestIdentity) -> Unit,
     onNavigate: (Quest) -> Unit,
     onCancelNavigation: () -> Unit,
     onConnectGoogle: () -> Unit,
@@ -283,6 +301,7 @@ private fun FlatQuestHud(
     onOpenReader: () -> Unit,
     onOpenConversation: () -> Unit,
     compassSkinPath: String?,
+    compassSkinRevision: Long,
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
@@ -300,48 +319,72 @@ private fun FlatQuestHud(
     )
     var leftExpanded by rememberSaveable { mutableStateOf(false) }
     var rightExpanded by rememberSaveable { mutableStateOf(false) }
-    val leftWidth by animateDpAsState(if (leftExpanded) 350.dp else 214.dp, label = "left drawer width")
-    val rightWidth by animateDpAsState(if (rightExpanded) 350.dp else 214.dp, label = "right drawer width")
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.radialGradient(listOf(Color(0xFF18362D), Ink)))
             .padding(18.dp),
     ) {
+        val compactLayout = maxWidth < 720.dp
+        val collapsedWidth = minOf(214.dp, (maxWidth - 12.dp) / 2)
+        val expandedWidth = minOf(350.dp, maxWidth)
+        val availablePanelHeight = (maxHeight - 102.dp).coerceAtLeast(220.dp)
+        val collapsedHeight = minOf(300.dp, availablePanelHeight)
+        val expandedHeight = minOf(500.dp, availablePanelHeight)
+        LaunchedEffect(compactLayout) {
+            if (compactLayout && leftExpanded && rightExpanded) leftExpanded = false
+        }
+        val leftWidth by animateDpAsState(
+            if (leftExpanded) expandedWidth else collapsedWidth,
+            label = "left drawer width",
+        )
+        val rightWidth by animateDpAsState(
+            if (rightExpanded) expandedWidth else collapsedWidth,
+            label = "right drawer width",
+        )
         CompassRibbon(
             state.direction,
             compassSkinPath,
+            compassSkinRevision,
             Modifier.align(Alignment.TopCenter).fillMaxWidth(0.72f).height(78.dp),
         )
-        QuestDrawer(
+        if (!compactLayout || !rightExpanded) QuestDrawer(
             title = "TODAY",
             quests = sections.today,
             onComplete = onComplete,
             onNavigate = onNavigate,
-            activeNavigationQuestId = state.activeNavigationQuestId,
+            activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
             side = DrawerSide.LEFT,
             expanded = leftExpanded,
-            onExpandedChange = { leftExpanded = it },
+            onExpandedChange = {
+                leftExpanded = it
+                if (compactLayout && it) rightExpanded = false
+            },
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .padding(top = 84.dp)
                 .width(leftWidth)
-                .height(if (leftExpanded) 500.dp else 300.dp),
+                .height(if (leftExpanded) expandedHeight else collapsedHeight),
         )
-        QuestDrawer(
+        // Keep the right drawer visible during the first compact frame even if both drawers
+        // were expanded before a window resize; the effect above then normalizes the state.
+        if (!compactLayout || !leftExpanded || (leftExpanded && rightExpanded)) QuestDrawer(
             title = "NEXT",
             quests = sections.next,
             onComplete = onComplete,
             onNavigate = onNavigate,
-            activeNavigationQuestId = state.activeNavigationQuestId,
+            activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
             side = DrawerSide.RIGHT,
             expanded = rightExpanded,
-            onExpandedChange = { rightExpanded = it },
+            onExpandedChange = {
+                rightExpanded = it
+                if (compactLayout && it) leftExpanded = false
+            },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(top = 84.dp)
                 .width(rightWidth)
-                .height(if (rightExpanded) 500.dp else 300.dp),
+                .height(if (rightExpanded) expandedHeight else collapsedHeight),
                 footer = {
                     IntegrationControls(
                         state,
@@ -472,19 +515,47 @@ private fun ReaderExperience(
 }
 
 @Composable
-private fun CompassRibbon(direction: DirectionHud, skinPath: String?, modifier: Modifier = Modifier) {
-    val skin = remember(skinPath) {
-        skinPath?.let(BitmapFactory::decodeFile)?.asImageBitmap()
+private fun CompassRibbon(
+    direction: DirectionHud,
+    skinPath: String?,
+    skinRevision: Long,
+    modifier: Modifier = Modifier,
+) {
+    var renderWidth by remember { mutableIntStateOf(0) }
+    var renderHeight by remember { mutableIntStateOf(0) }
+    var loadedSkin by remember { mutableStateOf<CompassSkinBitmapLoadResult.Loaded?>(null) }
+    LaunchedEffect(skinPath, skinRevision, renderWidth, renderHeight) {
+        val requestPath = skinPath
+        if (requestPath == null || renderWidth <= 0 || renderHeight <= 0) {
+            loadedSkin = null
+            return@LaunchedEffect
+        }
+        loadedSkin = compassSkinBitmapLoader.load(
+            CompassSkinBitmapRequest(
+                file = File(requestPath),
+                revision = skinRevision,
+                targetWidthPx = renderWidth,
+                targetHeightPx = renderHeight,
+            ),
+        ) as? CompassSkinBitmapLoadResult.Loaded
+    }
+    DisposableEffect(loadedSkin) {
+        val current = loadedSkin
+        onDispose { current?.bitmap?.recycle() }
     }
     BoxWithConstraints(
         modifier = modifier
+            .onSizeChanged { size ->
+                renderWidth = size.width
+                renderHeight = size.height
+            }
             .clip(RoundedCornerShape(10.dp))
             .background(Ribbon)
             .border(1.dp, Color.White.copy(alpha = 0.055f), RoundedCornerShape(10.dp)),
     ) {
-        if (skin != null) {
+        loadedSkin?.let { skin ->
             Image(
-                bitmap = skin,
+                bitmap = skin.bitmap.asImageBitmap(),
                 contentDescription = "Custom compass skin",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.FillBounds,
@@ -670,9 +741,9 @@ private enum class DrawerSide { LEFT, RIGHT }
 private fun QuestDrawer(
     title: String,
     quests: List<Quest>,
-    onComplete: (String) -> Unit,
+    onComplete: (QuestIdentity) -> Unit,
     onNavigate: (Quest) -> Unit,
-    activeNavigationQuestId: String?,
+    activeNavigationQuestIdentity: QuestIdentity?,
     side: DrawerSide,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -719,21 +790,71 @@ private fun QuestDrawer(
                 )
             }
             Box(
-                Modifier
+                modifier = Modifier
                     .align(innerAlignment)
-                    .width(5.dp)
-                    .height(44.dp)
-                    .background(Mint.copy(alpha = 0.72f), RoundedCornerShape(4.dp))
+                    .width(48.dp)
+                    .height(48.dp)
+                    .semantics {
+                        val panelName = if (side == DrawerSide.LEFT) "Today" else "Next"
+                        val action = if (expanded) "축소" else "확장"
+                        contentDescription = "$panelName Quest 패널 $action"
+                    }
                     .clickable { onExpandedChange(!expanded) },
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .width(5.dp)
+                        .height(44.dp)
+                        .background(Mint.copy(alpha = 0.72f), RoundedCornerShape(4.dp)),
+                )
+            }
         }
-        if (quests.isEmpty()) {
+        if (expanded) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(questScrollState),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (quests.isEmpty()) {
+                    Text(
+                        "All clear",
+                        color = Muted,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 20.dp),
+                    )
+                } else {
+                    quests.forEach { quest ->
+                        QuestCard(
+                            quest = quest,
+                            isNavigating = quest.identity == activeNavigationQuestIdentity,
+                            onComplete = onComplete,
+                            onNavigate = onNavigate,
+                        )
+                    }
+                }
+                if (questScrollState.maxValue > 0) {
+                    Text(
+                        "END OF ${title.uppercase()}",
+                        color = Muted,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.1.sp,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp),
+                    )
+                }
+                footer?.let {
+                    Spacer(Modifier.height(4.dp))
+                    it()
+                }
+            }
+        } else if (quests.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text("All clear", color = Muted)
             }
-        } else if (!expanded) {
+        } else {
             quests.take(3).forEach { quest ->
-                CompactQuestRow(quest, isNavigating = quest.id == activeNavigationQuestId)
+                CompactQuestRow(quest, isNavigating = quest.identity == activeNavigationQuestIdentity)
             }
             if (quests.size > 3) {
                 Text(
@@ -751,34 +872,7 @@ private fun QuestDrawer(
                 letterSpacing = 1.2.sp,
                 modifier = Modifier.align(if (side == DrawerSide.LEFT) Alignment.End else Alignment.Start),
             )
-        } else {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(questScrollState),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                quests.forEach { quest ->
-                    QuestCard(
-                        quest = quest,
-                        isNavigating = quest.id == activeNavigationQuestId,
-                        onComplete = onComplete,
-                        onNavigate = onNavigate,
-                    )
-                }
-                if (questScrollState.maxValue > 0) {
-                    Text(
-                        "END OF ${title.uppercase()}",
-                        color = Muted,
-                        fontSize = 9.sp,
-                        letterSpacing = 1.1.sp,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp),
-                    )
-                }
-            }
         }
-        if (expanded) footer?.invoke()
     }
 }
 
@@ -878,7 +972,7 @@ private fun IntegrationControls(
                 fontSize = 11.sp,
             )
         }
-        if (state.activeNavigationQuestId != null) {
+        if (state.activeNavigationQuestIdentity != null) {
             OutlinedButton(
                 onClick = onCancelNavigation,
                 modifier = Modifier.fillMaxWidth(),
@@ -919,7 +1013,7 @@ private fun IntegrationControls(
 private fun QuestCard(
     quest: Quest,
     isNavigating: Boolean,
-    onComplete: (String) -> Unit,
+    onComplete: (QuestIdentity) -> Unit,
     onNavigate: (Quest) -> Unit,
 ) {
     Row(
@@ -973,6 +1067,19 @@ private fun QuestCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (quest.completionPending) {
+                Text(
+                    "TASKS에 완료 상태를 반영하는 중입니다…",
+                    color = Gold,
+                    fontSize = 10.sp,
+                )
+            } else if (quest.completionError != null) {
+                Text(
+                    "완료 동기화에 실패했습니다. 다시 시도할 수 있습니다.",
+                    color = Color(0xFFFF8A80),
+                    fontSize = 10.sp,
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -983,8 +1090,19 @@ private fun QuestCard(
                         Text(if (isNavigating) "TRACKING" else "NAVIGATE", color = Gold, fontSize = 10.sp)
                     }
                 }
-                TextButton(onClick = { onComplete(quest.id) }) {
-                    Text("COMPLETE", color = Mint, fontSize = 10.sp)
+                TextButton(
+                    onClick = { onComplete(quest.identity) },
+                    enabled = !quest.completionPending,
+                ) {
+                    Text(
+                        when {
+                            quest.completionPending -> "SYNCING…"
+                            quest.completionError != null -> "RETRY COMPLETE"
+                            else -> "COMPLETE"
+                        },
+                        color = if (quest.completionPending) Muted else Mint,
+                        fontSize = 10.sp,
+                    )
                 }
             }
         }

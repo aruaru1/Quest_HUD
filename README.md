@@ -26,10 +26,10 @@ The repository also contains a permission-free DeX companion that reviews user-s
 - multiple Google Tasks lists with list labels, cycling filters, and per-list recovery
 - parent/subtask hierarchy with sibling ordering and compact visual nesting
 - an exclusive Spatial Reader mode with vertical, horizontal, depth, and cylinder motion
-- a user-started Conversation Mode prototype with scripted live translation and reviewed follow-up candidates
+- a user-started Conversation Mode prototype with scripted live translation, editable review, and a separate final action confirmation
 - explicit local text sharing into Spatial Reader with source title and URL provenance
 - a separate DeX companion APK for reviewing and sending selected text
-- replaceable compass-frame skin from an app-local alpha-channel PNG
+- replaceable compass-frame skin from a bounded, validated, atomically installed app-local alpha-channel PNG
 - sample quests that work without credentials
 - Google Calendar read-only and Google Tasks read/write authorization
 - Calendar/Tasks REST synchronization after explicit consent
@@ -42,9 +42,10 @@ Calendar location text is shown as quest metadata. It is resolved only after **N
 Workspace refreshes load up to 100 events from the next seven days and 200 open tasks. If one source fails, the other source still refreshes and the last successful data for the failed source remains visible; the HUD reports a partial state and allows retry.
 Tasks are loaded from up to 20 task lists with at most four list requests in flight. The expanded control drawer can cycle between all lists and each discovered list while Calendar and local quests stay visible.
 Google Tasks parent and position metadata are kept in memory so subtasks stay beside their parent, retain sibling order, and render with bounded visual indentation.
+Remote Google Tasks completion stays pending until the API confirms success; failures leave the quest open with a retryable error. Calendar target resolution uses a latest-request-wins boundary so a cancelled or superseded geocoder result cannot become the active waypoint.
 Spatial Reader uses local sample paragraphs when opened from the HUD and accepts an explicit `text/plain` Android share with optional source title and URL. A transient share receiver validates the text, transfers it once through process memory, and removes its share task; the long-lived Quest HUD task receives no clip text in its launch intent. Received clips remain in memory, switch the Quest panels off while reading, and keep a safe return to Quest mode. XR devices render transparent SceneCore text surfaces; the 2D fallback uses the same reader state on a Compose canvas. Automatic URL ingestion remains a separate follow-up milestone.
 
-Conversation Assist Lite is no longer planned as a separate product. Its scope now belongs to Quest HUD's Conversation Mode. The provider-independent `conversation-core` module defines session, utterance, post-processing, and explicit action-approval boundaries. Quest HUD now exposes a scripted 2D setup/live/pause/review prototype that keeps Quest panels peripheral and never opens a microphone or network connection. Concrete speech recognition, translation, post-processing, publication, and XR panel adapters are not connected yet.
+Conversation Assist Lite is no longer planned as a separate product. Its scope now belongs to Quest HUD's Conversation Mode. The provider-independent `conversation-core` module defines session, utterance, post-processing, error/retry, editable review, and explicit final action-confirmation boundaries. Quest HUD now exposes a scripted 2D setup/live/pause/review prototype that keeps Quest panels peripheral and never opens a microphone or network connection. Leaving the Activity or Conversation Mode stops bound input, and an incoming Reader share is held only in memory until the user explicitly exits the conversation. Concrete speech recognition, translation, post-processing, publication, and XR panel adapters are not connected yet.
 
 See [ReaderClip local handoff contract](docs/READER_CLIP_CONTRACT.md) for the explicit on-device sender boundary.
 See [device UAT](docs/DEVICE_UAT.md) for the same-device contract test, separate DeX/XR hardware checks, and cross-device gate.

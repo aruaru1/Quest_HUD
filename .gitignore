@@ -9,3 +9,4 @@ build/
 *.keystore
 *.properties.local
 secrets.properties
+logs/

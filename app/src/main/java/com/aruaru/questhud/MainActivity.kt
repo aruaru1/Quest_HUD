@@ -3,7 +3,6 @@ package com.aruaru.questhud
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -11,31 +10,50 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import com.aruaru.questhud.conversation.ConversationModeCoordinator
 import com.aruaru.questhud.data.GoogleWorkspaceQuestGateway
 import com.aruaru.questhud.model.Quest
+import com.aruaru.questhud.model.QuestIdentity
+import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.navigation.AndroidNavigationTracker
 import com.aruaru.questhud.navigation.CalendarTargetResolver
-import com.aruaru.questhud.reader.ReaderClip
+import com.aruaru.questhud.navigation.LatestNavigationResolution
 import com.aruaru.questhud.reader.ReaderClipInbox
 import com.aruaru.questhud.reader.ReaderClipShareActivity
+import com.aruaru.questhud.skin.CompassSkinImporter
+import com.aruaru.questhud.skin.CompassSkinMutationSequence
+import com.aruaru.questhud.skin.CompassSkinPolicy
 import com.aruaru.questhud.state.QuestHudStore
 import com.aruaru.questhud.ui.QuestHudApp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val authorizationClient by lazy { Identity.getAuthorizationClient(this) }
     private val store by lazy { QuestHudStore(lifecycleScope, GoogleWorkspaceQuestGateway()) }
+    private val experienceCoordinator = ConversationModeCoordinator()
     private var compassSkinPath by mutableStateOf<String?>(null)
+    private var compassSkinRevision by mutableLongStateOf(0L)
     private var compassSkinMessage by mutableStateOf("Default HUD frame")
-    private var readerClip by mutableStateOf<ReaderClip?>(null)
+    private val compassSkinImporter by lazy { CompassSkinImporter(contentResolver, filesDir) }
+    private val compassSkinMutationMutex = Mutex()
+    private val compassSkinMutations = CompassSkinMutationSequence()
     private val targetResolver by lazy { CalendarTargetResolver.create(this) }
+    private val targetResolution = LatestNavigationResolution()
+    private var targetResolutionJob: Job? = null
     private val navigationTracker by lazy {
         AndroidNavigationTracker(
             context = this,
@@ -61,27 +79,28 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri == null) return@registerForActivityResult
-        runCatching {
-            val mimeType = contentResolver.getType(uri)
-            require(mimeType == "image/png") { "Choose a PNG image" }
-            val target = filesDir.resolve(COMPASS_SKIN_FILE)
-            contentResolver.openInputStream(uri).use { input ->
-                requireNotNull(input) { "Unable to open the selected image" }
-                target.outputStream().use { output -> input.copyTo(output) }
+        val mutation = compassSkinMutations.begin()
+        lifecycleScope.launch {
+            try {
+                val target = compassSkinMutationMutex.withLock {
+                    withContext(Dispatchers.IO) { compassSkinImporter.import(uri) }
+                }
+                if (compassSkinMutations.isLatest(mutation)) {
+                    compassSkinPath = target.absolutePath
+                    compassSkinRevision++
+                    compassSkinMessage = "Custom PNG skin"
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (compassSkinMutations.isLatest(mutation)) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        error.message ?: "Skin import failed",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
             }
-            require(target.length() <= MAX_SKIN_BYTES) { "Skin must be 10 MB or smaller" }
-            val bitmap = BitmapFactory.decodeFile(target.absolutePath)
-            requireNotNull(bitmap) { "The selected PNG could not be decoded" }
-            require(bitmap.width >= 480 && bitmap.height >= 64) {
-                "Skin must be at least 480 × 64 px"
-            }
-            require(bitmap.hasAlpha()) { "Use a PNG with an alpha channel" }
-            compassSkinPath = target.absolutePath
-            compassSkinMessage = "Custom PNG skin"
-        }.onFailure { error ->
-            filesDir.resolve(COMPASS_SKIN_FILE).delete()
-            compassSkinMessage = "Default HUD frame"
-            Toast.makeText(this, error.message ?: "Skin import failed", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -100,9 +119,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawableResource(android.R.color.transparent)
+        if (intent.getBooleanExtra(EXTRA_START_IN_READER, false)) experienceCoordinator.openReader()
         handleIncomingIntent(intent)
         filesDir.resolve(COMPASS_SKIN_FILE).takeIf { it.isFile }?.let {
             compassSkinPath = it.absolutePath
+            compassSkinRevision = it.lastModified()
             compassSkinMessage = "Custom PNG skin"
         }
         setContent {
@@ -114,12 +135,12 @@ class MainActivity : ComponentActivity() {
                 onConnectGoogle = ::requestGoogleAuthorization,
                 onEnableLocation = ::requestLocation,
                 compassSkinPath = compassSkinPath,
+                compassSkinRevision = compassSkinRevision,
                 compassSkinMessage = compassSkinMessage,
                 onChooseCompassSkin = { compassSkinLauncher.launch(arrayOf("image/png")) },
                 onResetCompassSkin = ::resetCompassSkin,
                 onRewardConsumed = store::consumeReward,
-                startInReaderMode = intent.getBooleanExtra(EXTRA_START_IN_READER, false),
-                readerClip = readerClip,
+                experienceCoordinator = experienceCoordinator,
             )
         }
     }
@@ -140,20 +161,51 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        experienceCoordinator.onHostStopped()
+        if (cancelPendingTargetResolution()) {
+            navigationTracker.clearWaypoint()
+            store.navigationCancelled()
+        }
         navigationTracker.stopLocation()
         navigationTracker.stopHeading()
         super.onStop()
     }
 
     private fun resetCompassSkin() {
-        filesDir.resolve(COMPASS_SKIN_FILE).delete()
+        val mutation = compassSkinMutations.begin()
+        val target = filesDir.resolve(COMPASS_SKIN_FILE)
         compassSkinPath = null
+        compassSkinRevision++
         compassSkinMessage = "Default HUD frame"
+        lifecycleScope.launch {
+            try {
+                compassSkinMutationMutex.withLock {
+                    withContext(Dispatchers.IO) {
+                        if (target.exists() && !target.delete()) {
+                            error("Unable to reset the custom skin")
+                        }
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (compassSkinMutations.isLatest(mutation) && target.isFile) {
+                    compassSkinPath = target.absolutePath
+                    compassSkinRevision++
+                    compassSkinMessage = "Custom PNG skin"
+                    Toast.makeText(
+                        this@MainActivity,
+                        error.message ?: "Skin reset failed",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }
     }
 
     private fun handleIncomingIntent(incomingIntent: Intent) {
         if (incomingIntent.action == ReaderClipShareActivity.ACTION_OPEN_PENDING_CLIP) {
-            ReaderClipInbox.take()?.let { readerClip = it }
+            ReaderClipInbox.take()?.let(experienceCoordinator::offerReaderClip)
         }
     }
 
@@ -169,27 +221,48 @@ class MainActivity : ComponentActivity() {
 
     private fun navigateToQuest(quest: Quest) {
         val locationLabel = quest.locationLabel ?: return
-        store.targetResolutionStarted(quest.id, locationLabel)
-        lifecycleScope.launch {
-            runCatching { targetResolver.resolve(locationLabel) }
-                .onSuccess { target ->
-                    requestLocation()
+        targetResolutionJob?.cancel()
+        val requestId = targetResolution.begin()
+        // Discard the previous live target before resolving a replacement. Otherwise a late
+        // location callback can revive that stale waypoint when the new resolution fails.
+        navigationTracker.clearWaypoint()
+        store.targetResolutionStarted(quest.identity, locationLabel)
+        targetResolutionJob = lifecycleScope.launch {
+            try {
+                val target = targetResolver.resolve(locationLabel)
+                if (!targetResolution.isCurrent(requestId)) return@launch
+                requestLocation()
+                if (targetResolution.isCurrent(requestId)) {
                     navigationTracker.selectWaypoint(quest.title, target)
                 }
-                .onFailure { error ->
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                if (targetResolution.isCurrent(requestId)) {
                     store.targetResolutionFailed(error.message ?: "Event location could not be resolved")
                 }
+            } finally {
+                targetResolution.finish(requestId)
+            }
         }
     }
 
     private fun cancelNavigation() {
-        store.navigationCancelled()
+        cancelPendingTargetResolution()
         navigationTracker.clearWaypoint()
+        store.navigationCancelled()
     }
 
-    private fun completeQuest(questId: String) {
-        val wasActiveTarget = store.state.value.activeNavigationQuestId == questId
-        store.complete(questId)
+    private fun cancelPendingTargetResolution(): Boolean {
+        val hadPendingResolution = targetResolution.cancel()
+        targetResolutionJob?.cancel()
+        targetResolutionJob = null
+        return hadPendingResolution
+    }
+
+    private fun completeQuest(identity: QuestIdentity) {
+        val wasActiveTarget = store.state.value.activeNavigationQuestIdentity == identity
+        store.complete(identity)
         if (wasActiveTarget) cancelNavigation()
     }
 
@@ -232,8 +305,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val COMPASS_SKIN_FILE = "compass_skin.png"
-        const val MAX_SKIN_BYTES = 10L * 1024L * 1024L
+        const val COMPASS_SKIN_FILE = CompassSkinPolicy.FILE_NAME
         const val CALENDAR_READONLY_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
         const val TASKS_SCOPE = "https://www.googleapis.com/auth/tasks"
         const val EXTRA_START_IN_READER = "com.aruaru.questhud.extra.START_IN_READER"

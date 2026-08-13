@@ -185,8 +185,27 @@ Decision:
 - Collapse existing quest panels while a conversation or its review is active, and keep Spatial Reader mutually exclusive with Conversation Mode.
 - Permit microphone use only during an explicitly started `LISTENING` state; stop it before post-processing.
 - Treat `행인1`, speaker assignment, names, and contact links as user-controlled labels and references, never inferred identity.
-- Require review, destination selection, and confirmation before publishing any generated Quest, Calendar, or Tasks item.
+- Accept post-processor output only as unapproved suggestions with exact transcript coverage and in-session evidence.
+- Require editable review, destination selection, and a separate final confirmation before exposing any generated Quest, Calendar, or Tasks item to a publisher.
+- Stop bound input when the host leaves the foreground or Conversation Mode exits. Keep an incoming Reader share in memory until the user explicitly exits the visible conversation.
 
 Reason:
 
-Conversation assistance complements the existing HUD and follow-up workflow, while a separate app would duplicate identity, authorization, and XR presentation. A UI-independent core preserves testability and provider flexibility without creating another product boundary. Explicit capture and publication states prevent always-on recording, hidden identity matching, and unreviewed external writes.
+Conversation assistance complements the existing HUD and follow-up workflow, while a separate app would duplicate identity, authorization, and XR presentation. A UI-independent core preserves testability and provider flexibility without creating another product boundary. Explicit capture, lifecycle, review, and publication states prevent always-on recording, hidden identity matching, fabricated evidence, and unreviewed external writes.
+
+## D-012 — External input and asynchronous mutations fail safely
+
+Status: accepted
+
+Date: 2026-08-13
+
+Decision:
+
+- Copy a selected compass skin into a bounded staging file, validate that it is a decodable PNG within byte, dimension, and pixel limits and has an alpha channel, then atomically replace the installed skin. A failed import keeps the previous skin.
+- Decode the installed skin off the UI thread at a display-sized sample, and use a monotonic revision/mutation identity so same-path replacement, reset, and overlapping imports cannot publish stale UI state.
+- Treat Calendar target resolution as latest-request-wins. Cancelling navigation, selecting another target, or stopping the Activity invalidates pending resolution before it can update the active waypoint.
+- Treat a Google Tasks completion as pending until the remote API confirms it. Identify remote items by source, list, and item ID; merge completion overlays across overlapping syncs so a stale read cannot revive a completed item or erase a retryable failure. On failure keep the quest incomplete and do not show a completion reward.
+
+Reason:
+
+Document providers, geocoders, and network writes complete outside the initiating UI event and may fail, return late, or supply unexpectedly large input. Bounded staging and explicit pending/request identities keep old data recoverable and prevent stale or failed asynchronous work from being presented as a successful user action.

@@ -15,12 +15,14 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - top direction/distance HUD with sample navigation state
 - left/right active quest panels
 - completion interaction and short peripheral reward animation
+- bounded, validated, staged, and atomically replaced compass PNG skin import
 
 ### 0.2 — Google Workspace connection
 
 - explicit Google Authorization request
 - least-privilege Calendar read-only scope
 - Tasks read/write scope so a completed quest can update Google Tasks
+- pending remote Tasks completion with success-only reward and visible failure/retry state
 - in-memory access token only
 - Calendar events and default Tasks list mapped into one quest model
 
@@ -38,6 +40,7 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - parse latitude/longitude strings locally and use Android geocoding for free-form locations
 - replace the demo waypoint with the selected event target in the compass and minimap
 - keep selected and resolved target data in memory only
+- invalidate cancelled, superseded, or backgrounded target-resolution requests before applying results
 
 ### 0.5 — target guidance UX
 
@@ -126,6 +129,12 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 
 - add setup, listening, paused, processing, and review surfaces to Quest HUD's normal Android 2D fallback (implemented)
 - begin with scripted recognizer, translator, and post-processor fakes (implemented)
+- validate exact correction coverage, unique candidate IDs, in-session evidence, and suggestion-only post-processor output (implemented)
+- keep final-translation provenance and allow edits to translations, summaries, decisions, and action text (implemented)
+- add recoverable/fatal error state, retry, per-candidate review, and a separate final batch confirmation boundary (implemented)
+- stop or pause bound input on host stop and mode exit; defer an incoming Reader share in memory until explicit Conversation exit (implemented)
+- handle zero/partial scripted sessions without inventing later results and reject non-fixture input (implemented)
+- provide responsive lazy review content, accessible control labels/targets, and UI coverage for empty capture, host stop, and final confirmation (implemented and validated on the Android XR AVD)
 - add runtime microphone capability and permission only with an always-visible capture indicator
 - segment `SpeechRecognizer` use and test interruption, recovery, remote-processing disclosure, battery, and stop behavior on physical phones
 - benchmark selected ML Kit translation language pairs and pre-download models before a session where possible
@@ -133,7 +142,7 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 
 ### 1.6 — Conversation Mode Quest/XR integration
 
-- collapse quest drawers and suppress unrelated rewards while Conversation Mode or review is active
+- collapse quest drawers and suppress unrelated rewards while Conversation Mode or review is active (2D implemented; XR pending)
 - connect the same core state to an XR panel while keeping the center gaze corridor clear
 - add reviewed Quest, Calendar, and Tasks candidate publishers
 - request Calendar write scope only after the user accepts a Calendar candidate and chooses to publish it
@@ -157,10 +166,14 @@ MainActivity
       -> Conversation Mode
           -> scripted 2D Compose validation surface
           -> XR conversation panel later
+  -> ConversationModeCoordinator
+      -> mutually exclusive Quest / Reader / Conversation routing
+      -> host and mode-exit capture stop boundary
+      -> in-memory deferred Reader share
   -> conversation-core
-      -> session state and utterances
+      -> session, utterance, error, and review state
       -> speech / translation / post-processing ports
-      -> reviewed action candidates
+      -> validated and finally confirmed action candidates
 
 DexCompanionActivity
   -> receives explicit text/plain share
@@ -191,3 +204,5 @@ No client secret is placed in the Android project. Live sync starts only when th
 - GitHub Actions with read-only token permissions
 - XR AVD smoke launch when an emulator is available
 - connected sender/receiver intent contract tests when an emulator or device is available
+- Conversation UI tests for empty capture, host-stop input shutdown, scrolling review, and final confirmation when an emulator or device is available
+- normal Android physical-device checks before enabling live microphone recognition, followed by separate physical XR comfort and lifecycle UAT

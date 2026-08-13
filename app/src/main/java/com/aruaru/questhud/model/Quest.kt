@@ -6,6 +6,19 @@ enum class QuestSource {
     TASKS,
 }
 
+data class QuestIdentity(
+    val source: QuestSource,
+    val id: String,
+    val remoteListId: String? = null,
+) {
+    init {
+        require(id.isNotBlank()) { "A quest identity requires a non-blank id" }
+        require(remoteListId == null || remoteListId.isNotBlank()) {
+            "A remote list id cannot be blank"
+        }
+    }
+}
+
 data class Quest(
     val id: String,
     val title: String,
@@ -20,7 +33,31 @@ data class Quest(
     val directSubtaskCount: Int = 0,
     val locationLabel: String? = null,
     val scheduledEpochDay: Long? = null,
-)
+    val completionPending: Boolean = false,
+    val completionError: String? = null,
+) {
+    init {
+        require(!completed || !completionPending) {
+            "A completed quest cannot still have a pending completion"
+        }
+        require(!completed || completionError == null) {
+            "A completed quest cannot still have a completion error"
+        }
+        require(!completionPending || completionError == null) {
+            "A pending completion cannot also have a completion error"
+        }
+        require(completionError == null || completionError.isNotBlank()) {
+            "A completion error cannot be blank"
+        }
+    }
+}
+
+val Quest.identity: QuestIdentity
+    get() = QuestIdentity(
+        source = source,
+        id = id,
+        remoteListId = remoteListId,
+    )
 
 fun organizeTaskHierarchy(tasks: List<Quest>): List<Quest> {
     if (tasks.isEmpty()) return emptyList()
@@ -150,6 +187,6 @@ data class QuestHudState(
     val syncMessage: String = "Sample quests",
     val navigationStatus: NavigationStatus = NavigationStatus.DEMO,
     val navigationMessage: String = "Sensor heading · demo waypoint",
-    val activeNavigationQuestId: String? = null,
+    val activeNavigationQuestIdentity: QuestIdentity? = null,
     val rewardQuest: Quest? = null,
 )

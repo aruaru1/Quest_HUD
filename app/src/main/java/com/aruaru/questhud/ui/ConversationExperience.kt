@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -31,10 +32,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -54,13 +57,19 @@ import com.aruaru.questhud.conversation.CandidateTarget
 import com.aruaru.questhud.conversation.ConversationErrorSeverity
 import com.aruaru.questhud.conversation.ConversationModeCoordinator
 import com.aruaru.questhud.conversation.ConversationSession
+import com.aruaru.questhud.conversation.ConversationSpeechController
+import com.aruaru.questhud.conversation.ConversationSpeechEnvironment
+import com.aruaru.questhud.conversation.ConversationSpeechPhase
+import com.aruaru.questhud.conversation.ConversationStopReason
 import com.aruaru.questhud.conversation.ConversationStatus
 import com.aruaru.questhud.conversation.FinalTranslationProvenance
+import com.aruaru.questhud.conversation.ProcessingLocation
 import com.aruaru.questhud.conversation.Speaker
 import com.aruaru.questhud.conversation.appendNextScriptedUtterance
 import com.aruaru.questhud.conversation.hasMoreScriptedUtterances
 import com.aruaru.questhud.conversation.newScriptedConversation
 import com.aruaru.questhud.conversation.scriptedPostProcessing
+import com.aruaru.questhud.conversation.scriptedOnlySpeechEnvironment
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
@@ -72,16 +81,56 @@ private val ConversationGold = Color(0xFFFFD166)
 private val ConversationMuted = Color(0xFF9BB8AE)
 private val ListeningOrange = Color(0xFFFF8A4C)
 
+private enum class ConversationInputMode {
+    SCRIPTED,
+    LIVE_MICROPHONE,
+}
+
 @Composable
 fun ConversationExperience(
     lifecycleCoordinator: ConversationModeCoordinator,
+    speechEnvironment: ConversationSpeechEnvironment = scriptedOnlySpeechEnvironment(),
+    liveSpeechEnabled: Boolean = false,
     onClose: () -> Unit,
 ) {
     var session by remember { mutableStateOf(newScriptedConversation()) }
     var participantLabel by remember { mutableStateOf(session.participant.label) }
+    var inputMode by rememberSaveable { mutableStateOf(ConversationInputMode.SCRIPTED) }
+    var remoteProcessingAccepted by rememberSaveable { mutableStateOf(false) }
+    var permissionRequestInFlight by remember { mutableStateOf(false) }
+    var permissionRequestAttempted by rememberSaveable { mutableStateOf(false) }
+    var permissionMessage by remember { mutableStateOf<String?>(null) }
+    var initialLiveSpeaker by rememberSaveable { mutableStateOf(Speaker.PARTICIPANT) }
+    var liveController by remember { mutableStateOf<ConversationSpeechController?>(null) }
     var showEndConfirmation by remember { mutableStateOf(false) }
     var showProcessingExitConfirmation by remember { mutableStateOf(false) }
     var showActionConfirmation by remember { mutableStateOf(false) }
+
+    liveController?.let { controller ->
+        LiveConversationExperience(
+            lifecycleCoordinator = lifecycleCoordinator,
+            controller = controller,
+            onClose = {
+                controller.close()
+                onClose()
+            },
+        )
+        return
+    }
+
+    fun startLiveCapture() {
+        runCatching {
+            val controller = ConversationSpeechController(
+                recognizer = speechEnvironment.createRecognizer(),
+                participantLabel = participantLabel.ifBlank { "행인1" },
+            )
+            controller.begin(initialLiveSpeaker)
+            liveController = controller
+            permissionMessage = null
+        }.onFailure { error ->
+            permissionMessage = error.message ?: "음성 인식을 시작할 수 없습니다."
+        }
+    }
 
     DisposableEffect(lifecycleCoordinator) {
         val registration = lifecycleCoordinator.bindCapture {
@@ -237,9 +286,40 @@ fun ConversationExperience(
                 ConversationStatus.READY -> ConversationSetup(
                     participantLabel = participantLabel,
                     onParticipantLabelChange = { participantLabel = it.take(40) },
+                    inputMode = inputMode,
+                    onInputModeChange = {
+                        inputMode = it
+                        permissionMessage = null
+                    },
+                    liveSpeechEnabled = liveSpeechEnabled,
+                    speechEnvironment = speechEnvironment,
+                    remoteProcessingAccepted = remoteProcessingAccepted,
+                    onRemoteProcessingAcceptedChange = { remoteProcessingAccepted = it },
+                    permissionRequestInFlight = permissionRequestInFlight,
+                    permissionRequestAttempted = permissionRequestAttempted,
+                    permissionMessage = permissionMessage,
+                    initialLiveSpeaker = initialLiveSpeaker,
+                    onInitialLiveSpeakerChange = { initialLiveSpeaker = it },
+                    onOpenSettings = speechEnvironment.openAppSettings,
                     onStart = {
-                        session = session.renameParticipant(participantLabel.ifBlank { "행인1" })
-                            .start(System.currentTimeMillis())
+                        if (inputMode == ConversationInputMode.SCRIPTED) {
+                            session = session.renameParticipant(participantLabel.ifBlank { "행인1" })
+                                .start(System.currentTimeMillis())
+                        } else if (speechEnvironment.isMicrophonePermissionGranted()) {
+                            startLiveCapture()
+                        } else {
+                            permissionRequestInFlight = true
+                            permissionRequestAttempted = true
+                            permissionMessage = null
+                            speechEnvironment.requestMicrophonePermission { granted ->
+                                permissionRequestInFlight = false
+                                if (granted) {
+                                    startLiveCapture()
+                                } else {
+                                    permissionMessage = "마이크 권한이 없어 입력을 시작하지 않았습니다."
+                                }
+                            }
+                        }
                     },
                 )
                 ConversationStatus.LISTENING,
@@ -357,15 +437,59 @@ private fun ErrorPanel(
 private fun ConversationSetup(
     participantLabel: String,
     onParticipantLabelChange: (String) -> Unit,
+    inputMode: ConversationInputMode,
+    onInputModeChange: (ConversationInputMode) -> Unit,
+    liveSpeechEnabled: Boolean,
+    speechEnvironment: ConversationSpeechEnvironment,
+    remoteProcessingAccepted: Boolean,
+    onRemoteProcessingAcceptedChange: (Boolean) -> Unit,
+    permissionRequestInFlight: Boolean,
+    permissionRequestAttempted: Boolean,
+    permissionMessage: String?,
+    initialLiveSpeaker: Speaker,
+    onInitialLiveSpeakerChange: (Speaker) -> Unit,
+    onOpenSettings: () -> Unit,
     onStart: () -> Unit,
 ) {
+    val capability = speechEnvironment.capability
+    val microphonePermissionGranted = speechEnvironment.isMicrophonePermissionGranted()
+    val permissionPermanentlyDenied = permissionRequestAttempted &&
+        !microphonePermissionGranted &&
+        !speechEnvironment.shouldShowMicrophoneRationale()
+    val mayUseRemoteProcessing = capability.processingLocation != ProcessingLocation.ON_DEVICE
+    val liveAvailable = liveSpeechEnabled && capability.available
+    val liveStartEnabled = liveAvailable &&
+        (!mayUseRemoteProcessing || remoteProcessingAccepted) &&
+        !permissionRequestInFlight &&
+        !permissionPermanentlyDenied
+
     ConversationCard {
         Text("SETUP", color = ConversationGold, fontSize = 12.sp, letterSpacing = 1.5.sp)
         Text(
-            "고정된 일본어 발화와 로컬 한국어 번역으로 흐름을 검증합니다. 마이크와 네트워크는 사용하지 않습니다.",
+            "입력 방식을 선택하세요. 한 세션 안에서 스크립트와 실제 음성을 섞지 않습니다.",
             color = Color.White,
             fontSize = 14.sp,
             lineHeight = 21.sp,
+        )
+        ProviderChoice(
+            title = "스크립트 데모",
+            detail = "권한 없이 고정된 일본어 발화·번역·검토 흐름을 재현합니다.",
+            selected = inputMode == ConversationInputMode.SCRIPTED,
+            enabled = true,
+            testTag = "provider_scripted",
+            onClick = { onInputModeChange(ConversationInputMode.SCRIPTED) },
+        )
+        ProviderChoice(
+            title = "기기 마이크 · 발화 단위",
+            detail = when {
+                !liveSpeechEnabled -> "XR 실기기 검증 전에는 일반 Android 2D 화면에서만 사용할 수 있습니다."
+                !capability.available -> capability.disclosure
+                else -> "한 번에 한 발화만 듣습니다. 자동 상시 녹음이나 화자 추론은 하지 않습니다."
+            },
+            selected = inputMode == ConversationInputMode.LIVE_MICROPHONE,
+            enabled = liveAvailable,
+            testTag = "provider_live",
+            onClick = { onInputModeChange(ConversationInputMode.LIVE_MICROPHONE) },
         )
         OutlinedTextField(
             value = participantLabel,
@@ -375,13 +499,157 @@ private fun ConversationSetup(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (inputMode == ConversationInputMode.LIVE_MICROPHONE) {
+            Text("첫 발화 화자", color = ConversationMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SpeakerChoice(
+                    label = participantLabel.ifBlank { "행인1" },
+                    selected = initialLiveSpeaker == Speaker.PARTICIPANT,
+                    modifier = Modifier.weight(1f),
+                    testTag = "speaker_participant",
+                    onClick = { onInitialLiveSpeakerChange(Speaker.PARTICIPANT) },
+                )
+                SpeakerChoice(
+                    label = "나",
+                    selected = initialLiveSpeaker == Speaker.SELF,
+                    modifier = Modifier.weight(1f),
+                    testTag = "speaker_self",
+                    onClick = { onInitialLiveSpeakerChange(Speaker.SELF) },
+                )
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0D1F1A), RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    if (capability.processingLocation == ProcessingLocation.ON_DEVICE) {
+                        "기기 내 음성 인식"
+                    } else {
+                        "시스템 음성 인식 · 원격 처리 가능"
+                    },
+                    color = if (capability.processingLocation == ProcessingLocation.ON_DEVICE) {
+                        ConversationMint
+                    } else {
+                        ConversationGold
+                    },
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(capability.disclosure, color = ConversationMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text(
+                    "현재 단계는 일본어 원문 인식만 제공합니다. 번역·요약·액션 후보를 생성하지 않습니다.",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                )
+                if (mayUseRemoteProcessing && capability.available) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = remoteProcessingAccepted,
+                            onCheckedChange = onRemoteProcessingAcceptedChange,
+                            modifier = Modifier.testTag("remote_processing_consent"),
+                        )
+                        Text(
+                            "오디오가 시스템 인식 서비스에서 원격 처리될 수 있음을 확인했습니다.",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                }
+            }
+            permissionMessage?.let { message ->
+                Text(
+                    message,
+                    color = ListeningOrange,
+                    fontSize = 13.sp,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                )
+            }
+            if (permissionPermanentlyDenied) {
+                Text(
+                    "Android 설정에서 마이크 권한을 허용한 뒤 다시 시작하세요. 설정 복귀만으로 녹음되지는 않습니다.",
+                    color = ConversationMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                )
+                OutlinedButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.fillMaxWidth().testTag("open_microphone_settings"),
+                ) { Text("앱 권한 설정 열기") }
+            }
+        }
         Button(
             onClick = onStart,
+            enabled = if (inputMode == ConversationInputMode.SCRIPTED) {
+                !permissionRequestInFlight
+            } else {
+                liveStartEnabled
+            },
             colors = ButtonDefaults.buttonColors(containerColor = ConversationMint, contentColor = ConversationInk),
             modifier = Modifier.fillMaxWidth().testTag("start_conversation"),
         ) {
-            Text("대화 검증 시작", fontWeight = FontWeight.Bold)
+            Text(
+                when {
+                    permissionRequestInFlight -> "마이크 권한 확인 중"
+                    inputMode == ConversationInputMode.LIVE_MICROPHONE -> "첫 발화 듣기"
+                    else -> "스크립트 검증 시작"
+                },
+                fontWeight = FontWeight.Bold,
+            )
         }
+    }
+}
+
+@Composable
+private fun ProviderChoice(
+    title: String,
+    detail: String,
+    selected: Boolean,
+    enabled: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().testTag(testTag),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (selected) ConversationMint.copy(alpha = 0.12f) else Color.Transparent,
+            contentColor = if (selected) ConversationMint else Color.White,
+            disabledContentColor = ConversationMuted,
+        ),
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                if (selected) "● $title" else "○ $title",
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Start,
+            )
+            Text(detail, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Start)
+        }
+    }
+}
+
+@Composable
+private fun SpeakerChoice(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.testTag(testTag),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (selected) ConversationGold.copy(alpha = 0.14f) else Color.Transparent,
+            contentColor = if (selected) ConversationGold else ConversationMuted,
+        ),
+    ) {
+        Text(if (selected) "● $label" else "○ $label", maxLines = 1)
     }
 }
 
@@ -448,6 +716,403 @@ private fun ConversationLive(
             Text("검토하려면 발화를 하나 이상 추가하세요.", color = ConversationMuted, fontSize = 12.sp)
         }
     }
+}
+
+@Composable
+private fun LiveConversationExperience(
+    lifecycleCoordinator: ConversationModeCoordinator,
+    controller: ConversationSpeechController,
+    onClose: () -> Unit,
+) {
+    val captureState by controller.captureState.collectAsState()
+    val session = captureState.session
+    var nextSpeaker by rememberSaveable { mutableStateOf(Speaker.PARTICIPANT) }
+    var showFinishConfirmation by remember { mutableStateOf(false) }
+    var showDiscardConfirmation by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleCoordinator, controller) {
+        val registration = lifecycleCoordinator.bindCapture { reason ->
+            when (reason) {
+                ConversationStopReason.HOST_STOPPED -> controller.stopForHost()
+                ConversationStopReason.MODE_EXITED -> controller.close()
+            }
+        }
+        onDispose {
+            registration.close()
+            controller.close()
+        }
+    }
+
+    LaunchedEffect(captureState.phase) {
+        if (captureState.phase == ConversationSpeechPhase.FINISHING_SEGMENT) {
+            delay(5_000L)
+            controller.forceFinishAfterTimeout()
+        }
+    }
+
+    BackHandler {
+        if (captureState.phase == ConversationSpeechPhase.COMPLETE) {
+            onClose()
+        } else {
+            showDiscardConfirmation = true
+        }
+    }
+
+    if (showFinishConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showFinishConfirmation = false },
+            title = { Text("음성 입력을 종료할까요?") },
+            text = {
+                Text(
+                    "마이크를 끄고 확정된 원문 ${session.utterances.size}개를 확인합니다. " +
+                        "이번 단계에서는 번역·요약·액션 후보를 만들지 않습니다.",
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showFinishConfirmation = false
+                        controller.finish()
+                    },
+                ) { Text("입력 종료") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showFinishConfirmation = false }) { Text("계속") }
+            },
+        )
+    }
+
+    if (showDiscardConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirmation = false },
+            title = { Text("대화를 닫을까요?") },
+            text = {
+                Text(
+                    "마이크를 즉시 끄고 현재 원문을 저장하지 않은 채 Quest로 돌아갑니다.",
+                )
+            },
+            confirmButton = {
+                Button(onClick = onClose) { Text("닫고 Quest로") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showDiscardConfirmation = false }) { Text("계속") }
+            },
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.radialGradient(listOf(Color(0xFF1B4035), ConversationInk)))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+    ) {
+        CollapsedQuestHandle("TODAY", Modifier.align(Alignment.CenterStart))
+        CollapsedQuestHandle("NEXT", Modifier.align(Alignment.CenterEnd))
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val contentWidth = if (maxWidth < 600.dp) 1f else 0.78f
+            val compactHandleInset = if (maxWidth < 600.dp) 48.dp else 0.dp
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(contentWidth)
+                    .padding(horizontal = compactHandleInset),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LiveConversationHeader(captureState)
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .testTag("live_conversation_content"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "live-disclosure") {
+                        ConversationCard {
+                            Text(
+                                if (captureState.capability.processingLocation == ProcessingLocation.ON_DEVICE) {
+                                    "기기 내 인식 · 일본어 원문"
+                                } else {
+                                    "시스템 인식 · 원격 처리 가능"
+                                },
+                                color = ConversationGold,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                captureState.capability.disclosure,
+                                color = ConversationMuted,
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
+                            )
+                            Text(
+                                "Quest HUD는 음성 데이터를 저장하지 않고 확정 원문만 메모리에 둡니다. 자동 화자 인식은 사용하지 않습니다.",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
+                            )
+                        }
+                    }
+                    item(key = "live-transcript-heading") {
+                        ConversationCard {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    "확정 원문",
+                                    color = ConversationGold,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.semantics { heading() },
+                                )
+                                Text("${session.utterances.size}개", color = ConversationMuted, fontSize = 12.sp)
+                            }
+                            if (session.utterances.isEmpty() && session.draftTranscript.isBlank()) {
+                                Text("아직 확정된 발화가 없습니다.", color = ConversationMuted)
+                            }
+                        }
+                    }
+                    items(items = session.utterances, key = { it.id }) { utterance ->
+                        ConversationCard {
+                            RawUtteranceCard(
+                                speaker = utterance.speaker.displayName(session.participant.label),
+                                source = utterance.transcript,
+                                final = true,
+                            )
+                        }
+                    }
+                    if (session.draftTranscript.isNotBlank()) {
+                        item(key = "live-draft") {
+                            ConversationCard {
+                                RawUtteranceCard(
+                                    speaker = captureState.selectedSpeaker
+                                        ?.displayName(session.participant.label)
+                                        ?: "화자 미확정",
+                                    source = session.draftTranscript,
+                                    final = false,
+                                )
+                            }
+                        }
+                    }
+                    item(key = "live-controls") {
+                        LiveConversationControls(
+                            captureState = captureState,
+                            participantLabel = session.participant.label,
+                            nextSpeaker = nextSpeaker,
+                            onNextSpeakerChange = { nextSpeaker = it },
+                            onBeginNext = { controller.beginNextUtterance(nextSpeaker) },
+                            onPause = controller::pause,
+                            onResume = controller::resume,
+                            onRetry = controller::retry,
+                            onFinish = { showFinishConfirmation = true },
+                            onClose = onClose,
+                        )
+                    }
+                    item { Spacer(Modifier.height(24.dp)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveConversationHeader(captureState: com.aruaru.questhud.conversation.ConversationSpeechState) {
+    val microphoneActive = captureState.microphoneActive
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .width(10.dp)
+                    .height(10.dp)
+                    .background(if (microphoneActive) ListeningOrange else ConversationMuted, CircleShape),
+            )
+            Text(
+                liveCaptureStatus(captureState.phase),
+                color = if (microphoneActive) ListeningOrange else ConversationMint,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                modifier = Modifier
+                    .testTag("microphone_status")
+                    .semantics { liveRegion = LiveRegionMode.Assertive },
+            )
+        }
+        Text(
+            "CONVERSATION MODE",
+            color = Color.White,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Black,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            "JA ORIGINAL · BOUNDED UTTERANCES",
+            color = ConversationMuted,
+            fontSize = 12.sp,
+            letterSpacing = 1.1.sp,
+        )
+    }
+}
+
+@Composable
+private fun LiveConversationControls(
+    captureState: com.aruaru.questhud.conversation.ConversationSpeechState,
+    participantLabel: String,
+    nextSpeaker: Speaker,
+    onNextSpeakerChange: (Speaker) -> Unit,
+    onBeginNext: () -> Unit,
+    onPause: () -> Boolean,
+    onResume: () -> Boolean,
+    onRetry: () -> Boolean,
+    onFinish: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val session = captureState.session
+    ConversationCard {
+        when (captureState.phase) {
+            ConversationSpeechPhase.STARTING,
+            ConversationSpeechPhase.LISTENING,
+            ConversationSpeechPhase.SPEAKING,
+            ConversationSpeechPhase.PROCESSING_UTTERANCE,
+            -> {
+                Text(
+                    if (captureState.microphoneActive) {
+                        "현재 발화를 듣고 있습니다."
+                    } else {
+                        "마이크를 끄고 인식 결과를 정리하고 있습니다."
+                    },
+                    color = if (captureState.microphoneActive) ListeningOrange else ConversationMint,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { onPause() },
+                        modifier = Modifier.weight(1f).testTag("live_pause"),
+                    ) { Text("일시정지") }
+                    Button(
+                        onClick = onFinish,
+                        modifier = Modifier.weight(1f).testTag("live_finish"),
+                    ) { Text("입력 종료") }
+                }
+            }
+
+            ConversationSpeechPhase.BETWEEN_UTTERANCES -> {
+                Text("마이크가 꺼져 있습니다. 다음 발화의 화자를 직접 선택하세요.", color = ConversationMint)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SpeakerChoice(
+                        label = participantLabel,
+                        selected = nextSpeaker == Speaker.PARTICIPANT,
+                        modifier = Modifier.weight(1f),
+                        testTag = "next_speaker_participant",
+                        onClick = { onNextSpeakerChange(Speaker.PARTICIPANT) },
+                    )
+                    SpeakerChoice(
+                        label = "나",
+                        selected = nextSpeaker == Speaker.SELF,
+                        modifier = Modifier.weight(1f),
+                        testTag = "next_speaker_self",
+                        onClick = { onNextSpeakerChange(Speaker.SELF) },
+                    )
+                }
+                Button(
+                    onClick = onBeginNext,
+                    modifier = Modifier.fillMaxWidth().testTag("listen_next_utterance"),
+                ) { Text("다음 발화 듣기") }
+                OutlinedButton(
+                    onClick = onFinish,
+                    modifier = Modifier.fillMaxWidth().testTag("live_finish"),
+                ) { Text("입력 종료") }
+            }
+
+            ConversationSpeechPhase.PAUSED -> {
+                Text("입력이 일시정지되었습니다. 마이크는 꺼져 있습니다.", color = ConversationGold)
+                Button(
+                    onClick = { onResume() },
+                    modifier = Modifier.fillMaxWidth().testTag("live_resume"),
+                ) { Text("발화 대기로 돌아가기") }
+                OutlinedButton(
+                    onClick = onFinish,
+                    modifier = Modifier.fillMaxWidth().testTag("live_finish"),
+                ) { Text("입력 종료") }
+            }
+
+            ConversationSpeechPhase.FINISHING_SEGMENT -> {
+                Text("마이크를 끄고 마지막 인식 결과를 기다리고 있습니다.", color = ConversationGold)
+                Text("결과가 오지 않으면 5초 후 안전하게 종료합니다.", color = ConversationMuted, fontSize = 12.sp)
+            }
+
+            ConversationSpeechPhase.COMPLETE -> {
+                Text("음성 입력이 종료되었습니다.", color = ConversationMint, fontWeight = FontWeight.Bold)
+                Text(
+                    "확정 원문 ${session.utterances.size}개를 확인했습니다. 번역·요약·액션 추출은 아직 실행하지 않았습니다.",
+                    color = Color.White,
+                    lineHeight = 20.sp,
+                )
+                Button(
+                    onClick = onClose,
+                    modifier = Modifier.fillMaxWidth().testTag("live_done"),
+                ) { Text("Quest로 돌아가기") }
+            }
+
+            ConversationSpeechPhase.ERROR -> {
+                Text("음성 입력을 계속할 수 없습니다.", color = ListeningOrange, fontWeight = FontWeight.Bold)
+                Text(session.error?.message.orEmpty(), color = Color.White, lineHeight = 20.sp)
+                if (session.utterances.isNotEmpty()) {
+                    Text("확정된 원문 ${session.utterances.size}개는 위에 유지됩니다.", color = ConversationMint)
+                }
+                if (session.error?.severity == ConversationErrorSeverity.RECOVERABLE) {
+                    Button(
+                        onClick = { onRetry() },
+                        modifier = Modifier.fillMaxWidth().testTag("live_retry"),
+                    ) { Text("발화 대기로 돌아가기") }
+                }
+                OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
+                    Text("Quest로 돌아가기")
+                }
+            }
+
+            ConversationSpeechPhase.OFF -> Text("음성 입력을 준비하고 있습니다.", color = ConversationMuted)
+            ConversationSpeechPhase.CLOSED -> Text("음성 입력이 종료되었습니다.", color = ConversationMuted)
+        }
+    }
+}
+
+@Composable
+private fun RawUtteranceCard(
+    speaker: String,
+    source: String,
+    final: Boolean,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF0D1F1A), RoundedCornerShape(14.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(speaker, color = ConversationMint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(if (final) "원문 확정" else "인식 중 · 임시", color = ConversationMuted, fontSize = 12.sp)
+        }
+        Text(source, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp)
+        Text("번역 어댑터 미연결", color = ConversationMuted, fontSize = 12.sp)
+    }
+}
+
+private fun liveCaptureStatus(phase: ConversationSpeechPhase): String = when (phase) {
+    ConversationSpeechPhase.STARTING -> "MIC ON · PREPARING"
+    ConversationSpeechPhase.LISTENING -> "MIC ON · LISTENING"
+    ConversationSpeechPhase.SPEAKING -> "MIC ON · SPEECH DETECTED"
+    ConversationSpeechPhase.PROCESSING_UTTERANCE -> "MIC OFF · RECOGNIZING"
+    ConversationSpeechPhase.BETWEEN_UTTERANCES -> "MIC OFF · READY"
+    ConversationSpeechPhase.PAUSED -> "MIC OFF · PAUSED"
+    ConversationSpeechPhase.FINISHING_SEGMENT -> "MIC OFF · FINISHING"
+    ConversationSpeechPhase.COMPLETE -> "MIC OFF · COMPLETE"
+    ConversationSpeechPhase.ERROR -> "MIC OFF · ERROR"
+    ConversationSpeechPhase.OFF -> "MIC OFF"
+    ConversationSpeechPhase.CLOSED -> "MIC OFF · CLOSED"
 }
 
 @Composable

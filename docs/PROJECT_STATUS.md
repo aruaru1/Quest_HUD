@@ -11,7 +11,7 @@ This is the live status entrypoint for Quest HUD. Verify it against the current 
 - Existing local root: `C:\Users\ks\CLOUD\Projects\Quest_HUD`
 - GitHub: [aruaru1/Quest_HUD](https://github.com/aruaru1/Quest_HUD) — private
 - Android application ID: `com.aruaru.questhud`
-- Last merged baseline before the current preflight pass: `ab878da`
+- Last merged baseline before the current speech-recognizer pass: `fd4efef`
 - Conversation Mode scripted UI baseline: `aff982d` (`Add scripted Conversation Mode UI (#29)`)
 - Conversation Mode foundation baseline: `59f7d94` (`Integrate Conversation Mode foundation (#27)`)
 - ReaderClip receiver baseline: `29760d2` (`Add local ReaderClip handoff (#21)`)
@@ -22,7 +22,7 @@ Do not create a second source directory to register the Codex project. The saved
 ## Repository state at source alignment
 
 - `main` and `origin/main` matched at `ab878da` before the 2026-08-13 preflight hardening work began.
-- The current source adds Conversation preflight hardening plus input and asynchronous-state safety changes. The final local gate passed 104 JVM tests, lint, debug assembly, 13 Quest HUD instrumentation tests, and 2 DeX instrumentation tests on the Android XR AVD.
+- The current source adds a bounded Conversation `SpeechRecognizer` adapter, explicit microphone/remote-processing consent, and source-only live capture. The local publication gate passed 127 JVM tests, lint, debug assembly, and all 18 app instrumentation tests on the Android XR AVD (including 9 Conversation/factory tests).
 - Android CI passed for the last merged baseline; the same unit-test, lint, and assemble gates remain required for publication.
 - `Creation_Application` remains a separate private repository at commit `a48535b`.
 - `Creation_Application` has user-owned untracked `AGENTS.md`, `docs/`, and `tools/`; they are outside this repository's scope and must not be moved or deleted.
@@ -97,7 +97,7 @@ Do not create a second source directory to register the Codex project. The saved
 - lifecycle-bound capture that pauses scripted listening when the host stops and stops input when Conversation Mode exits
 - an incoming Reader share is deferred in memory while Conversation Mode stays visible, then opened only after the user explicitly exits
 - responsive scrollable review content, larger status text, semantic control labels, and 48 dp peripheral handle targets
-- no microphone, contacts, camera, network provider, persistence, or external write behavior
+- no contacts, camera, translation/post-processing network provider, persistence, or external write behavior; microphone use is bounded, visible, user-started, and 2D-only pending physical validation
 
 ## Partial or prototype-only
 
@@ -108,7 +108,7 @@ Do not create a second source directory to register the Codex project. The saved
 - DeX companion layout, keyboard send action, and the same-device two-APK handoff were validated on an Android XR AVD.
 - Reader/share routing, Conversation UI/lifecycle/approval, and PNG validation/decoding instrumentation tests pass on the Android XR AVD (13 Quest HUD tests and 2 DeX tests in the final preflight gate).
 - A package-targeted Android intent cannot reach a separate XR headset; physical cross-device transfer needs an additional reviewed transport.
-- Conversation Mode has a hardened core and scripted 2D flow with unit and UI test coverage in source. Its recognizer, translations, and post-processing are deterministic fakes; no microphone, ML model, XR panel, contact picker, persistence, or action publisher is connected.
+- Conversation Mode has a hardened core, scripted 2D review flow, and bounded Android `SpeechRecognizer` source-capture path with unit and UI test coverage. The live path requests microphone permission only after explicit start, requires consent when system processing may be remote, and cancels on pause, host stop, or mode exit. Translation, post-processing, contact picker, persistence, action publisher, and XR microphone capture are not connected.
 
 ## Not implemented
 
@@ -118,23 +118,23 @@ Do not create a second source directory to register the Codex project. The saved
 - background synchronization, offline queue, or project backend
 - Play Store or other production deployment
 - system-wide overlay
-- Conversation Mode XR panel and concrete speech, translation, post-processing, contact, persistence, and publication adapters
+- Conversation Mode XR panel, translation, post-processing, contact, persistence, and publication adapters
 
 ## Current blockers
 
 1. Live Google Calendar/Tasks UAT requires the user's Google Cloud OAuth configuration and test account.
 2. Physical Android XR hardware validation remains unavailable or unperformed.
 3. Physical Samsung DeX UI and Android XR receiver UAT remain unavailable or unperformed.
-4. Conversation Mode's current scripted flow, lifecycle behavior, scrolling, and accessibility remain unverified on a normal physical Android device.
+4. Conversation Mode's scripted and live microphone flows, lifecycle behavior, scrolling, accessibility, service behavior, and battery impact remain unverified on a normal physical Android device.
 5. Physical DeX-to-XR transfer is blocked on selection of a permission-aware, encrypted local transport.
 
 Resolved: Codex desktop now lists `Quest_HUD` as a local Git project at `C:\Users\ks\CLOUD\Projects\Quest_HUD`; no duplicate source folder was created.
 
 ## Next milestone
 
-Next add a capability-aware Android `SpeechRecognizer` adapter and visible microphone permission flow, then validate denial, pause, stop, Activity backgrounding, service loss, segment restart, disclosure, and battery behavior on a normal physical Android device. Keep the scripted provider as the deterministic fallback and test fixture. DeX/XR device UAT and cross-device transport selection remain independent hardware gates.
+Next validate the bounded Android `SpeechRecognizer` flow on a normal physical Android device: initial denial and settings recovery, on-device versus remote-capability disclosure, pause/end/background cancellation, service errors and retry, repeated segment starts, and battery behavior. Keep the scripted provider as the deterministic fallback and test fixture. Do not enable XR microphone capture until this gate passes; DeX/XR device UAT and cross-device transport selection remain independent hardware gates.
 
-Do not add a server account, cloud sync, automatic full-page harvesting, camera, facial recognition, automatic contact matching, or continuous recording. Microphone access belongs only to a visible, user-started Conversation session and is still not present in the current build.
+Do not add a server account, cloud sync, automatic full-page harvesting, camera, facial recognition, automatic contact matching, or continuous recording. Microphone access belongs only to a visible, user-started, bounded 2D Conversation session; physical-device behavior is not yet validated.
 
 ## Validation command
 

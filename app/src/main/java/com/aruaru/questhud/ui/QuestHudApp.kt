@@ -77,6 +77,7 @@ import androidx.xr.compose.subspace.layout.SubspaceModifier
 import androidx.xr.compose.subspace.layout.height
 import androidx.xr.compose.subspace.layout.width
 import com.aruaru.questhud.conversation.ConversationModeCoordinator
+import com.aruaru.questhud.conversation.ConversationSpeechEnvironment
 import com.aruaru.questhud.conversation.ExperienceMode
 import com.aruaru.questhud.model.DirectionHud
 import com.aruaru.questhud.model.NavigationStatus
@@ -129,12 +130,14 @@ fun QuestHudApp(
     onResetCompassSkin: () -> Unit,
     onRewardConsumed: () -> Unit,
     experienceCoordinator: ConversationModeCoordinator,
+    speechEnvironment: ConversationSpeechEnvironment,
 ) {
     val state by stateFlow.collectAsState()
     val experienceState by experienceCoordinator.state.collectAsState()
     val readerStore = remember(experienceState.readerClip?.id) { ReaderStore() }
     val modeStateHolder = rememberSaveableStateHolder()
     androidx.compose.material3.MaterialTheme {
+        val spatialContentEnabled = LocalSpatialCapabilities.current.isContent3dEnabled
         modeStateHolder.SaveableStateProvider(experienceState.mode.name) {
             if (experienceState.mode == ExperienceMode.READER) {
             ReaderExperience(
@@ -145,6 +148,8 @@ fun QuestHudApp(
             } else if (experienceState.mode == ExperienceMode.CONVERSATION) {
                 ConversationExperience(
                     lifecycleCoordinator = experienceCoordinator,
+                    speechEnvironment = speechEnvironment,
+                    liveSpeechEnabled = !spatialContentEnabled,
                     onClose = experienceCoordinator::closeConversation,
                 )
             } else {
@@ -156,7 +161,7 @@ fun QuestHudApp(
                     experienceCoordinator.openConversation()
                     Unit
                 }
-                if (LocalSpatialCapabilities.current.isContent3dEnabled) {
+                if (spatialContentEnabled) {
                     SpatialQuestHud(
                         state,
                         onComplete,

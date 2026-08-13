@@ -3,7 +3,9 @@ package com.aruaru.questhud
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,7 +16,11 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import com.aruaru.questhud.conversation.AndroidSpeechRecognizerFactory
 import com.aruaru.questhud.conversation.ConversationModeCoordinator
+import com.aruaru.questhud.conversation.ConversationSpeechEnvironment
+import com.aruaru.questhud.conversation.ExperienceMode
 import com.aruaru.questhud.data.GoogleWorkspaceQuestGateway
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestIdentity
@@ -45,6 +51,20 @@ class MainActivity : ComponentActivity() {
     private val authorizationClient by lazy { Identity.getAuthorizationClient(this) }
     private val store by lazy { QuestHudStore(lifecycleScope, GoogleWorkspaceQuestGateway()) }
     private val experienceCoordinator = ConversationModeCoordinator()
+    private val speechRecognizerFactory by lazy { AndroidSpeechRecognizerFactory(this) }
+    private val conversationSpeechEnvironment by lazy {
+        ConversationSpeechEnvironment(
+            capability = speechRecognizerFactory.capability(),
+            createRecognizer = speechRecognizerFactory::create,
+            isMicrophonePermissionGranted = ::isMicrophonePermissionGranted,
+            requestMicrophonePermission = ::requestMicrophonePermission,
+            shouldShowMicrophoneRationale = {
+                shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
+            },
+            openAppSettings = ::openAppSettings,
+        )
+    }
+    private var pendingMicrophonePermissionResult: ((Boolean) -> Unit)? = null
     private var compassSkinPath by mutableStateOf<String?>(null)
     private var compassSkinRevision by mutableLongStateOf(0L)
     private var compassSkinMessage by mutableStateOf("Default HUD frame")
@@ -72,6 +92,15 @@ class MainActivity : ComponentActivity() {
             navigationTracker.startLocation()
         } else {
             store.locationPermissionDenied()
+        }
+    }
+
+    private val microphonePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        pendingMicrophonePermissionResult?.also { callback ->
+            pendingMicrophonePermissionResult = null
+            callback(granted)
         }
     }
 
@@ -141,6 +170,7 @@ class MainActivity : ComponentActivity() {
                 onResetCompassSkin = ::resetCompassSkin,
                 onRewardConsumed = store::consumeReward,
                 experienceCoordinator = experienceCoordinator,
+                speechEnvironment = conversationSpeechEnvironment,
             )
         }
     }
@@ -217,6 +247,33 @@ class MainActivity : ComponentActivity() {
             store.locationPermissionRequested()
             locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
         }
+    }
+
+    private fun isMicrophonePermissionGranted(): Boolean =
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun requestMicrophonePermission(onResult: (Boolean) -> Unit) {
+        if (isMicrophonePermissionGranted()) {
+            onResult(true)
+            return
+        }
+        pendingMicrophonePermissionResult?.invoke(false)
+        pendingMicrophonePermissionResult = { granted ->
+            val conversationIsVisible =
+                experienceCoordinator.state.value.mode == ExperienceMode.CONVERSATION
+            val hostIsForeground = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            onResult(granted && conversationIsVisible && hostIsForeground)
+        }
+        microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    private fun openAppSettings() {
+        startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", packageName, null),
+            ),
+        )
     }
 
     private fun navigateToQuest(quest: Quest) {

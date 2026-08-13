@@ -1,6 +1,6 @@
 # Quest HUD Conversation Mode
 
-Status: scripted 2D preflight hardening and Android XR AVD validation complete / physical-device validation pending / audio and concrete ML providers not connected
+Status: scripted 2D preflight hardening, bounded Android `SpeechRecognizer` adapter, and Android XR AVD validation complete / normal physical-device microphone validation pending / translation, post-processing, publishing, and XR microphone capture not connected
 
 Provenance: migrated from the retired `Conversation_Assist` draft at commit `941c113` on 2026-08-11. Quest HUD is now the only product and roadmap owner for this capability.
 
@@ -30,12 +30,12 @@ Conversation Mode is part of Quest HUD. It is not a separate application, backgr
 ```text
 Quest mode
   -> user opens Conversation setup
-  -> choose source/target language and inspect processing disclosure
+  -> choose scripted or bounded live Japanese-source input and inspect processing disclosure
   -> user presses Start conversation
       -> quest drawers collapse to peripheral handles
       -> Conversation panel becomes primary
       -> microphone is allowed only in LISTENING
-  -> utterance draft -> final source text -> fast live translation
+  -> utterance draft -> final source text
   -> user pauses/resumes or ends
   -> microphone stops before post-processing begins
   -> full-context translation correction
@@ -85,8 +85,8 @@ Quest HUD app
           -> ConversationPostProcessor
           -> ApprovedActionPublisher
   -> XR Conversation panel (later adapter)
-  -> Android adapters (later)
-      -> SpeechRecognizer adapter
+  -> Android adapters
+      -> bounded SpeechRecognizer adapter (2D validation surface)
       -> ML Kit translation adapter
       -> capability-selected post-processor
   -> Quest HUD publishers (later)
@@ -97,7 +97,7 @@ Quest HUD app
 
 `conversation-core` owns no Compose, XR, Google Workspace, contact-provider, or concrete ML dependencies. The current Compose surface holds its ephemeral `ConversationSession`, while `ConversationModeCoordinator` owns experience routing and the lifecycle input boundary. The future XR surface must reuse the same core contract. Platform and provider APIs remain replaceable adapters.
 
-The core module contains the state model, provider ports, output invariants, error/retry state, editable review, final-confirmation boundary, and unit tests. Quest HUD's first 2D adapter drives that core with fixed Japanese utterances, scripted provisional Korean translations, deterministic post-processing, and review-only destination choices. It does not add microphone or contacts permissions to the shipping manifest and does not publish approved candidates.
+The core module contains the state model, provider ports, output invariants, error/retry state, editable review, final-confirmation boundary, and unit tests. Quest HUD's first 2D adapter retains fixed Japanese utterances, scripted provisional Korean translations, deterministic post-processing, and review-only destination choices. A separate live branch now owns an Android `SpeechRecognizer` in one bounded utterance at a time, requests `RECORD_AUDIO` only from an explicit start action, exposes capability/remote-processing disclosure before capture, and cancels on pause, mode exit, or host stop. Live capture currently stores only confirmed Japanese source text in memory; it deliberately creates no translation, summary, decision, action candidate, or publication. XR entry keeps that live branch disabled until normal Android physical-device validation passes.
 
 ## State and data rules
 
@@ -177,10 +177,11 @@ Batch acceptance must still show every item and destination before a write. Part
 2. Add a 2D Conversation setup/live/review flow using scripted utterances, including truthful zero/partial results and rejection of non-fixture input. (implemented in source)
 3. Bind input to Activity/mode lifecycle, defer Reader shares without replacing an active conversation, and add UI coverage for empty capture, host stop, scrolling review, and final confirmation. (implemented and validated on the Android XR AVD)
 4. Run the current scripted flow and lifecycle checklist on a normal physical Android device. (local unit, lint, assembly, launcher smoke, and connected-test gates complete)
-5. Add microphone permission and an Android `SpeechRecognizer` adapter; test denial, pause, stop, Activity backgrounding, service loss, segment restart, battery, and disclosure on physical phones.
-6. Add and benchmark ML Kit live translation for the selected language pairs.
-7. Replace the deterministic fake with a capability-selected post-processor while preserving the existing typed output validation and transcript fallback.
-8. Add real Quest/Calendar/Tasks publisher adapters behind the existing final-confirmation boundary and test partial publication.
+5. Add microphone permission and a bounded Android `SpeechRecognizer` adapter. (implemented and tested with fake recognizer UI coverage on the Android XR AVD)
+6. Validate denial, pause, stop, Activity backgrounding, service loss, segment restart, battery, and remote-processing disclosure on normal physical phones before enabling XR microphone capture.
+7. Add and benchmark ML Kit live translation for the selected language pairs.
+8. Replace the deterministic fake with a capability-selected post-processor while preserving the existing typed output validation and transcript fallback.
+9. Add real Quest/Calendar/Tasks publisher adapters behind the existing final-confirmation boundary and test partial publication.
 9. Connect the same core contract to the XR panel and test obstruction, comfort, thermals, battery, and microphone behavior on physical XR hardware.
 
 ## Success measures

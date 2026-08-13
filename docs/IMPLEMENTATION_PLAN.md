@@ -2,7 +2,7 @@
 
 ## Product boundary
 
-Quest HUD runs only while its Android XR activity is open. It is not a system-wide overlay. Approximate location is optional, foreground-only, and kept in memory for navigation math. The current build does not use a microphone, camera, contacts, facial recognition, or third-party game assets. Conversation Mode may later request microphone access only after an explicit start action and may open a contact selection surface only after an explicit link action; background or continuous recording and automatic identity matching remain excluded.
+Quest HUD runs only while its Android XR activity is open. It is not a system-wide overlay. Approximate location is optional, foreground-only, and kept in memory for navigation math. The current build may request the microphone only from the user-started, visible 2D Conversation Mode; it does not use a camera, contacts, facial recognition, or third-party game assets. A contact selection surface remains a later explicit-link action. Background or continuous recording and automatic identity matching remain excluded.
 
 Calendar location text is geocoded only after an explicit **Navigate** action. Coordinate text is parsed locally; free-form address lookup may use the device's Android geocoder and is not persisted.
 
@@ -135,8 +135,8 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 - stop or pause bound input on host stop and mode exit; defer an incoming Reader share in memory until explicit Conversation exit (implemented)
 - handle zero/partial scripted sessions without inventing later results and reject non-fixture input (implemented)
 - provide responsive lazy review content, accessible control labels/targets, and UI coverage for empty capture, host stop, and final confirmation (implemented and validated on the Android XR AVD)
-- add runtime microphone capability and permission only with an always-visible capture indicator
-- segment `SpeechRecognizer` use and test interruption, recovery, remote-processing disclosure, battery, and stop behavior on physical phones
+- add runtime microphone capability, explicit permission flow, visible capture indicator, and bounded Android `SpeechRecognizer` adapter (implemented; XR surface remains disabled)
+- segment `SpeechRecognizer` use and validate interruption, recovery, remote-processing disclosure, battery, and stop behavior on physical phones (physical-device gate pending)
 - benchmark selected ML Kit translation language pairs and pre-download models before a session where possible
 - validate typed post-processing output and deterministic unavailable/failure states
 
@@ -164,7 +164,7 @@ MainActivity
           -> transparent SceneCore text on XR
           -> Compose canvas fallback elsewhere
       -> Conversation Mode
-          -> scripted 2D Compose validation surface
+          -> scripted and bounded-live 2D Compose validation surface
           -> XR conversation panel later
   -> ConversationModeCoordinator
       -> mutually exclusive Quest / Reader / Conversation routing

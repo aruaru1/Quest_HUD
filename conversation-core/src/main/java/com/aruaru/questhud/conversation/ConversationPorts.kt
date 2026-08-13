@@ -4,9 +4,26 @@ data class RecognitionCapability(
     val available: Boolean,
     val processingLocation: ProcessingLocation,
     val disclosure: String,
-)
+) {
+    init {
+        require(disclosure.isNotBlank()) { "Recognition disclosure must not be blank" }
+    }
+}
+
+data class SpeechRecognitionRequest(
+    val languageTag: String,
+) {
+    init {
+        require(languageTag.isNotBlank()) { "Recognition language tag must not be blank" }
+    }
+}
 
 sealed interface TranscriptEvent {
+    data object Ready : TranscriptEvent
+    data object SpeechStarted : TranscriptEvent
+    data object SpeechEnded : TranscriptEvent
+    data object NoSpeech : TranscriptEvent
+
     data class Draft(val text: String) : TranscriptEvent
     data class Final(
         val text: String,
@@ -21,9 +38,11 @@ sealed interface TranscriptEvent {
 interface SpeechRecognizerPort {
     fun capability(): RecognitionCapability
 
-    suspend fun start(onEvent: (TranscriptEvent) -> Unit)
+    fun start(request: SpeechRecognitionRequest, onEvent: (TranscriptEvent) -> Unit)
 
-    suspend fun stop()
+    fun finishCurrentSegment()
+
+    fun cancel()
 
     fun close()
 }

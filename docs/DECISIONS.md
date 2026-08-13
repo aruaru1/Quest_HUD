@@ -193,7 +193,24 @@ Reason:
 
 Conversation assistance complements the existing HUD and follow-up workflow, while a separate app would duplicate identity, authorization, and XR presentation. A UI-independent core preserves testability and provider flexibility without creating another product boundary. Explicit capture, lifecycle, review, and publication states prevent always-on recording, hidden identity matching, fabricated evidence, and unreviewed external writes.
 
-## D-012 — External input and asynchronous mutations fail safely
+## D-012 — Bounded Android speech capture is a disclosed 2D validation path
+
+Status: accepted
+
+Decision:
+
+- Use the Android `SpeechRecognizer` only as a single, user-started Japanese utterance capture segment; never loop or advertise it as continuous recognition.
+- Prefer the API 31+ on-device recognizer when the platform reports it available. Otherwise label the system recognizer as potentially remote and require the user's explicit confirmation before requesting microphone permission.
+- Request `RECORD_AUDIO` only after the user chooses live capture and presses the start control. Show a textual `MIC ON`/`MIC OFF` state at all times.
+- Treat pause, Conversation exit, and Activity host stop as immediate cancellation boundaries. Invalidate late callbacks and release the recognizer on close.
+- Keep live capture source-only until a truthful translation and post-processing provider exists. It must not reuse scripted translations or generate review results from raw speech capture.
+- Keep live microphone capture disabled from the XR path until this 2D implementation passes normal physical Android-device validation.
+
+Reason:
+
+`SpeechRecognizer` availability and processing location are implementation-dependent; Android documents that it is not intended for continuous recognition and that a recognizer may send audio to remote servers. The bounded, consented 2D path makes this limitation visible while preserving a deterministic scripted test path and prevents a provisional recognizer integration from overstating privacy or language-understanding capability.
+
+## D-013 — External input and asynchronous mutations fail safely
 
 Status: accepted
 

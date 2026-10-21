@@ -52,6 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.aruaru.questhud.conversation.CandidateStatus
 import com.aruaru.questhud.conversation.CandidateTarget
 import com.aruaru.questhud.conversation.ConversationErrorSeverity
@@ -100,6 +102,9 @@ fun ConversationExperience(
     var permissionRequestInFlight by remember { mutableStateOf(false) }
     var permissionRequestAttempted by rememberSaveable { mutableStateOf(false) }
     var permissionMessage by remember { mutableStateOf<String?>(null) }
+    var microphonePermissionGranted by remember(speechEnvironment) {
+        mutableStateOf(speechEnvironment.isMicrophonePermissionGranted())
+    }
     var initialLiveSpeaker by rememberSaveable { mutableStateOf(Speaker.PARTICIPANT) }
     var liveController by remember { mutableStateOf<ConversationSpeechController?>(null) }
     var showEndConfirmation by remember { mutableStateOf(false) }
@@ -116,6 +121,12 @@ fun ConversationExperience(
             },
         )
         return
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        // Settings can change permission without an Activity-result callback or another UI event.
+        microphonePermissionGranted = speechEnvironment.isMicrophonePermissionGranted()
+        if (microphonePermissionGranted) permissionMessage = null
     }
 
     fun startLiveCapture() {
@@ -298,6 +309,7 @@ fun ConversationExperience(
                     permissionRequestInFlight = permissionRequestInFlight,
                     permissionRequestAttempted = permissionRequestAttempted,
                     permissionMessage = permissionMessage,
+                    microphonePermissionGranted = microphonePermissionGranted,
                     initialLiveSpeaker = initialLiveSpeaker,
                     onInitialLiveSpeakerChange = { initialLiveSpeaker = it },
                     onOpenSettings = speechEnvironment.openAppSettings,
@@ -313,6 +325,7 @@ fun ConversationExperience(
                             permissionMessage = null
                             speechEnvironment.requestMicrophonePermission { granted ->
                                 permissionRequestInFlight = false
+                                microphonePermissionGranted = granted
                                 if (granted) {
                                     startLiveCapture()
                                 } else {
@@ -446,13 +459,13 @@ private fun ConversationSetup(
     permissionRequestInFlight: Boolean,
     permissionRequestAttempted: Boolean,
     permissionMessage: String?,
+    microphonePermissionGranted: Boolean,
     initialLiveSpeaker: Speaker,
     onInitialLiveSpeakerChange: (Speaker) -> Unit,
     onOpenSettings: () -> Unit,
     onStart: () -> Unit,
 ) {
     val capability = speechEnvironment.capability
-    val microphonePermissionGranted = speechEnvironment.isMicrophonePermissionGranted()
     val permissionPermanentlyDenied = permissionRequestAttempted &&
         !microphonePermissionGranted &&
         !speechEnvironment.shouldShowMicrophoneRationale()

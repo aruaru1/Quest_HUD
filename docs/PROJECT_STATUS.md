@@ -1,8 +1,8 @@
 # Quest HUD project status
 
-Last source-aligned: 2026-08-13
+Last source-aligned: 2026-10-22
 
-This is the live status entrypoint for Quest HUD. Verify it against the current source and Git history before editing it; source and Git win if this document is stale.
+Conversation Mode's next gate is a normal physical Android device. No physical device was connected on 2026-10-22; AVD tests cannot validate microphone hardware, real permission dialogs, service behavior, battery, or thermals. Source and Git history override stale documentation.
 
 ## Project identity
 
@@ -11,7 +11,8 @@ This is the live status entrypoint for Quest HUD. Verify it against the current 
 - Existing local root: `C:\Users\ks\CLOUD\Projects\Quest_HUD`
 - GitHub: [aruaru1/Quest_HUD](https://github.com/aruaru1/Quest_HUD) — private
 - Android application ID: `com.aruaru.questhud`
-- Last merged baseline before the current speech-recognizer pass: `fd4efef`
+- Last merged app baseline before this device-preflight follow-up: `f46de43` (`Add bounded Conversation speech recognition (#32)`)
+- Local-checks policy baseline: `cd8c695` (`ci: run development checks locally [skip ci]`)
 - Conversation Mode scripted UI baseline: `aff982d` (`Add scripted Conversation Mode UI (#29)`)
 - Conversation Mode foundation baseline: `59f7d94` (`Integrate Conversation Mode foundation (#27)`)
 - ReaderClip receiver baseline: `29760d2` (`Add local ReaderClip handoff (#21)`)
@@ -21,11 +22,11 @@ Do not create a second source directory to register the Codex project. The saved
 
 ## Repository state at source alignment
 
-- `main` and `origin/main` matched at `ab878da` before the 2026-08-13 preflight hardening work began.
-- The current source adds a bounded Conversation `SpeechRecognizer` adapter, explicit microphone/remote-processing consent, and source-only live capture. The local publication gate passed 127 JVM tests, lint, debug assembly, and all 18 app instrumentation tests on the Android XR AVD (including 9 Conversation/factory tests).
-- Android CI passed for the last merged baseline; the same unit-test, lint, and assemble gates remain required for publication.
-- `Creation_Application` remains a separate private repository at commit `a48535b`.
-- `Creation_Application` has user-owned untracked `AGENTS.md`, `docs/`, and `tools/`; they are outside this repository's scope and must not be moved or deleted.
+- The local checkout was fast-forwarded from `f46de43` to remote `cd8c695`, preserving the user's untracked `docs/CHATGPT_HANDOFF_2026-10-22.md`. That handoff stays outside this change's commits.
+- The current follow-up refreshes microphone permission on setup resume so a grant in Android settings enables explicit start without an unrelated UI interaction. Returning from settings never starts recognition.
+- Added fake-recognizer UI coverage for denial/retry, settings return with and without a grant, completed segments, pause/resume, recoverable service errors, and the five-second finish timeout with stale-result rejection.
+- Local Windows checks are the publication gate under [.github/LOCAL_CHECKS.md](../.github/LOCAL_CHECKS.md). GitHub Actions is `workflow_dispatch` only; an absent remote run is not a passed check. Preserve exact source identity, exit codes, original logs/reports, and hashes outside the repository and record results/limits in the PR.
+- `Creation_Application` is separate provenance at `a48535b`; its previously reported user changes remain outside scope. It was not inspected or modified in this follow-up.
 
 ## Implemented
 
@@ -95,6 +96,7 @@ Do not create a second source directory to register the Codex project. The saved
 - all destination choices remain review-only and perform no publication
 - collapsed peripheral Quest handles and reward suppression while Conversation Mode is active
 - lifecycle-bound capture that pauses scripted listening when the host stops and stops input when Conversation Mode exits
+- setup permission refresh after Android settings return, with an explicit first-start action still required
 - an incoming Reader share is deferred in memory while Conversation Mode stays visible, then opened only after the user explicitly exits
 - responsive scrollable review content, larger status text, semantic control labels, and 48 dp peripheral handle targets
 - no contacts, camera, translation/post-processing network provider, persistence, or external write behavior; microphone use is bounded, visible, user-started, and 2D-only pending physical validation
@@ -106,7 +108,7 @@ Do not create a second source directory to register the Codex project. The saved
 - Calendar navigation is guidance UI, not safety-critical turn-by-turn navigation.
 - XR validation used an Android XR AVD; physical headset comfort and legibility are not confirmed.
 - DeX companion layout, keyboard send action, and the same-device two-APK handoff were validated on an Android XR AVD.
-- Reader/share routing, Conversation UI/lifecycle/approval, and PNG validation/decoding instrumentation tests pass on the Android XR AVD (13 Quest HUD tests and 2 DeX tests in the final preflight gate).
+- Reader/share routing, Conversation UI/lifecycle/approval, and PNG validation/decoding have AVD instrumentation coverage. Current-run counts and local evidence belong in the PR; historical counts in dated handoffs are not a fresh validation result.
 - A package-targeted Android intent cannot reach a separate XR headset; physical cross-device transfer needs an additional reviewed transport.
 - Conversation Mode has a hardened core, scripted 2D review flow, and bounded Android `SpeechRecognizer` source-capture path with unit and UI test coverage. The live path requests microphone permission only after explicit start, requires consent when system processing may be remote, and cancels on pause, host stop, or mode exit. Translation, post-processing, contact picker, persistence, action publisher, and XR microphone capture are not connected.
 
@@ -133,6 +135,8 @@ Resolved: Codex desktop now lists `Quest_HUD` as a local Git project at `C:\User
 ## Next milestone
 
 Next validate the bounded Android `SpeechRecognizer` flow on a normal physical Android device: initial denial and settings recovery, on-device versus remote-capability disclosure, pause/end/background cancellation, service errors and retry, repeated segment starts, and battery behavior. Keep the scripted provider as the deterministic fallback and test fixture. Do not enable XR microphone capture until this gate passes; DeX/XR device UAT and cross-device transport selection remain independent hardware gates.
+
+Use [DEVICE_UAT.md, C01–C14](DEVICE_UAT.md#conversation-mode-normal-physical-android-device) to record the exact build, APK SHA-256, device/service versions, actual observations, and any paths not run. The physical checklist remains pending; no real microphone segment was started during this follow-up.
 
 Do not add a server account, cloud sync, automatic full-page harvesting, camera, facial recognition, automatic contact matching, or continuous recording. Microphone access belongs only to a visible, user-started, bounded 2D Conversation session; physical-device behavior is not yet validated.
 

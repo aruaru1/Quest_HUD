@@ -1,6 +1,6 @@
 # Quest HUD device UAT
 
-This checklist separates the currently implemented same-device Android intent bridge from the future transport required between a Samsung DeX device and a separate Android XR headset.
+The next release gate is Conversation Mode on a normal physical Android device. Emulator/fake-recognizer results cannot close this gate. The same-device ReaderClip bridge and physical DeX/XR checks remain separate.
 
 ## Automated preflight
 
@@ -14,6 +14,70 @@ Use JDK 17 and Android SDK 36 or newer, then run:
 The connected tests verify the receiver mapping and every package-targeted handoff field on an attached emulator or device.
 
 The AVD privacy smoke test must also show that the long-lived Quest HUD and DeX task records contain only their text-free internal open actions. The transient share activity and its original `ACTION_SEND` extras must disappear after the handoff completes.
+
+## Conversation Mode: normal physical Android device
+
+Use a dedicated test installation of Quest HUD on a normal phone or tablet. Keep the scripted demo available. The live path recognizes Japanese source text only; translation, summaries, action extraction, and publishing are unavailable. The operator must explicitly select live input and start each real microphone segment.
+
+### Identify the tested build
+
+Follow [.github/LOCAL_CHECKS.md](../.github/LOCAL_CHECKS.md). Before building, record the commit SHA, tree, `git status --porcelain=v1`, OS, JDK, and SDK outside the repository. For a dirty tracked tree, preserve its binary diff and SHA-256 too; do not describe that APK as an unchanged commit build. Preserve command exit codes, original logs, test XML, lint reports, and SHA-256 manifests outside Git.
+
+```powershell
+git rev-parse HEAD 'HEAD^{tree}'
+git status --porcelain=v1
+.\gradlew.bat testDebugUnitTest lintDebug assembleDebug :app:assembleDebugAndroidTest :dex-companion:assembleDebugAndroidTest --no-daemon
+Get-FileHash -Algorithm SHA256 app/build/outputs/apk/debug/app-debug.apk
+# Select one physical device explicitly. Do not install to every connected device.
+adb devices -l
+adb -s <serial> shell getprop ro.product.model
+adb -s <serial> shell getprop ro.build.version.release
+adb -s <serial> shell getprop ro.build.fingerprint
+adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Keep device serials, screenshots containing speech, transcripts, account data, and recognizer logs outside Git. Use synthetic phrases for the checklist. Do not start live input through an unattended test or retain raw audio. Record recognizer/service identity and version locally, since service/model updates can change behavior independently of the APK.
+
+### Execute and record each gate
+
+For every row record **PASS**, **FAIL**, or **NOT RUN**, the observed behavior, and a local evidence reference. Record separate results for on-device and potentially remote recognition where available; mark an unavailable path explicitly. A fake result validates app behavior only, not Android permission dialogs, microphone hardware, or the system service.
+
+| ID | Operator action | Required observation |
+| --- | --- | --- |
+| C01 | Open Quest, then Conversation setup; choose scripted input first. | No microphone prompt/capture. Scripted input remains usable independently of recognizer availability. |
+| C02 | Choose live input on a fresh test install; inspect processing disclosure. | On-device versus potentially remote processing is clear. A remote-capable path requires consent before the first-start button enables; selecting the provider alone requests no permission. |
+| C03 | Press first-start, deny microphone permission once, then retry. | No capture after denial. If Android permits another request, explicit retry can ask again; no automatic retry loop. |
+| C04 | Deny until Android stops offering the dialog; open app permission settings. Return once without granting, then grant and return again. | While denied, settings recovery remains available. After grant, first-start enables without an unrelated UI interaction. Settings return never starts capture; a new explicit start is required. |
+| C05 | Start one Japanese utterance and finish speaking. Wait without pressing another control. | The source result appears once, `MIC OFF` remains visible, and recognition never restarts automatically. Confirm both the app indicator and Android's microphone indicator become inactive. |
+| C06 | Select the next speaker manually and start another utterance. Repeat at least 10 times, including silence/no-match. | One bounded segment per press, correct manual speaker label, no duplicate/stale results, no accumulating busy errors. Record count and failures. |
+| C07 | Pause during speech; return to the utterance-ready state. | Capture cancels, partial draft is discarded, and both microphone indicators turn off. Resume returns to readiness; only the next explicit start captures. |
+| C08 | End during speech and confirm. Also exercise an unresponsive service if reproducible. | Input turns off before completion. A final result may arrive once; after five seconds without a terminal result, forced cancellation completes without inventing a transcript. Mark the real timeout path NOT RUN if unavailable. |
+| C09 | Press Back during capture; cancel the confirmation, then repeat and confirm exit. | Cancel keeps the session visible. Confirmed exit stops input before Quest is shown; no hidden capture or later reactivation. |
+| C10 | While capturing, press Home, lock/unlock the screen, and switch apps; test each interruption separately. | Backgrounding cancels input. Return leaves it paused/off; neither unlock nor foreground return resumes capture. |
+| C11 | Exercise an actual recognizer/service failure or unavailability, then retry where offered. | Error state has the microphone off; recoverable retry returns to readiness, with a separate next-start action. Unavailable/fatal paths retain a usable scripted fallback. Record the actual failure trigger; do not equate airplane mode with every service error. |
+| C12 | Rotate while in setup, during capture, and after completion; test the smallest supported window and the device's largest font setting. | No capture restart on recreation. Source data may be lost because it is memory-only. Microphone state and pause/end/exit controls remain readable and reachable by scrolling. |
+| C13 | End a session containing recognized source text. | Original text only: no fabricated translations, summary, actions, or external writes. Returning to Quest does not persist/replay the transcript. |
+| C14 | Run a 10-minute session with manually started segments; record idle comparison under matching brightness/network conditions. | Record start/end battery %, segment count, elapsed time, service errors, and observed warmth/thermal status. No battery/thermal acceptance claim until these observations are reviewed. |
+
+The gate stays pending until actual physical-device observations exist. Do not enable XR microphone capture solely because these cases pass with fakes on an AVD.
+
+### Local result record
+
+Create this record in the external evidence folder, with C01–C14 initially `NOT RUN`:
+
+```text
+Date/time and operator:
+Device model / Android version / build fingerprint:
+Physical device or emulator:
+Recognizer service/version and processing disclosure:
+Commit / tree / dirty status / patch SHA-256 (if applicable):
+APK SHA-256:
+Build command / exit code / original log and hash:
+Automated test reports (separate from physical observations):
+C01 ... C14: NOT RUN | actual observation | local evidence reference
+Battery/thermal baseline and 10-minute observations:
+Unreproduced paths / failures / remaining gate:
+```
 
 ## Same-device contract smoke test
 

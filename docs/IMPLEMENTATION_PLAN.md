@@ -201,8 +201,8 @@ No client secret is placed in the Android project. Live sync starts only when th
 - unit tests for state transitions
 - Android lint
 - debug APK assembly
-- GitHub Actions with read-only token permissions
+- local development checks with exact source/log/hash evidence under [.github/LOCAL_CHECKS.md](../.github/LOCAL_CHECKS.md); GitHub Actions remains a manual `workflow_dispatch` exception with read-only token permissions
 - XR AVD smoke launch when an emulator is available
 - connected sender/receiver intent contract tests when an emulator or device is available
 - Conversation UI tests for empty capture, host-stop input shutdown, scrolling review, and final confirmation when an emulator or device is available
-- normal Android physical-device checks before enabling live microphone recognition, followed by separate physical XR comfort and lifecycle UAT
+- normal Android physical-device checks (Conversation C01–C14 in [DEVICE_UAT.md](DEVICE_UAT.md)) before enabling XR microphone capture, followed by separate physical XR comfort and lifecycle UAT

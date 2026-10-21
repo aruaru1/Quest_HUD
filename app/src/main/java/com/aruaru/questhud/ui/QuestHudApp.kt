@@ -1154,8 +1154,9 @@ private fun RewardOverlay(quest: Quest?, onConsumed: () -> Unit) {
         }
         BoxWithConstraints(Modifier.fillMaxSize().padding(20.dp)) {
             val footer = if (maxHeight < 500.dp || maxWidth < 390.dp) 96.dp else 152.dp
+            val noticeWidth = minOf(260.dp, maxWidth * 0.45f)
             Box(Modifier.fillMaxSize().padding(bottom = footer), contentAlignment = Alignment.BottomStart) {
-                Column(Modifier.width(minOf(260.dp, maxWidth * 0.45f)).background(Panel, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                Column(Modifier.width(noticeWidth).background(Panel, RoundedCornerShape(12.dp)).padding(12.dp)) {
                     Text("QUEST COMPLETE", color = Gold, fontSize = 12.sp)
                     Text(quest?.title.orEmpty(), color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

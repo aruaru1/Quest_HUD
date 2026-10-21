@@ -61,7 +61,8 @@ class SourceReviewInstrumentedTest {
     }
     private fun capture(name: String) {
         composeRule.waitForIdle()
-        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val node = if (name == "04-confirm") composeRule.onNode(isDialog()) else composeRule.onRoot()
+        val bitmap = node.captureToImage().asAndroidBitmap()
         val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "review-screens").also { it.mkdirs() }
         File(folder, "$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }

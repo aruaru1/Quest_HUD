@@ -30,6 +30,20 @@ fun SourceReviewExperience(
     liveSpeechEnabled: Boolean = false,
     onClose: () -> Unit,
 ) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = ReviewMint, onPrimary = ReviewInk,
+        background = ReviewInk, surface = Color(0xFF183129), onSurface = Color.White)) {
+        SourceReviewContent(workspace, coordinator, speechEnvironment, liveSpeechEnabled, onClose)
+    }
+}
+
+@Composable
+private fun SourceReviewContent(
+    workspace: SourceReviewWorkspace,
+    coordinator: ConversationModeCoordinator,
+    speechEnvironment: ConversationSpeechEnvironment,
+    liveSpeechEnabled: Boolean,
+    onClose: () -> Unit,
+) {
     val state by workspace.state.collectAsState()
     var showCapture by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Pair<Boolean, String>?>(null) }

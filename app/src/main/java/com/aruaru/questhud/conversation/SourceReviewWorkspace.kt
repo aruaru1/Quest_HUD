@@ -54,6 +54,7 @@ class SourceReviewWorkspace private constructor(
             mutex.withLock {
                 try {
                     snapshot = withContext(Dispatchers.IO) { requireNotNull(storage).read() }
+                    inputError = null
                     blocked = false
                 } catch (_: Exception) {
                     blocked = true
@@ -107,6 +108,7 @@ class SourceReviewWorkspace private constructor(
                     val empty = LocalWorkspaceSnapshot()
                     withContext(NonCancellable + Dispatchers.IO) { requireNotNull(storage).write(empty) }
                     snapshot = empty
+                    inputError = null
                     blocked = false
                 } catch (_: Exception) {
                     fail("저장 초기화에 실패했습니다. 기존 파일을 다시 불러오거나 기기 저장 공간을 확인하세요.", true)
@@ -232,7 +234,7 @@ class SourceReviewWorkspace private constructor(
         mutableQuests.value = snapshot.quests
         mutableState.value = snapshot.review.copy(
             busy = pending > 0 || pendingInput != null, storageBlocked = blocked,
-            error = if (snapshot.review.storageError) snapshot.review.error else inputError ?: snapshot.review.error,
+            error = if (snapshot.review.storageError) snapshot.review.error else inputError?.takeIf { snapshot.review.session == null } ?: snapshot.review.error,
         )
     }
 }

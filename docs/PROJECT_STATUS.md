@@ -86,7 +86,14 @@ Do not create a second source directory to register the Codex project. The saved
 - explicit per-candidate review, destination selection, and a separate final confirmation before any approved export exists
 - provider ports for speech recognition, live translation, post-processing, and approved action publishing
 
-### Conversation Mode scripted UI
+### Source review to local Quest
+
+- Default text input and completed live originals share a source-only review; no invented translation/summary.
+- Manual evidence-linked actions, explicit accept/dismiss, separate revision-bound confirmation, then actual local Quest insertion.
+- Registered reviews lock; repeated registration is deduplicated per session/candidate. New local items appear before demos/older items and survive fake-gateway sync reconciliation.
+- Activity-scoped ViewModel retains review/store across recreation; closing the Activity/task or app loses the data. No disk persistence or new Google write adapter.
+
+### Scripted example (retained)
 
 - Quest HUD entry action and an exclusive 2D Conversation experience
 - setup with a manual participant label and explicit scripted-provider disclosure
@@ -112,7 +119,7 @@ Do not create a second source directory to register the Codex project. The saved
 - DeX companion layout, keyboard send action, and the same-device two-APK handoff were validated on an Android XR AVD.
 - Reader/share routing, Conversation UI/lifecycle/approval, and PNG validation/decoding have AVD instrumentation coverage. Current-run counts and local evidence belong in the PR; historical counts in dated handoffs are not a fresh validation result.
 - A package-targeted Android intent cannot reach a separate XR headset; physical cross-device transfer needs an additional reviewed transport.
-- Conversation Mode has a hardened core, scripted 2D review flow, and bounded Android `SpeechRecognizer` source-capture path with unit and UI test coverage. The live path requests microphone permission only after explicit start, requires consent when system processing may be remote, and cancels on pause, host stop, or mode exit. Translation, post-processing, contact picker, persistence, action publisher, and XR microphone capture are not connected.
+- Conversation Mode has source-only manual review and a local Quest publisher, a separate scripted 2D review example, and bounded Android `SpeechRecognizer` source capture. Live permission requires explicit start and remote-processing consent when needed; capture cancels on pause, host stop, or mode exit. Translation, automatic post-processing, contacts, persistence, external Google publication, and XR microphone capture remain disconnected.
 
 ## Not implemented
 

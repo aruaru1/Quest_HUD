@@ -49,7 +49,7 @@ private fun SourceReviewContent(
     var editing by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var editText by remember { mutableStateOf("") }
     var candidateText by remember { mutableStateOf("") }
-    var evidenceId by remember(state.session?.id) { mutableStateOf<String?>(null) }
+    var evidenceId by remember(state.session?.id) { mutableStateOf(state.session?.utterances?.singleOrNull()?.id) }
     var showDiscard by remember { mutableStateOf(false) }
     val session = state.session
     val locked = state.publishedCount != null
@@ -68,7 +68,7 @@ private fun SourceReviewContent(
     if (showDiscard) AlertDialog(
         onDismissRequest = { showDiscard = false },
         title = { Text("검토를 유지할까요?") },
-        text = { Text("Quest로 돌아가도 이 앱이 실행되는 동안 원문과 검토를 유지합니다. 삭제하면 되돌릴 수 없습니다.") },
+        text = { Text("Quest로 돌아가도 검토를 유지합니다. 앱 화면을 완전히 닫거나 앱이 종료되면 삭제됩니다. 지금 삭제하면 되돌릴 수 없습니다.") },
         confirmButton = { TextButton(onClick = { showDiscard = false; onClose() }) { Text("유지하고 Quest로") } },
         dismissButton = { TextButton(onClick = { workspace.startNew(); showDiscard = false; onClose() }) { Text("삭제하고 나가기") } },
     )
@@ -89,7 +89,7 @@ private fun SourceReviewContent(
             text = { Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
                 Text(accepted.joinToString("\n") { "• ${it.text}" })
                 Spacer(Modifier.height(12.dp))
-                Text("대상: 이 앱의 로컬 Quest\nGoogle에 전송하지 않습니다. 프로세스 종료 시 삭제됩니다.", fontSize = 13.sp)
+                Text("대상: 이 앱의 로컬 Quest\nGoogle에 전송하지 않습니다. 앱 화면을 완전히 닫거나 앱이 종료되면 삭제됩니다.", fontSize = 13.sp)
             } },
             confirmButton = { TextButton(onClick = workspace::publishConfirmed, modifier = Modifier.testTag("source_publish")) { Text("Quest에 추가") } },
             dismissButton = { TextButton(onClick = workspace::cancelConfirmation) { Text("다시 검토") } })
@@ -108,7 +108,7 @@ private fun SourceReviewContent(
             item {
                 OutlinedTextField(value = state.input, onValueChange = workspace::input,
                     label = { Text("메모 또는 대화 원문") }, minLines = 4,
-                    supportingText = { Text("${state.input.length}/4000 · 회전 시 유지, 프로세스 종료 시 삭제") },
+                    supportingText = { Text("${state.input.length}/4000 · 회전 시 유지. 앱 화면을 완전히 닫거나 앱이 종료되면 삭제") },
                     colors = reviewFieldColors(), modifier = Modifier.fillMaxWidth().testTag("source_input"))
                 Button(onClick = workspace::reviewText, enabled = state.input.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("source_review")) { Text("원문 검토") }
             }
@@ -117,7 +117,11 @@ private fun SourceReviewContent(
             item { Text("1  원문과 근거", color = ReviewMint, fontWeight = FontWeight.Bold) }
             items(session.utterances, key = { it.id }) { utterance ->
                 ReviewCard {
-                    Text("원문 ${utterance.sequence + 1} · ${utterance.speaker.name}" +
+                    Text("원문 ${utterance.sequence + 1} · " + when (utterance.speaker) {
+                        Speaker.SELF -> "나"
+                        Speaker.PARTICIPANT -> session.participant.label
+                        Speaker.UNKNOWN -> "화자 미지정"
+                    } +
                         if (utterance.id in session.sourceEditedUtteranceIds) " · 사용자 수정" else "",
                         color = ReviewMuted, fontSize = 12.sp)
                     Text(utterance.transcript, color = Color.White)
@@ -152,7 +156,7 @@ private fun SourceReviewContent(
                     }, color = ReviewMint)
                     if (!locked) {
                         Row {
-                            TextButton(onClick = { workspace.decide(action.id, true) }, modifier = Modifier.testTag("source_accept")) { Text("선택") }
+                            TextButton(onClick = { workspace.decide(action.id, true) }, modifier = Modifier.testTag("source_accept_${action.id}")) { Text("선택") }
                             TextButton(onClick = { workspace.decide(action.id, false) }) { Text("제외") }
                             TextButton(onClick = { editing = false to action.id; editText = action.text }) { Text("수정") }
                         }

@@ -20,6 +20,10 @@ class SourceReviewWorkspace(
     val state = mutableState.asStateFlow()
 
     fun input(text: String) {
+        if (text.length > ConversationSession.MAX_SOURCE_TEXT_LENGTH) {
+            mutableState.value = state.value.copy(error = "원문은 4,000자까지 입력할 수 있습니다. 나누어 붙여넣어 주세요.")
+            return
+        }
         if (text.length <= 4_000 && state.value.session == null) {
             mutableState.value = state.value.copy(input = text, error = null)
         }
@@ -33,6 +37,10 @@ class SourceReviewWorkspace(
 
     fun reviewCapture(session: ConversationSession) = attempt {
         check(state.value.session == null) { "진행 중인 검토를 먼저 마쳐 주세요." }
+        require(session.utterances.size <= ConversationSession.MAX_UTTERANCES &&
+            session.utterances.all { it.transcript.length <= ConversationSession.MAX_SOURCE_TEXT_LENGTH }) {
+            "원문 검토는 최대 50개 발화, 발화당 4,000자까지 지원합니다. 긴 대화는 나누어 입력해 주세요. 원문은 현재 음성 화면에 유지됩니다."
+        }
         mutableState.value = SourceReviewState(session = session.openSourceReview())
     }
 

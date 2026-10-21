@@ -50,7 +50,7 @@ class QuestHudStore(
     private val userLocalQuests = linkedMapOf<QuestIdentity, Quest>()
 
     /** Internal sink; the caller must obtain the current session's final approved exports. */
-    fun addLocalQuests(sessionId: String, actions: List<ApprovedActionExport>): Int {
+    internal fun addLocalQuests(sessionId: String, actions: List<ApprovedActionExport>): Int {
         require(sessionId.isNotBlank()) { "A local quest requires a session id" }
         require(actions.map { it.candidateId }.distinct().size == actions.size) {
             "Local quest candidate ids must be unique within a batch"
@@ -73,7 +73,7 @@ class QuestHudStore(
             Quest(
                 id = "conversation-local-" + digest.joinToString("") { "%02x".format(it) },
                 title = action.text,
-                timeLabel = "LOCAL · 앱 종료 시 삭제",
+                timeLabel = "임시 · 화면 완전 종료 시 삭제",
                 source = QuestSource.LOCAL,
                 scheduledEpochDay = today,
                 userCreated = true,
@@ -81,8 +81,10 @@ class QuestHudStore(
         }
         val additions = candidates.filter { it.identity !in userLocalQuests }
         if (additions.isEmpty()) return 0
-        additions.forEach { userLocalQuests[it.identity] = it }
-        mutableState.value = mutableState.value.copy(quests = mutableState.value.quests + additions)
+        val newestFirst = additions + userLocalQuests.values
+        userLocalQuests.clear()
+        newestFirst.forEach { userLocalQuests[it.identity] = it }
+        mutableState.value = mutableState.value.copy(quests = additions + mutableState.value.quests)
         return additions.size
     }
 
@@ -239,7 +241,7 @@ class QuestHudStore(
                     result = result,
                     completionGenerationAtStart = completionGenerationAtStart,
                 )
-                val quests = workspaceQuests + userLocalQuests.values
+                val quests = userLocalQuests.values + workspaceQuests
                 val taskLists = if (hasWorkspaceData && QuestSource.TASKS in result.failedSources) {
                     state.taskLists
                 } else {

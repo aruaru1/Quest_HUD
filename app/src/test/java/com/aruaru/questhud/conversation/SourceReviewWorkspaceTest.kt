@@ -6,6 +6,16 @@ import org.junit.Test
 class SourceReviewWorkspaceTest {
     private var calls = 0
     private var exports = emptyList<ApprovedActionExport>()
+
+    @Test fun oversizedPasteKeepsExistingInputAndExplainsLimit() {
+        val workspace = workspace()
+        workspace.input("기존 입력")
+        workspace.input("x".repeat(4001))
+        assertEquals("기존 입력", workspace.state.value.input)
+        assertTrue(workspace.state.value.error!!.contains("4,000"))
+        workspace.input("수정 입력")
+        assertNull(workspace.state.value.error)
+    }
     private fun workspace() = SourceReviewWorkspace { _, actions -> calls++; exports = actions; actions.size }
     private fun ready(workspace: SourceReviewWorkspace): String {
         workspace.input("금요일까지 초안을 보내겠습니다.")

@@ -6,7 +6,7 @@ This document records durable product, repository, and architecture decisions. C
 
 Status: accepted, 2026-10-22.
 
-The Claude/Astra synthesis in [RECONSTRUCTION_PLAN.md](RECONSTRUCTION_PLAN.md) prioritizes a language-neutral source-review/manual-action/explicit-confirmation/local-Quest loop. Reuse the existing core and preserve XR identity; phone/2D is the first validation surface. Reader/DeX expansion is frozen rather than deleted. Translation, automatic extraction, Google creation and persistence are follow-up decisions. Source review and local Quests are memory-only, retained by an Activity-scoped ViewModel across recreation, with no process-death recovery. Publication checks current revision and locks the reviewed session; deterministic session/candidate identity prevents repeat insertion within the process.
+The Claude/Astra synthesis in [RECONSTRUCTION_PLAN.md](RECONSTRUCTION_PLAN.md) prioritizes a language-neutral source-review/manual-action/explicit-confirmation/local-Quest loop. Reuse the existing core and preserve XR identity; phone/2D is the first validation surface. Reader/DeX expansion is frozen rather than deleted. Translation, automatic extraction, Google creation and persistence are follow-up decisions. Source review and local Quests are memory-only, retained by an Activity-scoped ViewModel across recreation. Finishing the Activity/task or process termination loses the data; there is no process-death recovery. Publication checks current revision and locks the reviewed session; deterministic session/candidate identity prevents repeat insertion within the process.
 
 ## D-001 — Quest HUD is an independent top-level project
 

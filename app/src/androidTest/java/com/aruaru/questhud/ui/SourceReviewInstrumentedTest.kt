@@ -36,7 +36,8 @@ class SourceReviewInstrumentedTest {
         scroll("source_evidence_0"); composeRule.onNodeWithTag("source_evidence_0").performClick()
         scroll("source_action_input"); composeRule.onNodeWithTag("source_action_input").performTextInput("제안서 초안 보내기")
         scroll("source_add_candidate"); composeRule.onNodeWithTag("source_add_candidate").performClick()
-        scroll("source_accept"); composeRule.onNodeWithTag("source_accept").performClick()
+        val acceptTag = "source_accept_${workspace.state.value.session!!.review!!.actionCandidates.single().id}"
+        scroll(acceptTag); composeRule.onNodeWithTag(acceptTag).performClick()
         capture("03-candidate")
         composeRule.runOnIdle { assertTrue(store.state.value.quests.none { it.userCreated }) }
         scroll("source_confirm"); composeRule.onNodeWithTag("source_confirm").performClick()

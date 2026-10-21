@@ -25,6 +25,17 @@ class QuestHudStoreLocalQuestTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
     @Test
+    fun newestUserQuestPrecedesDemoAndOlderQuestsAfterSync() {
+        val store = QuestHudStore(scope, FakeGateway())
+        repeat(4) { index -> store.addLocalQuests("old-$index", listOf(action(text = "Old $index"))) }
+        store.addLocalQuests("latest", listOf(action(text = "Newest")))
+        assertEquals("Newest", store.state.value.quests.first().title)
+        assertTrue(store.state.value.quests.take(3).all { it.userCreated })
+        store.sync("token")
+        assertEquals("Newest", store.state.value.quests.first().title)
+    }
+
+    @Test
     fun repeatedRegistrationKeepsOriginalTitleAndCompletion() {
         val store = QuestHudStore(scope, FakeGateway())
         val action = action()
@@ -60,7 +71,7 @@ class QuestHudStoreLocalQuestTest {
 
         first.addLocalQuests("ab", listOf(action(id = "c")))
 
-        assertNotEquals(original, first.state.value.quests.last().identity)
+        assertNotEquals(original, first.state.value.quests.first().identity)
     }
 
     @Test
@@ -73,7 +84,7 @@ class QuestHudStoreLocalQuestTest {
         val quest = store.state.value.quests.single { it.userCreated }
         assertEquals(QuestSource.LOCAL, quest.source)
         assertTrue(quest.scheduledEpochDay == before || quest.scheduledEpochDay == LocalDate.now().toEpochDay())
-        assertEquals("LOCAL · 앱 종료 시 삭제", quest.timeLabel)
+        assertEquals("임시 · 화면 완전 종료 시 삭제", quest.timeLabel)
         assertFalse(quest.completed)
         assertEquals(200, quest.title.length)
         assertTrue(QuestHudStore(scope, FakeGateway()).state.value.quests.none { it.userCreated })

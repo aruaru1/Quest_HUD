@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -336,7 +337,8 @@ private fun FlatQuestHud(
         val compactLayout = maxWidth < 720.dp
         val collapsedWidth = minOf(214.dp, (maxWidth - 12.dp) / 2)
         val expandedWidth = minOf(350.dp, maxWidth)
-        val availablePanelHeight = (maxHeight - 102.dp).coerceAtLeast(220.dp)
+        val footerHeight = if (maxHeight < 500.dp || maxWidth < 390.dp) 96.dp else 152.dp
+        val availablePanelHeight = (maxHeight - 84.dp - footerHeight).coerceAtLeast(96.dp)
         val collapsedHeight = minOf(300.dp, availablePanelHeight)
         val expandedHeight = minOf(500.dp, availablePanelHeight)
         LaunchedEffect(compactLayout) {
@@ -369,7 +371,7 @@ private fun FlatQuestHud(
                 if (compactLayout && it) rightExpanded = false
             },
             modifier = Modifier
-                .align(Alignment.CenterStart)
+                .align(Alignment.TopStart)
                 .padding(top = 84.dp)
                 .width(leftWidth)
                 .height(if (leftExpanded) expandedHeight else collapsedHeight),
@@ -389,7 +391,7 @@ private fun FlatQuestHud(
                 if (compactLayout && it) leftExpanded = false
             },
             modifier = Modifier
-                .align(Alignment.CenterEnd)
+                .align(Alignment.TopEnd)
                 .padding(top = 84.dp)
                 .width(rightWidth)
                 .height(if (rightExpanded) expandedHeight else collapsedHeight),
@@ -415,11 +417,12 @@ private fun FlatQuestHud(
         )
         MiniMap(
             direction = state.direction,
-            modifier = Modifier.align(Alignment.BottomStart).size(136.dp),
+            modifier = Modifier.align(Alignment.BottomStart).size(if (footerHeight == 96.dp) 80.dp else 136.dp),
         )
         Button(
             onClick = onOpenConversation,
-            modifier = Modifier.align(Alignment.BottomEnd).width(210.dp),
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .width(minOf(210.dp, (maxWidth - 96.dp).coerceAtLeast(120.dp))).testTag("open_source_review"),
             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
         ) { Text("원문에서 할 일 만들기", fontSize = 12.sp) }
     }
@@ -771,6 +774,7 @@ private fun QuestDrawer(
         modifier = modifier
             .background(panelColor, RoundedCornerShape(18.dp))
             .border(1.dp, Color.White.copy(alpha = if (expanded) 0.14f else 0.08f), RoundedCornerShape(18.dp))
+            .testTag("quest_drawer_${title.lowercase()}")
             .pointerInput(side, expanded) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragDistance = 0f },
@@ -905,11 +909,12 @@ private fun CompactQuestRow(quest: Quest, isNavigating: Boolean) {
                 .size(if (isNavigating) 9.dp else 6.dp)
                 .background(if (isNavigating) Gold else sourceColor(quest.source), CircleShape),
         )
-        Text(quest.title, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(quest.title, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (quest.directSubtaskCount > 0) {
             Text("${quest.directSubtaskCount} SUB", color = Gold.copy(alpha = 0.85f), fontSize = 8.sp, maxLines = 1)
         }
-        Text(quest.timeLabel, color = Muted, fontSize = 9.sp, maxLines = 1)
+        if (!quest.userCreated) Text(quest.timeLabel, color = Muted, fontSize = 9.sp, maxLines = 1)
     }
 }
 
@@ -1106,6 +1111,7 @@ private fun QuestCard(
                 if (quest.source != QuestSource.CALENDAR) TextButton(
                     onClick = { onComplete(quest.identity) },
                     enabled = !quest.completionPending,
+                    modifier = Modifier.testTag("quest_complete_${quest.id}"),
                 ) {
                     Text(
                         when {
@@ -1146,10 +1152,13 @@ private fun RewardOverlay(quest: Quest?, onConsumed: () -> Unit) {
                 onConsumed()
             }
         }
-        Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.BottomStart) {
-            Column(Modifier.fillMaxWidth(0.55f).background(Panel, RoundedCornerShape(12.dp)).padding(12.dp)) {
-                Text("QUEST COMPLETE", color = Gold, fontSize = 12.sp)
-                Text(quest?.title.orEmpty(), color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(20.dp)) {
+            val footer = if (maxHeight < 500.dp || maxWidth < 390.dp) 96.dp else 152.dp
+            Box(Modifier.fillMaxSize().padding(bottom = footer), contentAlignment = Alignment.BottomStart) {
+                Column(Modifier.fillMaxWidth(0.55f).background(Panel, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                    Text("QUEST COMPLETE", color = Gold, fontSize = 12.sp)
+                    Text(quest?.title.orEmpty(), color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

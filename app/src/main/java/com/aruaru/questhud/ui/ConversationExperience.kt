@@ -93,6 +93,8 @@ fun ConversationExperience(
     lifecycleCoordinator: ConversationModeCoordinator,
     speechEnvironment: ConversationSpeechEnvironment = scriptedOnlySpeechEnvironment(),
     liveSpeechEnabled: Boolean = false,
+    sourceReviewError: String? = null,
+    onSourceReview: ((ConversationSession) -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     var session by remember { mutableStateOf(newScriptedConversation()) }
@@ -115,6 +117,8 @@ fun ConversationExperience(
         LiveConversationExperience(
             lifecycleCoordinator = lifecycleCoordinator,
             controller = controller,
+            onSourceReview = onSourceReview,
+            sourceReviewError = sourceReviewError,
             onClose = {
                 controller.close()
                 onClose()
@@ -276,7 +280,7 @@ fun ConversationExperience(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { ConversationHeader(session) }
+                item { ConversationHeader(session, inputMode) }
                 if (session.status == ConversationStatus.REVIEW) {
                     conversationReviewItems(
                         session = session,
@@ -370,7 +374,7 @@ fun ConversationExperience(
 }
 
 @Composable
-private fun ConversationHeader(session: ConversationSession) {
+private fun ConversationHeader(session: ConversationSession, inputMode: ConversationInputMode) {
     val listening = session.status == ConversationStatus.LISTENING
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -410,7 +414,8 @@ private fun ConversationHeader(session: ConversationSession) {
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            "JA → KO · SCRIPTED PROVIDER · NO MICROPHONE",
+            if (inputMode == ConversationInputMode.SCRIPTED) "JA → KO · SCRIPTED PROVIDER · NO MICROPHONE"
+            else "JA ORIGINAL · MICROPHONE PREVIEW · TRANSLATION NOT PROVIDED",
             color = ConversationMuted,
             fontSize = 12.sp,
             letterSpacing = 1.1.sp,
@@ -735,6 +740,8 @@ private fun ConversationLive(
 private fun LiveConversationExperience(
     lifecycleCoordinator: ConversationModeCoordinator,
     controller: ConversationSpeechController,
+    onSourceReview: ((ConversationSession) -> Unit)?,
+    sourceReviewError: String?,
     onClose: () -> Unit,
 ) {
     val captureState by controller.captureState.collectAsState()
@@ -841,6 +848,9 @@ private fun LiveConversationExperience(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    sourceReviewError?.let { message ->
+                        item(key = "source-review-error") { Text(message, color = ListeningOrange) }
+                    }
                     item(key = "live-disclosure") {
                         ConversationCard {
                             Text(
@@ -919,6 +929,7 @@ private fun LiveConversationExperience(
                             onRetry = controller::retry,
                             onFinish = { showFinishConfirmation = true },
                             onClose = onClose,
+                            onSourceReview = onSourceReview,
                         )
                     }
                     item { Spacer(Modifier.height(24.dp)) }
@@ -981,6 +992,7 @@ private fun LiveConversationControls(
     onRetry: () -> Boolean,
     onFinish: () -> Unit,
     onClose: () -> Unit,
+    onSourceReview: ((ConversationSession) -> Unit)?,
 ) {
     val session = captureState.session
     ConversationCard {
@@ -1063,6 +1075,11 @@ private fun LiveConversationControls(
                     color = Color.White,
                     lineHeight = 20.sp,
                 )
+                if (onSourceReview != null && session.utterances.isNotEmpty()) {
+                    Button(onClick = { onSourceReview(session) }, modifier = Modifier.fillMaxWidth().testTag("live_source_review")) {
+                        Text("원문 검토 후 할 일 만들기")
+                    }
+                }
                 Button(
                     onClick = onClose,
                     modifier = Modifier.fillMaxWidth().testTag("live_done"),

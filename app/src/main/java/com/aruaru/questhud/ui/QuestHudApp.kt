@@ -79,6 +79,7 @@ import androidx.xr.compose.subspace.layout.width
 import com.aruaru.questhud.conversation.ConversationModeCoordinator
 import com.aruaru.questhud.conversation.ConversationSpeechEnvironment
 import com.aruaru.questhud.conversation.ExperienceMode
+import com.aruaru.questhud.conversation.SourceReviewWorkspace
 import com.aruaru.questhud.model.DirectionHud
 import com.aruaru.questhud.model.NavigationStatus
 import com.aruaru.questhud.model.Quest
@@ -131,6 +132,7 @@ fun QuestHudApp(
     onRewardConsumed: () -> Unit,
     experienceCoordinator: ConversationModeCoordinator,
     speechEnvironment: ConversationSpeechEnvironment,
+    sourceWorkspace: SourceReviewWorkspace,
 ) {
     val state by stateFlow.collectAsState()
     val experienceState by experienceCoordinator.state.collectAsState()
@@ -146,8 +148,9 @@ fun QuestHudApp(
                 onClose = experienceCoordinator::closeReader,
             )
             } else if (experienceState.mode == ExperienceMode.CONVERSATION) {
-                ConversationExperience(
-                    lifecycleCoordinator = experienceCoordinator,
+                SourceReviewExperience(
+                    workspace = sourceWorkspace,
+                    coordinator = experienceCoordinator,
                     speechEnvironment = speechEnvironment,
                     liveSpeechEnabled = !spatialContentEnabled,
                     onClose = experienceCoordinator::closeConversation,
@@ -414,6 +417,11 @@ private fun FlatQuestHud(
             direction = state.direction,
             modifier = Modifier.align(Alignment.BottomStart).size(136.dp),
         )
+        Button(
+            onClick = onOpenConversation,
+            modifier = Modifier.align(Alignment.BottomEnd).width(210.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
+        ) { Text("원문에서 할 일 만들기", fontSize = 12.sp) }
     }
 }
 
@@ -927,13 +935,13 @@ private fun IntegrationControls(
             onClick = onOpenReader,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("OPEN SPATIAL READER", color = Gold, fontSize = 10.sp)
+            Text("READER · 기존 기능", color = Gold, fontSize = 10.sp)
         }
         OutlinedButton(
             onClick = onOpenConversation,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("OPEN CONVERSATION MODE", color = Mint, fontSize = 10.sp)
+            Text("원문에서 할 일 만들기", color = Mint, fontSize = 12.sp)
         }
         if (showTaskListFilter) {
             OutlinedButton(
@@ -1095,7 +1103,7 @@ private fun QuestCard(
                         Text(if (isNavigating) "TRACKING" else "NAVIGATE", color = Gold, fontSize = 10.sp)
                     }
                 }
-                TextButton(
+                if (quest.source != QuestSource.CALENDAR) TextButton(
                     onClick = { onComplete(quest.identity) },
                     enabled = !quest.completionPending,
                 ) {
@@ -1132,33 +1140,16 @@ private fun SyncLine(status: SyncStatus, message: String) {
 @Composable
 private fun RewardOverlay(quest: Quest?, onConsumed: () -> Unit) {
     AnimatedVisibility(visible = quest != null, enter = fadeIn(), exit = fadeOut()) {
-        val progress by animateFloatAsState(
-            targetValue = if (quest == null) 0f else 1f,
-            animationSpec = tween(700),
-            label = "reward",
-        )
         LaunchedEffect(quest?.id) {
             if (quest != null) {
                 delay(1_100)
                 onConsumed()
             }
         }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(220.dp)) {
-                val radius = size.minDimension * (0.18f + progress * 0.32f)
-                drawCircle(Mint.copy(alpha = 1f - progress * 0.75f), radius, style = Stroke(8f, cap = StrokeCap.Round))
-                repeat(12) { index ->
-                    val angle = Math.toRadians((index * 30).toDouble())
-                    val end = Offset(
-                        center.x + kotlin.math.cos(angle).toFloat() * radius,
-                        center.y + kotlin.math.sin(angle).toFloat() * radius,
-                    )
-                    drawLine(Gold.copy(alpha = 1f - progress * 0.6f), center, end, strokeWidth = 4f)
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("QUEST COMPLETE", color = Gold, fontSize = 15.sp, letterSpacing = 3.sp)
-                Text(quest?.title.orEmpty(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.BottomStart) {
+            Column(Modifier.fillMaxWidth(0.55f).background(Panel, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                Text("QUEST COMPLETE", color = Gold, fontSize = 12.sp)
+                Text(quest?.title.orEmpty(), color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -1180,5 +1171,7 @@ private fun questSourceLabel(quest: Quest): String = if (
 ) {
     "TASKS · ${quest.remoteListTitle}"
 } else {
-    quest.source.name
+    if (quest.source == QuestSource.LOCAL) {
+        if (quest.userCreated) "LOCAL · 내 Quest" else "SAMPLE · 예제"
+    } else quest.source.name
 }

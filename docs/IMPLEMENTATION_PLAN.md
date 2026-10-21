@@ -8,6 +8,10 @@ Calendar location text is geocoded only after an explicit **Navigate** action. C
 
 ## Milestones
 
+### 2026-10-22 reconstruction — source to local Quest
+
+The active implementation order is in [RECONSTRUCTION_PLAN.md](RECONSTRUCTION_PLAN.md): common source-only review, explicit evidence/candidate decisions, revision-bound confirmation, idempotent session-local publication, user-local sync retention, then UI/AVD/Claude verification. Keep Reader/DeX and XR surfaces; freeze their expansion. Optional translation and Google creation are separate later gates. Ephemeral memory ownership survives Activity recreation but does not promise process-death recovery.
+
 ### 0.1 — interactive shell
 
 - three spatial panels on Android XR

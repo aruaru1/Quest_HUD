@@ -2,7 +2,9 @@
 
 Last source-aligned: 2026-10-22
 
-Conversation Mode's next gate is a normal physical Android device. No physical device was connected on 2026-10-22; AVD tests cannot validate microphone hardware, real permission dialogs, service behavior, battery, or thermals. Source and Git history override stale documentation.
+The current reconstruction adds a microphone-independent path: source text review → evidence-linked manual actions → separate confirmation → actual ephemeral local Quests. See [RECONSTRUCTION_PLAN.md](RECONSTRUCTION_PLAN.md) for the Claude/Astra synthesis and follow-up order. Translation, automatic extraction, persistent storage, and new Google publication remain follow-ups.
+
+Conversation speech still requires a normal physical Android device gate. No physical device was connected on 2026-10-22; AVD tests cannot validate microphone hardware, real permission dialogs, service behavior, battery, or thermals. Source and Git history override stale documentation.
 
 ## Project identity
 

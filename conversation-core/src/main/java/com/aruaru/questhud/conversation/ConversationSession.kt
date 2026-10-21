@@ -15,12 +15,24 @@ data class ConversationSession(
     val reviewedCandidateIds: Set<String> = emptySet(),
     val approvedActionsConfirmed: Boolean = false,
     val error: ConversationError? = null,
+    val sourceOnlyReview: Boolean = false,
+    val sourceRevision: Long = 0,
+    val sourceEditedUtteranceIds: Set<String> = emptySet(),
 ) {
     init {
         require(id.isNotBlank()) { "Conversation id cannot be blank" }
         require(sourceLanguage.isNotBlank()) { "Source language cannot be blank" }
         require(targetLanguage.isNotBlank()) { "Target language cannot be blank" }
         require(sourceLanguage != targetLanguage) { "Source and target languages must differ" }
+        require(sourceRevision >= 0L) { "Source revision cannot be negative" }
+        require(!sourceOnlyReview || status == ConversationStatus.REVIEW || status == ConversationStatus.CLOSED) {
+            "Source-only sessions must remain in review or closed"
+        }
+        require(!sourceOnlyReview || utterances.isNotEmpty()) { "Source review requires source text" }
+        require(!sourceOnlyReview || utterances.size <= MAX_UTTERANCES) { "Conversation has too many utterances" }
+        require(!sourceOnlyReview || utterances.all { it.transcript.length <= MAX_SOURCE_TEXT_LENGTH }) {
+            "Source transcript exceeds the text limit"
+        }
         require(startedAt == null || startedAt >= 0L) { "Conversation start timestamp cannot be negative" }
         require(endedAt == null || endedAt >= 0L) { "Conversation end timestamp cannot be negative" }
         require(endedAt == null || startedAt != null) { "Conversation cannot end before it starts" }
@@ -76,7 +88,7 @@ data class ConversationSession(
             require(utterances.all { it.finalTranslation == null }) {
                 "Final translations require completed review content"
             }
-        } else {
+        } else if (!sourceOnlyReview) {
             require(utterances.all { it.finalTranslation != null }) {
                 "Every reviewed utterance requires a final translation"
             }
@@ -85,6 +97,16 @@ data class ConversationSession(
         require(reviewCandidateIds.size == review?.actionCandidates.orEmpty().size) {
             "Review action candidate ids must be unique"
         }
+        require(reviewCandidateIds.size <= MAX_ACTION_CANDIDATES) { "Review has too many action candidates" }
+        require(review?.actionCandidates.orEmpty().all { it.text.length <= MAX_ACTION_TEXT_LENGTH }) {
+            "Action candidate text exceeds the text limit"
+        }
+        val utteranceIds = utterances.mapTo(mutableSetOf()) { it.id }
+        require(sourceEditedUtteranceIds.all(utteranceIds::contains) &&
+            (sourceOnlyReview || sourceEditedUtteranceIds.isEmpty())) { "Source edit markers require source review utterances" }
+        require(review?.actionCandidates.orEmpty().all { candidate ->
+            candidate.evidenceUtteranceIds.all(utteranceIds::contains)
+        }) { "Action evidence must reference this conversation" }
         require(reviewedCandidateIds.all(reviewCandidateIds::contains)) {
             "Reviewed candidate ids must belong to this conversation review"
         }
@@ -191,6 +213,89 @@ data class ConversationSession(
         )
     }
 
+    fun openSourceReview(): ConversationSession {
+        require(status == ConversationStatus.PROCESSING) { "Source review requires stopped capture" }
+        require(utterances.isNotEmpty()) { "Source review requires source text" }
+        return copy(
+            status = ConversationStatus.REVIEW,
+            sourceOnlyReview = true,
+            review = ConversationReview(emptyList(), emptyList(), emptyList()),
+            reviewedCandidateIds = emptySet(),
+            approvedActionsConfirmed = false,
+        )
+    }
+
+    fun editSourceTranscript(utteranceId: String, text: String): ConversationSession {
+        require(status == ConversationStatus.REVIEW && sourceOnlyReview) {
+            "Source text can only be edited during source review"
+        }
+        require(text.isNotBlank() && text.length <= MAX_SOURCE_TEXT_LENGTH) {
+            "Source text must be non-blank and within the text limit"
+        }
+        require(utterances.any { it.id == utteranceId }) { "Unknown utterance" }
+        val currentReview = requireNotNull(review)
+        val affectedIds = currentReview.actionCandidates
+            .filter { utteranceId in it.evidenceUtteranceIds }
+            .mapTo(mutableSetOf()) { it.id }
+        return copy(
+            utterances = utterances.map { utterance ->
+                if (utterance.id == utteranceId) {
+                    utterance.copy(
+                        transcript = text,
+                        liveTranslation = null,
+                        finalTranslation = null,
+                        finalTranslationProvenance = null,
+                        userEdited = false,
+                    )
+                } else {
+                    utterance
+                }
+            },
+            review = currentReview.copy(
+                summary = emptyList(),
+                decisions = emptyList(),
+                actionCandidates = currentReview.actionCandidates.map { candidate ->
+                    if (candidate.id in affectedIds) {
+                        candidate.copy(status = CandidateStatus.SUGGESTED, target = null)
+                    } else {
+                        candidate
+                    }
+                },
+            ),
+            reviewedCandidateIds = reviewedCandidateIds - affectedIds,
+            approvedActionsConfirmed = false,
+            sourceRevision = nextSourceRevision(),
+            sourceEditedUtteranceIds = sourceEditedUtteranceIds + utteranceId,
+        )
+    }
+
+    fun addSourceAction(candidateId: String, text: String, evidenceIds: List<String>): ConversationSession {
+        require(status == ConversationStatus.REVIEW && sourceOnlyReview) {
+            "Manual actions can only be added during source review"
+        }
+        val currentReview = requireNotNull(review)
+        require(currentReview.actionCandidates.none { it.id == candidateId }) { "Action candidate id already exists" }
+        require(currentReview.actionCandidates.size < MAX_ACTION_CANDIDATES) { "Review has too many action candidates" }
+        require(text.isNotBlank() && text.length <= MAX_ACTION_TEXT_LENGTH) {
+            "Action text must be non-blank and within the text limit"
+        }
+        val utteranceIds = utterances.mapTo(mutableSetOf()) { it.id }
+        require(evidenceIds.isNotEmpty() && evidenceIds.distinct().size == evidenceIds.size &&
+            evidenceIds.all(utteranceIds::contains)
+        ) { "Action evidence must be non-empty, unique, and reference this conversation" }
+        return copy(
+            review = currentReview.copy(
+                actionCandidates = currentReview.actionCandidates + ActionCandidate(
+                    id = candidateId,
+                    text = text,
+                    evidenceUtteranceIds = evidenceIds.toList(),
+                ),
+            ),
+            approvedActionsConfirmed = false,
+            sourceRevision = nextSourceRevision(),
+        )
+    }
+
     fun reviewAction(
         candidateId: String,
         decision: CandidateStatus,
@@ -219,6 +324,7 @@ data class ConversationSession(
             review = currentReview.copy(actionCandidates = updated),
             reviewedCandidateIds = reviewedCandidateIds + candidateId,
             approvedActionsConfirmed = false,
+            sourceRevision = nextSourceRevision(),
         )
     }
 
@@ -237,6 +343,7 @@ data class ConversationSession(
             review = currentReview.copy(actionCandidates = updated),
             reviewedCandidateIds = reviewedCandidateIds - candidateId,
             approvedActionsConfirmed = false,
+            sourceRevision = nextSourceRevision(),
         )
     }
 
@@ -257,6 +364,7 @@ data class ConversationSession(
                 }
             },
             approvedActionsConfirmed = false,
+            sourceRevision = nextSourceRevision(),
         )
     }
 
@@ -279,15 +387,26 @@ data class ConversationSession(
     fun editActionCandidateText(candidateId: String, text: String): ConversationSession {
         require(status == ConversationStatus.REVIEW) { "Actions can only be edited during review" }
         require(text.isNotBlank()) { "Action candidate text cannot be blank" }
+        require(text.length <= MAX_ACTION_TEXT_LENGTH) { "Action candidate text exceeds the text limit" }
         val currentReview = requireNotNull(review)
         require(currentReview.actionCandidates.any { it.id == candidateId }) { "Unknown action candidate" }
         return copy(
             review = currentReview.copy(
                 actionCandidates = currentReview.actionCandidates.map { candidate ->
-                    if (candidate.id == candidateId) candidate.copy(text = text) else candidate
+                    if (candidate.id == candidateId) {
+                        candidate.copy(
+                            text = text,
+                            status = if (sourceOnlyReview) CandidateStatus.SUGGESTED else candidate.status,
+                            target = if (sourceOnlyReview) null else candidate.target,
+                        )
+                    } else {
+                        candidate
+                    }
                 },
             ),
+            reviewedCandidateIds = if (sourceOnlyReview) reviewedCandidateIds - candidateId else reviewedCandidateIds,
             approvedActionsConfirmed = false,
+            sourceRevision = nextSourceRevision(),
         )
     }
 
@@ -358,10 +477,18 @@ data class ConversationSession(
     }
 
     fun renameParticipant(label: String): ConversationSession =
-        copy(participant = participant.copy(label = label))
+        copy(
+            participant = participant.copy(label = label),
+            approvedActionsConfirmed = if (sourceOnlyReview) false else approvedActionsConfirmed,
+            sourceRevision = nextSourceRevision(),
+        )
 
     fun linkContact(lookupKey: String?): ConversationSession =
-        copy(participant = participant.copy(contactLookupKey = lookupKey))
+        copy(
+            participant = participant.copy(contactLookupKey = lookupKey),
+            approvedActionsConfirmed = if (sourceOnlyReview) false else approvedActionsConfirmed,
+            sourceRevision = nextSourceRevision(),
+        )
 
     fun close(): ConversationSession {
         require(status == ConversationStatus.REVIEW || status == ConversationStatus.ERROR) {
@@ -389,6 +516,51 @@ data class ConversationSession(
         return copy(
             review = update(currentReview, lines.toMutableList().also { it[index] = text }),
             approvedActionsConfirmed = false,
+            sourceRevision = nextSourceRevision(),
         )
+    }
+
+    private fun nextSourceRevision(): Long {
+        if (!sourceOnlyReview) return sourceRevision
+        check(sourceRevision < Long.MAX_VALUE) { "Source revision limit reached" }
+        return sourceRevision + 1
+    }
+
+    companion object {
+        const val MAX_SOURCE_TEXT_LENGTH = 4_000
+        const val MAX_UTTERANCES = 50
+        const val MAX_ACTION_TEXT_LENGTH = 200
+        const val MAX_ACTION_CANDIDATES = 20
+
+        fun fromText(
+            id: String,
+            text: String,
+            now: Long,
+            speaker: Speaker = Speaker.UNKNOWN,
+        ): ConversationSession {
+            require(text.isNotBlank() && text.length <= MAX_SOURCE_TEXT_LENGTH) {
+                "Source text must be non-blank and within the text limit"
+            }
+            return ConversationSession(
+                id = id,
+                startedAt = now,
+                endedAt = now,
+                status = ConversationStatus.REVIEW,
+                sourceLanguage = "und",
+                targetLanguage = "ko",
+                utterances = listOf(
+                    Utterance(
+                        id = "$id-source-1",
+                        sequence = 0,
+                        startedAt = now,
+                        endedAt = now,
+                        speaker = speaker,
+                        transcript = text,
+                    ),
+                ),
+                review = ConversationReview(emptyList(), emptyList(), emptyList()),
+                sourceOnlyReview = true,
+            )
+        }
     }
 }

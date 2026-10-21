@@ -17,11 +17,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import com.aruaru.questhud.conversation.AndroidSpeechRecognizerFactory
 import com.aruaru.questhud.conversation.ConversationModeCoordinator
 import com.aruaru.questhud.conversation.ConversationSpeechEnvironment
 import com.aruaru.questhud.conversation.ExperienceMode
-import com.aruaru.questhud.data.GoogleWorkspaceQuestGateway
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestIdentity
 import com.aruaru.questhud.model.identity
@@ -33,7 +33,7 @@ import com.aruaru.questhud.reader.ReaderClipShareActivity
 import com.aruaru.questhud.skin.CompassSkinImporter
 import com.aruaru.questhud.skin.CompassSkinMutationSequence
 import com.aruaru.questhud.skin.CompassSkinPolicy
-import com.aruaru.questhud.state.QuestHudStore
+import com.aruaru.questhud.state.QuestHudViewModel
 import com.aruaru.questhud.ui.QuestHudApp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
@@ -49,7 +49,8 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val authorizationClient by lazy { Identity.getAuthorizationClient(this) }
-    private val store by lazy { QuestHudStore(lifecycleScope, GoogleWorkspaceQuestGateway()) }
+    private val hudViewModel by lazy { ViewModelProvider(this)[QuestHudViewModel::class.java] }
+    private val store get() = hudViewModel.store
     private val experienceCoordinator = ConversationModeCoordinator()
     private val speechRecognizerFactory by lazy { AndroidSpeechRecognizerFactory(this) }
     private val conversationSpeechEnvironment by lazy {
@@ -171,6 +172,7 @@ class MainActivity : ComponentActivity() {
                 onRewardConsumed = store::consumeReward,
                 experienceCoordinator = experienceCoordinator,
                 speechEnvironment = conversationSpeechEnvironment,
+                sourceWorkspace = hudViewModel.sourceReview,
             )
         }
     }

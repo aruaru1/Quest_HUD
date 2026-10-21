@@ -93,6 +93,8 @@ fun ConversationExperience(
     lifecycleCoordinator: ConversationModeCoordinator,
     speechEnvironment: ConversationSpeechEnvironment = scriptedOnlySpeechEnvironment(),
     liveSpeechEnabled: Boolean = false,
+    sourceReviewError: String? = null,
+    onSourceReview: ((ConversationSession) -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     var session by remember { mutableStateOf(newScriptedConversation()) }
@@ -115,6 +117,8 @@ fun ConversationExperience(
         LiveConversationExperience(
             lifecycleCoordinator = lifecycleCoordinator,
             controller = controller,
+            onSourceReview = onSourceReview,
+            sourceReviewError = sourceReviewError,
             onClose = {
                 controller.close()
                 onClose()
@@ -186,7 +190,7 @@ fun ConversationExperience(
                     if (hasCapturedUtterances) {
                         "종료하면 입력을 먼저 끈 뒤 현재 발화만 검토합니다."
                     } else {
-                        "검토할 발화가 없습니다. 입력을 끄고 검토 없이 Quest로 돌아갑니다."
+                        "검토할 발화가 없습니다. 입력을 끄고 검토 없이 이전 화면으로 돌아갑니다."
                     },
                 )
             },
@@ -216,7 +220,7 @@ fun ConversationExperience(
             title = { Text("처리를 중단할까요?") },
             text = { Text("입력은 이미 꺼져 있습니다. 현재 대화 검토 결과는 저장되지 않습니다.") },
             confirmButton = {
-                Button(onClick = onClose) { Text("중단하고 Quest로") }
+                Button(onClick = onClose) { Text("중단하고 돌아가기") }
             },
             dismissButton = {
                 OutlinedButton(onClick = { showProcessingExitConfirmation = false }) { Text("처리 계속") }
@@ -276,7 +280,7 @@ fun ConversationExperience(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { ConversationHeader(session) }
+                item { ConversationHeader(session, inputMode) }
                 if (session.status == ConversationStatus.REVIEW) {
                     conversationReviewItems(
                         session = session,
@@ -370,7 +374,7 @@ fun ConversationExperience(
 }
 
 @Composable
-private fun ConversationHeader(session: ConversationSession) {
+private fun ConversationHeader(session: ConversationSession, inputMode: ConversationInputMode) {
     val listening = session.status == ConversationStatus.LISTENING
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -410,7 +414,8 @@ private fun ConversationHeader(session: ConversationSession) {
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            "JA → KO · SCRIPTED PROVIDER · NO MICROPHONE",
+            if (inputMode == ConversationInputMode.SCRIPTED) "JA → KO · SCRIPTED PROVIDER · NO MICROPHONE"
+            else "JA ORIGINAL · MICROPHONE PREVIEW · TRANSLATION NOT PROVIDED",
             color = ConversationMuted,
             fontSize = 12.sp,
             letterSpacing = 1.1.sp,
@@ -442,7 +447,7 @@ private fun ErrorPanel(
         if (canRetry) {
             Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("다시 시도") }
         }
-        OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Quest로 돌아가기") }
+        OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("이전 화면으로") }
     }
 }
 
@@ -735,6 +740,8 @@ private fun ConversationLive(
 private fun LiveConversationExperience(
     lifecycleCoordinator: ConversationModeCoordinator,
     controller: ConversationSpeechController,
+    onSourceReview: ((ConversationSession) -> Unit)?,
+    sourceReviewError: String?,
     onClose: () -> Unit,
 ) {
     val captureState by controller.captureState.collectAsState()
@@ -801,11 +808,11 @@ private fun LiveConversationExperience(
             title = { Text("대화를 닫을까요?") },
             text = {
                 Text(
-                    "마이크를 즉시 끄고 현재 원문을 저장하지 않은 채 Quest로 돌아갑니다.",
+                    "마이크를 즉시 끄고 현재 원문을 저장하지 않은 채 이전 화면으로 돌아갑니다.",
                 )
             },
             confirmButton = {
-                Button(onClick = onClose) { Text("닫고 Quest로") }
+                Button(onClick = onClose) { Text("닫고 돌아가기") }
             },
             dismissButton = {
                 OutlinedButton(onClick = { showDiscardConfirmation = false }) { Text("계속") }
@@ -841,6 +848,9 @@ private fun LiveConversationExperience(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    sourceReviewError?.let { message ->
+                        item(key = "source-review-error") { Text(message, color = ListeningOrange) }
+                    }
                     item(key = "live-disclosure") {
                         ConversationCard {
                             Text(
@@ -919,6 +929,7 @@ private fun LiveConversationExperience(
                             onRetry = controller::retry,
                             onFinish = { showFinishConfirmation = true },
                             onClose = onClose,
+                            onSourceReview = onSourceReview,
                         )
                     }
                     item { Spacer(Modifier.height(24.dp)) }
@@ -981,6 +992,7 @@ private fun LiveConversationControls(
     onRetry: () -> Boolean,
     onFinish: () -> Unit,
     onClose: () -> Unit,
+    onSourceReview: ((ConversationSession) -> Unit)?,
 ) {
     val session = captureState.session
     ConversationCard {
@@ -1063,10 +1075,15 @@ private fun LiveConversationControls(
                     color = Color.White,
                     lineHeight = 20.sp,
                 )
+                if (onSourceReview != null && session.utterances.isNotEmpty()) {
+                    Button(onClick = { onSourceReview(session) }, modifier = Modifier.fillMaxWidth().testTag("live_source_review")) {
+                        Text("원문 검토 후 할 일 만들기")
+                    }
+                }
                 Button(
                     onClick = onClose,
                     modifier = Modifier.fillMaxWidth().testTag("live_done"),
-                ) { Text("Quest로 돌아가기") }
+                ) { Text("이전 화면으로") }
             }
 
             ConversationSpeechPhase.ERROR -> {
@@ -1082,7 +1099,7 @@ private fun LiveConversationControls(
                     ) { Text("발화 대기로 돌아가기") }
                 }
                 OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                    Text("Quest로 돌아가기")
+                    Text("이전 화면으로")
                 }
             }
 
@@ -1257,7 +1274,7 @@ private fun LazyListScope.conversationReviewItems(
             }
             if (session.approvedActionsConfirmed) {
                 Text(
-                    "${session.approvedExports().size}개 항목이 검토 완료되었습니다. 이 프로토타입은 실제로 등록하지 않습니다.",
+                    "${session.approvedExports().size}개 항목이 검토 완료되었습니다. 이 예제는 실제로 등록하지 않습니다.",
                     color = ConversationMint,
                     fontSize = 13.sp,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
@@ -1271,7 +1288,7 @@ private fun LazyListScope.conversationReviewItems(
                 ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Quest로 돌아가기", fontWeight = FontWeight.Bold)
+                Text("이전 화면으로", fontWeight = FontWeight.Bold)
             }
         }
     }

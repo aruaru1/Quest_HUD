@@ -35,6 +35,7 @@ data class Quest(
     val scheduledEpochDay: Long? = null,
     val completionPending: Boolean = false,
     val completionError: String? = null,
+    val userCreated: Boolean = false,
 ) {
     init {
         require(!completed || !completionPending) {

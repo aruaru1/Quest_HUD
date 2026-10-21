@@ -10,3 +10,4 @@ build/
 *.properties.local
 secrets.properties
 logs/
+output/

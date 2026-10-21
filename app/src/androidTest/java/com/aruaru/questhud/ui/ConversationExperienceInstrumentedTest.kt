@@ -60,7 +60,7 @@ class ConversationExperienceInstrumentedTest {
 
         Espresso.pressBack()
         composeRule.onNodeWithText(
-            "검토할 발화가 없습니다. 입력을 끄고 검토 없이 Quest로 돌아갑니다.",
+            "검토할 발화가 없습니다. 입력을 끄고 검토 없이 이전 화면으로 돌아갑니다.",
         ).assertIsDisplayed()
         composeRule.onNodeWithText("검토 없이 종료").performClick()
 
@@ -115,10 +115,10 @@ class ConversationExperienceInstrumentedTest {
         composeRule.onNodeWithText("확정").performClick()
 
         composeRule.onNodeWithTag("conversation_content").performScrollToNode(
-            hasText("1개 항목이 검토 완료되었습니다. 이 프로토타입은 실제로 등록하지 않습니다."),
+            hasText("1개 항목이 검토 완료되었습니다. 이 예제는 실제로 등록하지 않습니다."),
         )
         composeRule.onNodeWithText(
-            "1개 항목이 검토 완료되었습니다. 이 프로토타입은 실제로 등록하지 않습니다.",
+            "1개 항목이 검토 완료되었습니다. 이 예제는 실제로 등록하지 않습니다.",
         ).assertIsDisplayed()
     }
 }

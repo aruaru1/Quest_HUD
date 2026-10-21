@@ -14,7 +14,7 @@ After saving finishes, the current source draft/review, action decisions, regist
 
 ## Storage and privacy
 
-Input saves debounce for 350 ms and flush immediately on host stop. A fixed LazyColumn input key preserves focus across save/error updates; review is disabled until the visible input matches the committed draft.
+Input saves debounce for 350 ms and flush immediately on host stop. A fixed LazyColumn input key preserves focus across save/error updates; review is disabled until the visible input matches the committed draft. Oversize-paste feedback survives TextField rollback callbacks and older in-flight saves until a genuine edit or explicit retry.
 
 One process-owned `SourceReviewWorkspace` serializes mutations with a mutex on the main dispatcher and performs reads/writes on `Dispatchers.IO`. An accepted commit runs through disk completion and authoritative state update without Activity cancellation. ViewModels observe only committed local Quests; Google integration/token ownership remains ViewModel scoped.
 

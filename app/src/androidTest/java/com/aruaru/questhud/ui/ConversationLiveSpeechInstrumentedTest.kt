@@ -153,6 +153,10 @@ class ConversationLiveSpeechInstrumentedTest {
             assertEquals(0, recognizer.startCount)
             grantPermissionRequest = true
         }
+        // The denial/rationale message increases setup height on a narrow phone viewport.
+        composeRule.onNodeWithTag("conversation_content")
+            .performScrollToNode(hasTestTag("start_conversation"))
+        composeRule.onNodeWithTag("start_conversation").assertIsDisplayed()
         composeRule.onNodeWithTag("start_conversation").performClick()
         composeRule.onNodeWithText("MIC ON · LISTENING").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(2, permissionRequests) }

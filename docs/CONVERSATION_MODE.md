@@ -2,7 +2,7 @@
 
 Status: source-only manual review and local Quest publication implemented; scripted example and bounded Android `SpeechRecognizer` retained / normal physical-device microphone validation pending / translation, automatic post-processing, external publication, and XR microphone capture not connected
 
-The default entry is text → source review → evidence-linked manual actions → separate confirmation → ephemeral local Quests. Completed live originals can enter the same review. The scripted flow below remains an example with no publisher. Source review/store are Activity-scoped memory: recreation retains them, but closing the Activity/task or app loses them. See [RECONSTRUCTION_PLAN.md](RECONSTRUCTION_PLAN.md).
+The default entry is text → source review → evidence-linked manual actions → separate confirmation → durable device-local Quests. Completed live originals can enter the same review. The scripted flow below remains an example with no publisher. The current source draft/review and local Quests survive full exit after saving; pending final confirmation is cleared on process restart. Reader shares and active/scripted capture remain transient. See [LOCAL_PERSISTENCE.md](LOCAL_PERSISTENCE.md). See [RECONSTRUCTION_PLAN.md](RECONSTRUCTION_PLAN.md).
 
 Provenance: migrated from the retired `Conversation_Assist` draft at commit `941c113` on 2026-08-11. Quest HUD is now the only product and roadmap owner for this capability.
 

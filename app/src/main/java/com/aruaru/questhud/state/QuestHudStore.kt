@@ -1,7 +1,6 @@
 package com.aruaru.questhud.state
 
 import com.aruaru.questhud.conversation.ApprovedActionExport
-import com.aruaru.questhud.conversation.CandidateTarget
 import com.aruaru.questhud.data.WorkspaceQuestGateway
 import com.aruaru.questhud.data.WorkspaceQuestSyncResult
 import com.aruaru.questhud.data.demoQuests
@@ -15,8 +14,6 @@ import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.model.taskListFilterOptions
 import com.aruaru.questhud.navigation.headingLabel
 import com.aruaru.questhud.navigation.normalizeDegrees
-import java.security.MessageDigest
-import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -30,6 +27,8 @@ class QuestHudStore(
     private val scope: CoroutineScope,
     private val gateway: WorkspaceQuestGateway,
 ) {
+    internal var completeLocal: ((QuestIdentity) -> Unit)? = null
+
     private val initialQuests = demoQuests()
     private val mutableState = MutableStateFlow(
         QuestHudState(
@@ -51,34 +50,7 @@ class QuestHudStore(
 
     /** Internal sink; the caller must obtain the current session's final approved exports. */
     internal fun addLocalQuests(sessionId: String, actions: List<ApprovedActionExport>): Int {
-        require(sessionId.isNotBlank()) { "A local quest requires a session id" }
-        require(actions.map { it.candidateId }.distinct().size == actions.size) {
-            "Local quest candidate ids must be unique within a batch"
-        }
-        // Validate and construct the entire batch before changing either collection.
-        val today = LocalDate.now().toEpochDay()
-        val candidates = actions.map { action ->
-            require(action.candidateId.isNotBlank()) { "A local quest requires a candidate id" }
-            require(action.target == CandidateTarget.QUEST) { "Only Quest exports can become local quests" }
-            require(action.text.isNotBlank() && action.text.length <= 200) {
-                "Local quest text must contain between 1 and 200 characters"
-            }
-            require(action.evidenceUtteranceIds.isNotEmpty() &&
-                action.evidenceUtteranceIds.all(String::isNotBlank) &&
-                action.evidenceUtteranceIds.distinct().size == action.evidenceUtteranceIds.size) {
-                "Local quests require nonblank, unique evidence ids"
-            }
-            val key = "${sessionId.length}:$sessionId${action.candidateId.length}:${action.candidateId}"
-            val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
-            Quest(
-                id = "conversation-local-" + digest.joinToString("") { "%02x".format(it) },
-                title = action.text,
-                timeLabel = "임시 · 화면 완전 종료 시 삭제",
-                source = QuestSource.LOCAL,
-                scheduledEpochDay = today,
-                userCreated = true,
-            )
-        }
+        val candidates = com.aruaru.questhud.data.localQuestCandidates(sessionId, actions)
         val additions = candidates.filter { it.identity !in userLocalQuests }
         if (additions.isEmpty()) return 0
         val newestFirst = additions + userLocalQuests.values
@@ -86,6 +58,18 @@ class QuestHudStore(
         newestFirst.forEach { userLocalQuests[it.identity] = it }
         mutableState.value = mutableState.value.copy(quests = additions + mutableState.value.quests)
         return additions.size
+    }
+
+    internal fun replaceLocalQuests(quests: List<Quest>) {
+        userLocalQuests.clear()
+        quests.forEach { userLocalQuests[it.identity] = it }
+        mutableState.value = mutableState.value.copy(
+            quests = quests + mutableState.value.quests.filterNot { it.userCreated && it.source == QuestSource.LOCAL },
+        )
+    }
+
+    internal fun rewardLocal(identity: QuestIdentity) {
+        mutableState.value = mutableState.value.copy(rewardQuest = userLocalQuests[identity])
     }
 
     fun authorizationStarted() {
@@ -279,6 +263,10 @@ class QuestHudStore(
         val quest = mutableState.value.quests.firstOrNull { it.identity == identity } ?: return
         if (quest.completed || quest.completionPending) return
 
+        if (quest.userCreated && quest.source == QuestSource.LOCAL && completeLocal != null) {
+            completeLocal!!.invoke(identity)
+            return
+        }
         val token = accessToken
         if (token != null && quest.source == QuestSource.TASKS) {
             val isRetry = quest.completionError != null

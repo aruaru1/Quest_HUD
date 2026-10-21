@@ -2,7 +2,7 @@
 
 Last source-aligned: 2026-10-22
 
-The current reconstruction adds a microphone-independent path: source text review → evidence-linked manual actions → separate confirmation → actual ephemeral local Quests. See [RECONSTRUCTION_PLAN.md](RECONSTRUCTION_PLAN.md) for the Claude/Astra synthesis and follow-up order. Translation, automatic extraction, persistent storage, and new Google publication remain follow-ups.
+The current reconstruction adds a microphone-independent path: source text review → evidence-linked manual actions → separate confirmation → actual durable device-local Quests. See [RECONSTRUCTION_PLAN.md](RECONSTRUCTION_PLAN.md) for the Claude/Astra synthesis and follow-up order. Translation, automatic extraction and new Google publication remain follow-ups. The current source/review, local Quests and their completion state now persist in app-private, backup-excluded storage; see [LOCAL_PERSISTENCE.md](LOCAL_PERSISTENCE.md).
 
 Conversation speech still requires a normal physical Android device gate. No physical device was connected on 2026-10-22; AVD tests cannot validate microphone hardware, real permission dialogs, service behavior, battery, or thermals. Source and Git history override stale documentation.
 
@@ -91,7 +91,7 @@ Do not create a second source directory to register the Codex project. The saved
 - Default text input and completed live originals share a source-only review; no invented translation/summary.
 - Manual evidence-linked actions, explicit accept/dismiss, separate revision-bound confirmation, then actual local Quest insertion.
 - Registered reviews lock; repeated registration is deduplicated per session/candidate. New local items appear before demos/older items and survive fake-gateway sync reconciliation.
-- Activity-scoped ViewModel retains review/store across recreation; closing the Activity/task or app loses the data. No disk persistence or new Google write adapter.
+- A process-owned serialized queue atomically commits current source/review and user-created local Quests. Saving completes before registration/completion success; process restart restores data and clears pending final confirmation. No new Google write adapter.
 
 ### Scripted example (retained)
 

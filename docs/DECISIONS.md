@@ -232,3 +232,14 @@ Decision:
 Reason:
 
 Document providers, geocoders, and network writes complete outside the initiating UI event and may fail, return late, or supply unexpectedly large input. Bounded staging and explicit pending/request identities keep old data recoverable and prevent stale or failed asynchronous work from being presented as a successful user action.
+
+
+## D-014 — User-authorized device-local source and Quest persistence
+
+Status: accepted — 2026-10-22
+
+The user explicitly replaces the reconstruction MVP's ephemeral source/Quest policy. Keep the current draft or source review, candidate decisions, publication lock, user-created local Quests and completion state after full app exit. Replacing the current source is an explicit destructive action; previous local Quests remain. A separate confirmed action deletes all locally stored source and Quests.
+
+Use one process-owned coroutine queue and one versioned, bounded, allowlisted snapshot in Android `noBackupFilesDir`, committed with `AtomicFile` off the UI thread. Publication lock and local Quest batch share a commit; completion rewards follow committed state. Activity finish cannot cancel an accepted save. Pending final confirmation is never serialized. Corrupt/unsupported/unreadable data blocks writes instead of being overwritten; retry rereads the original file. Only a separate destructive recovery confirmation may initialize an unreadable file. Input saves debounce and flush on host stop; committed bytes are verified after AtomicFile replacement.
+
+Retain the existing no-backup manifest/rules. Do not persist OAuth tokens, remote Workspace data, navigation/location, Reader shares, raw audio, active recognizers or contact lookup keys. Device loss, app uninstall and Android clear-data are outside this local-only retention guarantee. No new dependency, cloud sync, external write or deployment is introduced.

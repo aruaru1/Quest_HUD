@@ -210,3 +210,8 @@ No client secret is placed in the Android project. Live sync starts only when th
 - connected sender/receiver intent contract tests when an emulator or device is available
 - Conversation UI tests for empty capture, host-stop input shutdown, scrolling review, and final confirmation when an emulator or device is available
 - normal Android physical-device checks (Conversation C01–C14 in [DEVICE_UAT.md](DEVICE_UAT.md)) before enabling XR microphone capture, followed by separate physical XR comfort and lifecycle UAT
+
+
+## Local persistence follow-up (2026-10-22)
+
+The user's full-exit retention request supersedes the earlier ephemeral-only source/Quest MVP. Current draft/review and registered local Quests now use a process-owned serialized `AtomicFile` snapshot in `noBackupFilesDir`. Completion is durable; pending final confirmation must be requested again after a process restart. Reader shares, active speech capture, Google tokens/data and navigation remain transient. See [LOCAL_PERSISTENCE.md](LOCAL_PERSISTENCE.md) for lifecycle, retention, recovery and validation boundaries.

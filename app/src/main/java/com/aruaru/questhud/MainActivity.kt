@@ -193,6 +193,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        hudViewModel.sourceReview.flushInput()
         experienceCoordinator.onHostStopped()
         if (cancelPendingTargetResolution()) {
             navigationTracker.clearWaypoint()

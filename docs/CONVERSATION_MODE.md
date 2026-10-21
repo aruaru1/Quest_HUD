@@ -176,13 +176,13 @@ Batch acceptance must still show every item and destination before a write. Part
 1. Unit-test `conversation-core` state, evidence, editing, error/retry, and final-confirmation invariants. (implemented in source)
 2. Add a 2D Conversation setup/live/review flow using scripted utterances, including truthful zero/partial results and rejection of non-fixture input. (implemented in source)
 3. Bind input to Activity/mode lifecycle, defer Reader shares without replacing an active conversation, and add UI coverage for empty capture, host stop, scrolling review, and final confirmation. (implemented and validated on the Android XR AVD)
-4. Run the current scripted flow and lifecycle checklist on a normal physical Android device. (local unit, lint, assembly, launcher smoke, and connected-test gates complete)
+4. Run the current scripted flow and lifecycle checklist on a normal physical Android device. (physical-device gate pending; local and AVD results do not close it)
 5. Add microphone permission and a bounded Android `SpeechRecognizer` adapter. (implemented and tested with fake recognizer UI coverage on the Android XR AVD)
-6. Validate denial, pause, stop, Activity backgrounding, service loss, segment restart, battery, and remote-processing disclosure on normal physical phones before enabling XR microphone capture.
+6. Validate denial/settings return, pause, stop, Activity backgrounding, service loss, segment restart, battery, and remote-processing disclosure on normal physical phones before enabling XR microphone capture. Use [DEVICE_UAT.md, C01–C14](DEVICE_UAT.md#conversation-mode-normal-physical-android-device). Setup refreshes permission on resume; returning from settings still requires explicit first-start.
 7. Add and benchmark ML Kit live translation for the selected language pairs.
 8. Replace the deterministic fake with a capability-selected post-processor while preserving the existing typed output validation and transcript fallback.
 9. Add real Quest/Calendar/Tasks publisher adapters behind the existing final-confirmation boundary and test partial publication.
-9. Connect the same core contract to the XR panel and test obstruction, comfort, thermals, battery, and microphone behavior on physical XR hardware.
+10. Connect the same core contract to the XR panel and test obstruction, comfort, thermals, battery, and microphone behavior on physical XR hardware.
 
 ## Success measures
 

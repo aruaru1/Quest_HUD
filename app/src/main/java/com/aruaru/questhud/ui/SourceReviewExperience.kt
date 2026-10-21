@@ -146,7 +146,7 @@ private fun SourceReviewContent(
                     label = { Text("메모 또는 대화 원문") }, minLines = 4,
                     supportingText = { Text("${(draftInput ?: state.input).length}/4000 · 저장 완료 후 앱 종료·재실행에도 유지") },
                     colors = reviewFieldColors(), modifier = Modifier.fillMaxWidth().testTag("source_input"))
-                if (!state.busy && (state.error != null || (draftInput != null && draftInput != state.input))) TextButton(enabled = available, onClick = { workspace.input(draftInput ?: state.input) }) { Text("입력 다시 저장") }
+                if (!state.busy && (state.error != null || (draftInput != null && draftInput != state.input))) TextButton(enabled = available, onClick = { workspace.input(draftInput ?: state.input, force = true) }) { Text("입력 다시 저장") }
                 Button(onClick = workspace::reviewText, enabled = available && state.error == null && (draftInput == null || draftInput == state.input) && state.input.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("source_review")) { Text("원문 검토") }
             }
             item(key = "capture") { OutlinedButton(enabled = available, onClick = { showCapture = true }, modifier = Modifier.fillMaxWidth()) { Text("음성 미리보기 / 예제 열기") } }

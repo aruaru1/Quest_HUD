@@ -157,6 +157,18 @@ class LocalWorkspacePersistenceTest {
         assertEquals(1, first.localQuests.value.size)
     }
 
+    @Test fun oversizeErrorSurvivesAcceptedValueReplayAndPendingSave() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        first.input("정상 원문")
+        first.input("x".repeat(4001))
+        first.input("정상 원문") // TextField's rollback callback must not clear the error.
+        first.saved()
+        assertTrue(first.state.value.error!!.contains("4,000"))
+        assertEquals("정상 원문", disk.read().review.input)
+        first.input("정상 원문", force = true); first.saved()
+        assertNull(first.state.value.error)
+    }
+
     @Test fun codecRejectsTruncationUnsupportedVersionAndInvalidPublishedPair() {
         val bytes = LocalWorkspaceCodec.encode(LocalWorkspaceSnapshot(SourceReviewState(input = "日本語 한국어 😀")))
         assertEquals("日本語 한국어 😀", LocalWorkspaceCodec.decode(bytes).review.input)

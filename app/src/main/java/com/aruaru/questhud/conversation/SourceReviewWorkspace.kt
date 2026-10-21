@@ -42,6 +42,7 @@ class SourceReviewWorkspace private constructor(
     private var blocked = storage != null
     private var inputJob: Job? = null
     private var pendingInput: String? = null
+    private var inputError: String? = null
 
     init { if (storage != null) reload() }
 
@@ -65,13 +66,16 @@ class SourceReviewWorkspace private constructor(
         }
     }
 
-    fun input(text: String) {
+    fun input(text: String, force: Boolean = false) {
         if (blocked || snapshot.review.session != null) return
         if (text.length > 4000) {
-            fail("원문은 4,000자까지 입력할 수 있습니다. 나누어 붙여넣어 주세요.")
+            inputError = "원문은 4,000자까지 입력할 수 있습니다. 나누어 붙여넣어 주세요."
             expose()
             return
         }
+        // String TextField may replay its accepted value after rejecting an oversized edit.
+        if (!force && text == (pendingInput ?: snapshot.review.input)) return
+        inputError = null
         if (scope == null) {
             update { it.copy(review = SourceReviewState(input = text)) }
             return
@@ -158,7 +162,7 @@ class SourceReviewWorkspace private constructor(
     }
 
     /** Explicitly replaces just the current source/review. Existing quests remain. */
-    fun startNew() = review { SourceReviewState() }
+    fun startNew() = review { inputError = null; SourceReviewState() }
 
     fun completeLocal(identity: QuestIdentity) = update { current ->
         current.copy(quests = current.quests.map { if (it.identity == identity) it.copy(completed = true) else it })
@@ -171,7 +175,7 @@ class SourceReviewWorkspace private constructor(
     }
 
     /** Explicit device-local deletion, including review and all user-created quests. */
-    fun deleteAllLocal() = update { LocalWorkspaceSnapshot() }
+    fun deleteAllLocal() = update { inputError = null; LocalWorkspaceSnapshot() }
 
     private fun change(transform: (ConversationSession) -> ConversationSession) = review { current ->
         check(current.publishedCount == null) { "등록한 검토는 수정할 수 없습니다. 새 입력을 시작하세요." }
@@ -226,6 +230,9 @@ class SourceReviewWorkspace private constructor(
 
     private fun expose() {
         mutableQuests.value = snapshot.quests
-        mutableState.value = snapshot.review.copy(busy = pending > 0 || pendingInput != null, storageBlocked = blocked)
+        mutableState.value = snapshot.review.copy(
+            busy = pending > 0 || pendingInput != null, storageBlocked = blocked,
+            error = if (snapshot.review.storageError) snapshot.review.error else inputError ?: snapshot.review.error,
+        )
     }
 }

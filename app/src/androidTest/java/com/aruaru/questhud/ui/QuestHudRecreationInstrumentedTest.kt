@@ -1,15 +1,17 @@
 package com.aruaru.questhud.ui
 
 import androidx.lifecycle.ViewModelProvider
+import androidx.activity.ComponentActivity
 import androidx.test.core.app.ActivityScenario
-import com.aruaru.questhud.MainActivity
 import com.aruaru.questhud.state.QuestHudViewModel
 import org.junit.Assert.*
 import org.junit.Test
 
 class QuestHudRecreationInstrumentedTest {
-    @Test fun activityRecreationRetainsReviewAndPublishedLocalQuest() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+    // Use the same Android ViewModel owner in a 2D host. XR full-space activities require
+    // a platform source activity and cannot be launched from instrumentation's null source.
+    @Test fun viewModelOwnerRecreationRetainsReviewAndPublishedLocalQuest() {
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             var sessionId: String? = null
             scenario.onActivity { activity ->
                 val owner = ViewModelProvider(activity)[QuestHudViewModel::class.java]

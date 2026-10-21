@@ -44,7 +44,7 @@ For every row record **PASS**, **FAIL**, or **NOT RUN**, the observed behavior, 
 
 | ID | Operator action | Required observation |
 | --- | --- | --- |
-| C01 | Open Quest, then Conversation setup; choose scripted input first. | No microphone prompt/capture. Scripted input remains usable independently of recognizer availability. |
+| C01 | Open Quest → 원문에서 할 일 만들기 → 음성 미리보기 / 예제 열기 → choose scripted input first. | No microphone prompt/capture. Text entry and scripted input remain usable independently of recognizer availability. |
 | C02 | Choose live input on a fresh test install; inspect processing disclosure. | On-device versus potentially remote processing is clear. A remote-capable path requires consent before the first-start button enables; selecting the provider alone requests no permission. |
 | C03 | Press first-start, deny microphone permission once, then retry. | No capture after denial. If Android permits another request, explicit retry can ask again; no automatic retry loop. |
 | C04 | Deny until Android stops offering the dialog; open app permission settings. Return once without granting, then grant and return again. | While denied, settings recovery remains available. After grant, first-start enables without an unrelated UI interaction. Settings return never starts capture; a new explicit start is required. |

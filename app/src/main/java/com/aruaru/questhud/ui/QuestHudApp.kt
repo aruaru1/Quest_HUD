@@ -137,7 +137,7 @@ fun QuestHudApp(
 ) {
     val state by stateFlow.collectAsState()
     val localState by sourceWorkspace.state.collectAsState()
-    val localStorageMessage = if (localState.storageError || localState.storageBlocked)
+    val localStorageMessage = if (localState.storageError || (localState.storageBlocked && !localState.busy))
         "로컬 저장 오류 · 원문 입력에서 확인" else null
     val experienceState by experienceCoordinator.state.collectAsState()
     val readerStore = remember(experienceState.readerClip?.id) { ReaderStore() }

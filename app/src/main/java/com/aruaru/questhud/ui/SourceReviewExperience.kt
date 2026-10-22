@@ -134,7 +134,7 @@ private fun SourceReviewContent(
             state.error?.let { Text(it, color = Color(0xFFFFBC9A), modifier = Modifier.testTag("source_error")) }
             if (state.storageBlocked) {
                 Button(onClick = workspace::reload, enabled = !state.busy) { Text("기기 저장 다시 불러오기") }
-                TextButton(enabled = !state.busy, onClick = { showRecovery = true }) { Text("읽지 못한 저장 파일 초기화") }
+                if (state.storageReadFailed) TextButton(enabled = !state.busy, onClick = { showRecovery = true }) { Text("읽지 못한 저장 파일 초기화") }
             }
         }
         if (session == null) {

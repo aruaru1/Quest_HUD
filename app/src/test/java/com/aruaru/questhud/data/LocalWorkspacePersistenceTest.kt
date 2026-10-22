@@ -8,6 +8,8 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.IOException
 import java.util.concurrent.Executors
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class LocalWorkspacePersistenceTest {
     private class Disk : LocalWorkspaceStorage {
@@ -16,11 +18,13 @@ class LocalWorkspacePersistenceTest {
         var failWrite = false
         var uncertainWrite = false
         var writes = 0
+        @Volatile var beforeWrite: (() -> Unit)? = null
         override fun read(): LocalWorkspaceSnapshot {
             if (failRead) throw IOException("test")
             return bytes?.let(LocalWorkspaceCodec::decode) ?: LocalWorkspaceSnapshot()
         }
         override fun write(snapshot: LocalWorkspaceSnapshot) {
+            beforeWrite?.invoke()
             if (failWrite) throw IOException("test")
             bytes = LocalWorkspaceCodec.encode(snapshot); writes++
             if (uncertainWrite) throw LocalWorkspaceCommitUnknownException()
@@ -106,6 +110,7 @@ class LocalWorkspacePersistenceTest {
         disk.failRead = true
         val fresh = SourceReviewWorkspace(disk, this); fresh.saved()
         assertTrue(fresh.state.value.storageBlocked)
+        assertTrue(fresh.state.value.storageReadFailed)
         fresh.input("덮어쓰기"); fresh.deleteAllLocal(); fresh.saved()
         assertEquals(oldWrites, disk.writes); assertArrayEquals(oldBytes, disk.bytes)
         disk.failRead = false; fresh.reload(); fresh.saved()
@@ -149,6 +154,10 @@ class LocalWorkspacePersistenceTest {
         first.startNew() // Already queued before the first write reports an uncertain result.
         first.saved()
         assertTrue(first.state.value.storageBlocked)
+        assertFalse(first.state.value.storageReadFailed)
+        val writesBeforeReset = disk.writes
+        first.resetUnreadableStorage(); first.saved()
+        assertEquals(writesBeforeReset, disk.writes)
         assertEquals(1, disk.read().review.publishedCount)
         assertEquals(1, disk.read().quests.size)
         disk.uncertainWrite = false
@@ -167,6 +176,37 @@ class LocalWorkspacePersistenceTest {
         assertEquals("정상 원문", disk.read().review.input)
         first.input("정상 원문", force = true); first.saved()
         assertNull(first.state.value.error)
+    }
+
+    @Test fun revertingToStoredInputDuringWriteIsQueuedAndSurvivesRestart() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        first.input("a"); first.saved()
+        val started = CountDownLatch(1); val release = CountDownLatch(1)
+        disk.beforeWrite = { started.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
+        try {
+            first.input("ab"); first.flushInput()
+            withContext(Dispatchers.IO) { check(started.await(5, TimeUnit.SECONDS)) }
+            first.input("a"); first.flushInput() // Mirrors onStop before the older write completes.
+        } finally { disk.beforeWrite = null; release.countDown() }
+        first.saved()
+        assertEquals("a", disk.read().review.input)
+        val fresh = SourceReviewWorkspace(disk, this); fresh.saved()
+        assertEquals("a", fresh.state.value.input)
+    }
+
+    @Test fun oversizeReplayKeepsErrorWhileAcceptedInputWriteIsInFlight() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        first.input("a"); first.saved()
+        val started = CountDownLatch(1); val release = CountDownLatch(1)
+        disk.beforeWrite = { started.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
+        try {
+            first.input("ab"); first.flushInput()
+            withContext(Dispatchers.IO) { check(started.await(5, TimeUnit.SECONDS)) }
+            first.input("x".repeat(4001)); first.input("ab")
+        } finally { disk.beforeWrite = null; release.countDown() }
+        first.saved()
+        assertEquals("ab", disk.read().review.input)
+        assertTrue(first.state.value.error.orEmpty().contains("4,000"))
     }
 
     @Test fun codecRejectsTruncationUnsupportedVersionAndInvalidPublishedPair() {

@@ -84,7 +84,7 @@ class QuestHudStoreLocalQuestTest {
         val quest = store.state.value.quests.single { it.userCreated }
         assertEquals(QuestSource.LOCAL, quest.source)
         assertTrue(quest.scheduledEpochDay == before || quest.scheduledEpochDay == LocalDate.now().toEpochDay())
-        assertEquals("임시 · 화면 완전 종료 시 삭제", quest.timeLabel)
+        assertEquals("기기 저장 · 앱 종료 후 유지", quest.timeLabel)
         assertFalse(quest.completed)
         assertEquals(200, quest.title.length)
         assertTrue(QuestHudStore(scope, FakeGateway()).state.value.quests.none { it.userCreated })

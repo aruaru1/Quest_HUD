@@ -136,6 +136,9 @@ fun QuestHudApp(
     sourceWorkspace: SourceReviewWorkspace,
 ) {
     val state by stateFlow.collectAsState()
+    val localState by sourceWorkspace.state.collectAsState()
+    val localStorageMessage = if (localState.storageError || (localState.storageBlocked && !localState.busy))
+        "로컬 저장 오류 · 원문 입력에서 확인" else null
     val experienceState by experienceCoordinator.state.collectAsState()
     val readerStore = remember(experienceState.readerClip?.id) { ReaderStore() }
     val modeStateHolder = rememberSaveableStateHolder()
@@ -180,6 +183,7 @@ fun QuestHudApp(
                         compassSkinMessage,
                         onChooseCompassSkin,
                         onResetCompassSkin,
+                        localStorageMessage,
                     )
                 } else {
                     FlatQuestHud(
@@ -196,6 +200,7 @@ fun QuestHudApp(
                         compassSkinMessage,
                         onChooseCompassSkin,
                         onResetCompassSkin,
+                        localStorageMessage,
                     )
                 }
                 RewardOverlay(state.rewardQuest, onRewardConsumed)
@@ -219,6 +224,7 @@ private fun SpatialQuestHud(
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
+    localStorageMessage: String?,
 ) {
     val taskListOptions = state.taskLists
     var selectedTaskListId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -282,6 +288,7 @@ private fun SpatialQuestHud(
                                 compassSkinPath != null,
                                 onChooseCompassSkin,
                                 onResetCompassSkin,
+                                localStorageMessage,
                             )
                         },
                     )
@@ -314,6 +321,7 @@ private fun FlatQuestHud(
     compassSkinMessage: String,
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
+    localStorageMessage: String?,
 ) {
     val taskListOptions = state.taskLists
     var selectedTaskListId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -412,6 +420,7 @@ private fun FlatQuestHud(
                         compassSkinPath != null,
                         onChooseCompassSkin,
                         onResetCompassSkin,
+                        localStorageMessage,
                     )
                 },
         )
@@ -424,7 +433,7 @@ private fun FlatQuestHud(
             modifier = Modifier.align(Alignment.BottomEnd)
                 .width(minOf(210.dp, (maxWidth - 96.dp).coerceAtLeast(120.dp))).testTag("open_source_review"),
             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
-        ) { Text("원문에서 할 일 만들기", fontSize = 12.sp) }
+        ) { Text(localStorageMessage ?: "원문에서 할 일 만들기", fontSize = 12.sp) }
     }
 }
 
@@ -933,8 +942,10 @@ private fun IntegrationControls(
     hasCustomSkin: Boolean,
     onChooseSkin: () -> Unit,
     onResetSkin: () -> Unit,
+    localStorageMessage: String?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        localStorageMessage?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 11.sp) }
         SyncLine(state.syncStatus, state.syncMessage)
         OutlinedButton(
             onClick = onOpenReader,

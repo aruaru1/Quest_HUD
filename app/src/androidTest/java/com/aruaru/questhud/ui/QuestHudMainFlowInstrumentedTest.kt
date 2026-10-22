@@ -24,20 +24,23 @@ class QuestHudMainFlowInstrumentedTest {
         assumeFalse("XR full-space launch requires its separate launcher/UAT",
             context.packageManager.hasSystemFeature("android.software.xr.immersive") ||
                 context.packageManager.hasSystemFeature("android.software.xr.api.spatial"))
+        requirePersistenceTestEmulator()
+        awaitLocalSave(); localMutation { it.deleteAllLocal() }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var owner: QuestHudViewModel
             scenario.onActivity { owner = ViewModelProvider(it)[QuestHudViewModel::class.java] }
             composeRule.onNodeWithTag("open_source_review").performClick()
             composeRule.onNodeWithTag("source_input").performTextInput("금요일까지 제안서 초안을 보내겠습니다.")
-            composeRule.onNodeWithTag("source_review").performClick()
+            awaitLocalSave()
+            composeRule.onNodeWithTag("source_review").performClick(); awaitLocalSave()
             scrollSource("source_action_input")
             composeRule.onNodeWithTag("source_action_input").performTextInput("제안서 초안 보내기")
-            scrollSource("source_add_candidate"); composeRule.onNodeWithTag("source_add_candidate").performClick()
+            scrollSource("source_add_candidate"); composeRule.onNodeWithTag("source_add_candidate").performClick(); awaitLocalSave()
             val candidate = owner.sourceReview.state.value.session!!.review!!.actionCandidates.single()
             val acceptTag = "source_accept_${candidate.id}"
-            scrollSource(acceptTag); composeRule.onNodeWithTag(acceptTag).performClick()
-            scrollSource("source_confirm"); composeRule.onNodeWithTag("source_confirm").performClick()
-            composeRule.onNodeWithTag("source_publish").performClick()
+            scrollSource(acceptTag); composeRule.onNodeWithTag(acceptTag).performClick(); awaitLocalSave()
+            scrollSource("source_confirm"); composeRule.onNodeWithTag("source_confirm").performClick(); awaitLocalSave()
+            composeRule.onNodeWithTag("source_publish").performClick(); awaitLocalSave()
             scrollSource("source_published")
             composeRule.onNodeWithText("Quest에서 확인").performClick()
             val quest = owner.store.state.value.quests.single { it.userCreated }
@@ -46,7 +49,7 @@ class QuestHudMainFlowInstrumentedTest {
             composeRule.onNodeWithText(quest.title).assertIsDisplayed()
             capture("06-hud-phone-compact")
             composeRule.onNodeWithContentDescription("Today Quest 패널 확장").performClick()
-            composeRule.onNodeWithTag("quest_complete_${quest.id}").performScrollTo().performClick()
+            composeRule.onNodeWithTag("quest_complete_${quest.id}").performScrollTo().performClick(); awaitLocalSave()
             composeRule.runOnIdle { assertTrue(owner.store.state.value.quests.single { it.userCreated }.completed) }
             capture("07-hud-phone-completed")
             composeRule.onNodeWithContentDescription("Today Quest 패널 축소").performClick()
@@ -64,10 +67,11 @@ class QuestHudMainFlowInstrumentedTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val fresh = ViewModelProvider(activity)[QuestHudViewModel::class.java]
-                assertNull(fresh.sourceReview.state.value.session)
-                assertTrue(fresh.store.state.value.quests.none { it.userCreated })
+                assertNotNull(fresh.sourceReview.state.value.session)
+                assertTrue(fresh.store.state.value.quests.single { it.userCreated }.completed)
             }
         }
+        localMutation { it.deleteAllLocal() }
     }
 
     private fun scrollSource(tag: String) {

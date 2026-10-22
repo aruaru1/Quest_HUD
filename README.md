@@ -2,7 +2,7 @@
 
 Quest HUD is an Android XR prototype that turns a daily plan into a compact game-like interface.
 
-The default Conversation entry now turns user-provided source text into ephemeral local Quests: review evidence, manually write actions, accept/dismiss each, then confirm separately. Translation, automatic extraction, Google creation and durable storage remain follow-ups. Activity recreation retains the in-memory review; closing the Activity/task or terminating the app loses it. See the [reconstruction plan](docs/RECONSTRUCTION_PLAN.md) and [validation evidence](docs/RECONSTRUCTION_VALIDATION.md).
+The default Conversation entry turns user-provided source text into durable, device-local Quests: review evidence, manually write actions, accept/dismiss each, then confirm separately. The current source draft/review, registered Quests and completion state survive Activity/task closure, force-stop and process restart after saving finishes. Translation, automatic extraction and Google creation remain follow-ups. Local data stays in app-private storage excluded from automatic backup; explicit deletion, app uninstall or Android clear-data removes it. See [local persistence](docs/LOCAL_PERSISTENCE.md). See the [reconstruction plan](docs/RECONSTRUCTION_PLAN.md) and [latest validation evidence](docs/LOCAL_PERSISTENCE_VALIDATION.md).
 
 The repository also contains a permission-free DeX companion that reviews user-shared text and explicitly hands it to Quest HUD over a same-device Android intent. A separate DeX device and XR headset still require a reviewed cross-device transport.
 

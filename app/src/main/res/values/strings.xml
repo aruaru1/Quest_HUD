@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- HUD menu and settings -->
+    <string name="hud_menu_open">Open HUD settings</string>
+    <string name="hud_menu_close">Close HUD settings</string>
+    <string name="hud_settings_title">HUD SETTINGS</string>
+    <string name="hud_settings_close">Close</string>
+    <string name="hud_scale_label">HUD SIZE</string>
+    <string name="hud_scale_decrease">Make HUD smaller</string>
+    <string name="hud_scale_increase">Make HUD larger</string>
+    <string name="hud_rail_side_label">QUEST RAIL SIDE</string>
+    <string name="hud_side_left">Left</string>
+    <string name="hud_side_right">Right</string>
+    <string name="hud_minimap_corner_label">MINIMAP CORNER</string>
+    <string name="hud_corner_bottom_left">Bottom left</string>
+    <string name="hud_corner_bottom_right">Bottom right</string>
+    <string name="hud_head_follow_label">HEAD FOLLOW</string>
+    <string name="hud_head_follow_on">On · the HUD follows your head</string>
+    <string name="hud_head_follow_pending">Starting…</string>
+    <string name="hud_head_follow_denied">Off · head tracking permission was denied</string>
+    <string name="hud_head_follow_unavailable">Off · head tracking is not available</string>
+    <string name="hud_head_follow_retry">Try head follow again</string>
+    <string name="hud_settings_connections">CONNECTIONS &amp; TOOLS</string>
+
+    <!-- Quest rail -->
+    <string name="hud_rail_title">QUESTS</string>
+    <string name="hud_rail_today">Today</string>
+    <string name="hud_rail_next">Next</string>
+    <string name="hud_rail_counts">Today %1$d · Next %2$d</string>
+    <string name="hud_rail_expand">Expand quest rail</string>
+    <string name="hud_rail_collapse">Collapse quest rail</string>
+    <string name="hud_rail_all_clear">All clear</string>
+    <plurals name="hud_rail_more">
+        <item quantity="one">+%d more</item>
+        <item quantity="other">+%d more</item>
+    </plurals>
+    <string name="hud_complete_checkbox">Complete %1$s</string>
+
+    <!-- Today's schedule -->
+    <string name="hud_schedule_title">TODAY\'S SCHEDULE</string>
+    <string name="hud_schedule_next">Next: %1$s in %2$d min</string>
+    <string name="hud_schedule_none_left">No more events today</string>
+    <string name="hud_schedule_empty">No events today</string>
+    <plurals name="hud_schedule_upcoming">
+        <item quantity="one">+%d upcoming event</item>
+        <item quantity="other">+%d upcoming events</item>
+    </plurals>
+</resources>

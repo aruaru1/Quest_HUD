@@ -33,6 +33,8 @@ data class Quest(
     val directSubtaskCount: Int = 0,
     val locationLabel: String? = null,
     val scheduledEpochDay: Long? = null,
+    /** Start instant of a timed Calendar event; null for all-day events and non-calendar items. */
+    val scheduledStartEpochMillis: Long? = null,
     val completionPending: Boolean = false,
     val completionError: String? = null,
     val userCreated: Boolean = false,

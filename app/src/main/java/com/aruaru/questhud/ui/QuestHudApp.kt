@@ -92,7 +92,6 @@ import com.aruaru.questhud.model.TaskListFilterOption
 import com.aruaru.questhud.model.filterQuestsByTaskList
 import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.model.nextTaskListFilter
-import com.aruaru.questhud.model.questSections
 import com.aruaru.questhud.reader.ReaderClip
 import com.aruaru.questhud.reader.ReaderStore
 import com.aruaru.questhud.reader.ReaderTouchSurface
@@ -103,6 +102,25 @@ import com.aruaru.questhud.reader.sampleParagraphs
 import com.aruaru.questhud.skin.CompassSkinBitmapLoadResult
 import com.aruaru.questhud.skin.CompassSkinBitmapLoader
 import com.aruaru.questhud.skin.CompassSkinBitmapRequest
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Density
+import androidx.xr.compose.subspace.SubspaceComposable
+import com.aruaru.questhud.R
+import com.aruaru.questhud.model.hudQuestSplit
+import com.aruaru.questhud.model.minutesUntilNextEvent
+import com.aruaru.questhud.model.nextScheduledEvent
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.delay
@@ -116,6 +134,7 @@ private val Gold = Color(0xFFFFD166)
 private val Muted = Color(0xFF9BB8AE)
 private const val COMPASS_HALF_SPAN = 60
 private val compassSkinBitmapLoader = CompassSkinBitmapLoader()
+private const val MILLIS_PER_MINUTE = 60_000L
 
 @Composable
 fun QuestHudApp(
@@ -142,6 +161,9 @@ fun QuestHudApp(
     val experienceState by experienceCoordinator.state.collectAsState()
     val readerStore = remember(experienceState.readerClip?.id) { ReaderStore() }
     val modeStateHolder = rememberSaveableStateHolder()
+    val appContext = LocalContext.current.applicationContext
+    val hudPreferences = remember(appContext) { HudPreferences(appContext) }
+    val hudSettings by hudPreferences.settings.collectAsState()
     androidx.compose.material3.MaterialTheme {
         val spatialContentEnabled = LocalSpatialCapabilities.current.isContent3dEnabled
         modeStateHolder.SaveableStateProvider(experienceState.mode.name) {
@@ -184,6 +206,8 @@ fun QuestHudApp(
                         onChooseCompassSkin,
                         onResetCompassSkin,
                         localStorageMessage,
+                        hudSettings,
+                        hudPreferences::update,
                     )
                 } else {
                     FlatQuestHud(
@@ -201,6 +225,8 @@ fun QuestHudApp(
                         onChooseCompassSkin,
                         onResetCompassSkin,
                         localStorageMessage,
+                        hudSettings,
+                        hudPreferences::update,
                     )
                 }
                 RewardOverlay(state.rewardQuest, onRewardConsumed)
@@ -225,6 +251,8 @@ private fun SpatialQuestHud(
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
     localStorageMessage: String?,
+    hudSettings: HudSettings,
+    onUpdateHudSettings: ((HudSettings) -> HudSettings) -> Unit,
 ) {
     val taskListOptions = state.taskLists
     var selectedTaskListId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -233,73 +261,124 @@ private fun SpatialQuestHud(
             selectedTaskListId = null
         }
     }
-    val sections = questSections(
+    val split = hudQuestSplit(
         filterQuestsByTaskList(state.quests, selectedTaskListId),
         LocalDate.now().toEpochDay(),
     )
-    var leftExpanded by rememberSaveable { mutableStateOf(false) }
-    var rightExpanded by rememberSaveable { mutableStateOf(false) }
-    val leftWidth by animateDpAsState(if (leftExpanded) 360.dp else 220.dp, label = "left drawer width")
-    val rightWidth by animateDpAsState(if (rightExpanded) 360.dp else 220.dp, label = "right drawer width")
-    Subspace {
-        SpatialColumn(verticalArrangement = SpatialArrangement.spacedBy(34.dp)) {
-            SpatialPanel(SubspaceModifier.width(1040.dp).height(90.dp)) {
-                CompassRibbon(state.direction, compassSkinPath, compassSkinRevision, Modifier.fillMaxSize())
-            }
-            SpatialRow(horizontalArrangement = SpatialArrangement.spacedBy(480.dp)) {
-                SpatialPanel(SubspaceModifier.width(leftWidth).height(if (leftExpanded) 520.dp else 330.dp)) {
-                    QuestDrawer(
-                        title = "TODAY",
-                        quests = sections.today,
-                        onComplete = onComplete,
-                        onNavigate = onNavigate,
-                        activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
-                        side = DrawerSide.LEFT,
-                        expanded = leftExpanded,
-                        onExpandedChange = { leftExpanded = it },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+    var railExpanded by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val scale = hudSettings.scale
+    val railWidth by animateDpAsState(if (railExpanded) 360.dp else 240.dp, label = "quest rail width")
+    val railHeight = if (railExpanded) 520.dp else 330.dp
+    HeadFollowingHudSubspace { headFollow ->
+        SpatialColumn(verticalArrangement = SpatialArrangement.spacedBy(34.dp * scale)) {
+            SpatialRow(horizontalArrangement = SpatialArrangement.spacedBy(16.dp * scale)) {
+                SpatialPanel(SubspaceModifier.width(960.dp * scale).height(90.dp * scale)) {
+                    HudScaled(scale) {
+                        CompassRibbon(state.direction, compassSkinPath, compassSkinRevision, Modifier.fillMaxSize())
+                    }
                 }
-                SpatialPanel(SubspaceModifier.width(rightWidth).height(if (rightExpanded) 520.dp else 330.dp)) {
-                    QuestDrawer(
-                        title = "NEXT",
-                        quests = sections.next,
-                        onComplete = onComplete,
-                        onNavigate = onNavigate,
-                        activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
-                        side = DrawerSide.RIGHT,
-                        expanded = rightExpanded,
-                        onExpandedChange = { rightExpanded = it },
-                        modifier = Modifier.fillMaxSize(),
-                        footer = {
-                            IntegrationControls(
-                                state,
-                                onConnectGoogle,
-                                onEnableLocation,
-                                onCancelNavigation,
-                                onOpenReader,
-                                onOpenConversation,
-                                taskListFilterLabel(taskListOptions, selectedTaskListId),
-                                taskListOptions.size > 1,
-                                {
-                                    selectedTaskListId = nextTaskListFilter(selectedTaskListId, taskListOptions)
-                                },
-                                compassSkinMessage,
-                                compassSkinPath != null,
-                                onChooseCompassSkin,
-                                onResetCompassSkin,
-                                localStorageMessage,
+                SpatialPanel(SubspaceModifier.width(72.dp * scale).height(72.dp * scale)) {
+                    HudScaled(scale) {
+                        HudMenuButton(
+                            open = menuOpen,
+                            alert = localStorageMessage != null,
+                            onToggle = { menuOpen = !menuOpen },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+            val railPanel: @Composable @SubspaceComposable () -> Unit = {
+                SpatialPanel(SubspaceModifier.width(railWidth * scale).height(railHeight * scale)) {
+                    HudScaled(scale) {
+                        QuestRail(
+                            today = split.railToday,
+                            next = split.railNext,
+                            onComplete = onComplete,
+                            onNavigate = onNavigate,
+                            activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
+                            side = hudSettings.railSide,
+                            expanded = railExpanded,
+                            onExpandedChange = { railExpanded = it },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+            val sidePanel: @Composable @SubspaceComposable () -> Unit = {
+                if (menuOpen) {
+                    SpatialPanel(SubspaceModifier.width(380.dp * scale).height(560.dp * scale)) {
+                        HudScaled(scale) {
+                            HudSettingsPanel(
+                                settings = hudSettings,
+                                onUpdate = onUpdateHudSettings,
+                                headFollow = headFollow,
+                                onClose = { menuOpen = false },
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                IntegrationControls(
+                                    state,
+                                    onConnectGoogle,
+                                    onEnableLocation,
+                                    onCancelNavigation,
+                                    onOpenReader,
+                                    onOpenConversation,
+                                    taskListFilterLabel(taskListOptions, selectedTaskListId),
+                                    taskListOptions.size > 1,
+                                    {
+                                        selectedTaskListId = nextTaskListFilter(selectedTaskListId, taskListOptions)
+                                    },
+                                    compassSkinMessage,
+                                    compassSkinPath != null,
+                                    onChooseCompassSkin,
+                                    onResetCompassSkin,
+                                    localStorageMessage,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    SpatialPanel(SubspaceModifier.width(260.dp * scale).height(330.dp * scale)) {
+                        HudScaled(scale) {
+                            SchedulePanel(
+                                events = split.scheduleToday,
+                                upcomingCount = split.upcomingCalendarCount,
+                                activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
+                                onNavigate = onNavigate,
+                                modifier = Modifier.fillMaxSize(),
                             )
-                        },
-                    )
+                        }
+                    }
+                }
+            }
+            // The wide gap keeps the centre of view clear; only the side order follows the setting.
+            SpatialRow(horizontalArrangement = SpatialArrangement.spacedBy(480.dp * scale)) {
+                if (hudSettings.railSide == HudSide.LEFT) {
+                    railPanel()
+                    sidePanel()
+                } else {
+                    sidePanel()
+                    railPanel()
+                }
+            }
+            val miniMapPanel: @Composable @SubspaceComposable () -> Unit = {
+                SpatialPanel(SubspaceModifier.width(138.dp * scale).height(138.dp * scale)) {
+                    HudScaled(scale) { MiniMap(state.direction, Modifier.fillMaxSize()) }
+                }
+            }
+            val miniMapSpacer: @Composable @SubspaceComposable () -> Unit = {
+                SpatialPanel(SubspaceModifier.width(910.dp * scale).height(1.dp)) {
+                    Spacer(Modifier.fillMaxSize())
                 }
             }
             SpatialRow(horizontalArrangement = SpatialArrangement.spacedBy(0.dp)) {
-                SpatialPanel(SubspaceModifier.width(138.dp).height(138.dp)) {
-                    MiniMap(state.direction, Modifier.fillMaxSize())
-                }
-                SpatialPanel(SubspaceModifier.width(900.dp).height(1.dp)) {
-                    Spacer(Modifier.fillMaxSize())
+                if (hudSettings.minimapCorner == HudSide.LEFT) {
+                    miniMapPanel()
+                    miniMapSpacer()
+                } else {
+                    miniMapSpacer()
+                    miniMapPanel()
                 }
             }
         }
@@ -322,6 +401,8 @@ private fun FlatQuestHud(
     onChooseCompassSkin: () -> Unit,
     onResetCompassSkin: () -> Unit,
     localStorageMessage: String?,
+    hudSettings: HudSettings,
+    onUpdateHudSettings: ((HudSettings) -> HudSettings) -> Unit,
 ) {
     val taskListOptions = state.taskLists
     var selectedTaskListId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -330,80 +411,78 @@ private fun FlatQuestHud(
             selectedTaskListId = null
         }
     }
-    val sections = questSections(
+    val split = hudQuestSplit(
         filterQuestsByTaskList(state.quests, selectedTaskListId),
         LocalDate.now().toEpochDay(),
     )
-    var leftExpanded by rememberSaveable { mutableStateOf(false) }
-    var rightExpanded by rememberSaveable { mutableStateOf(false) }
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xFF18362D), Ink)))
-            .padding(18.dp),
-    ) {
-        val compactLayout = maxWidth < 720.dp
-        val collapsedWidth = minOf(214.dp, (maxWidth - 12.dp) / 2)
-        val expandedWidth = minOf(350.dp, maxWidth)
-        val footerHeight = if (maxHeight < 500.dp || maxWidth < 390.dp) 96.dp else 152.dp
-        val availablePanelHeight = (maxHeight - 84.dp - footerHeight).coerceAtLeast(96.dp)
-        val collapsedHeight = minOf(300.dp, availablePanelHeight)
-        val expandedHeight = minOf(500.dp, availablePanelHeight)
-        LaunchedEffect(compactLayout) {
-            if (compactLayout && leftExpanded && rightExpanded) leftExpanded = false
-        }
-        val leftWidth by animateDpAsState(
-            if (leftExpanded) expandedWidth else collapsedWidth,
-            label = "left drawer width",
-        )
-        val rightWidth by animateDpAsState(
-            if (rightExpanded) expandedWidth else collapsedWidth,
-            label = "right drawer width",
-        )
-        CompassRibbon(
-            state.direction,
-            compassSkinPath,
-            compassSkinRevision,
-            Modifier.align(Alignment.TopCenter).fillMaxWidth(0.72f).height(78.dp),
-        )
-        if (!compactLayout || !rightExpanded) QuestDrawer(
-            title = "TODAY",
-            quests = sections.today,
-            onComplete = onComplete,
-            onNavigate = onNavigate,
-            activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
-            side = DrawerSide.LEFT,
-            expanded = leftExpanded,
-            onExpandedChange = {
-                leftExpanded = it
-                if (compactLayout && it) rightExpanded = false
-            },
+    var railExpanded by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    // Scaling the density keeps the responsive breakpoints below meaningful at every HUD size.
+    HudScaled(hudSettings.scale) {
+        BoxWithConstraints(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 84.dp)
-                .width(leftWidth)
-                .height(if (leftExpanded) expandedHeight else collapsedHeight),
-        )
-        // Keep the right drawer visible during the first compact frame even if both drawers
-        // were expanded before a window resize; the effect above then normalizes the state.
-        if (!compactLayout || !leftExpanded || (leftExpanded && rightExpanded)) QuestDrawer(
-            title = "NEXT",
-            quests = sections.next,
-            onComplete = onComplete,
-            onNavigate = onNavigate,
-            activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
-            side = DrawerSide.RIGHT,
-            expanded = rightExpanded,
-            onExpandedChange = {
-                rightExpanded = it
-                if (compactLayout && it) leftExpanded = false
-            },
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 84.dp)
-                .width(rightWidth)
-                .height(if (rightExpanded) expandedHeight else collapsedHeight),
-                footer = {
+                .fillMaxSize()
+                .background(Brush.radialGradient(listOf(Color(0xFF18362D), Ink)))
+                .padding(18.dp),
+        ) {
+            val compactLayout = maxWidth < 720.dp
+            val collapsedWidth = minOf(214.dp, (maxWidth - 12.dp) / 2)
+            val expandedWidth = minOf(350.dp, maxWidth)
+            val footerHeight = if (maxHeight < 500.dp || maxWidth < 390.dp) 96.dp else 152.dp
+            val availablePanelHeight = (maxHeight - 84.dp - footerHeight).coerceAtLeast(96.dp)
+            val collapsedHeight = minOf(300.dp, availablePanelHeight)
+            val expandedHeight = minOf(500.dp, availablePanelHeight)
+            val menuButtonSize = 52.dp
+            val railWidth by animateDpAsState(
+                if (railExpanded) expandedWidth else collapsedWidth,
+                label = "quest rail width",
+            )
+            val railAlignment = if (hudSettings.railSide == HudSide.LEFT) Alignment.TopStart else Alignment.TopEnd
+            val sideAlignment = if (hudSettings.railSide == HudSide.LEFT) Alignment.TopEnd else Alignment.TopStart
+            CompassRibbon(
+                state.direction,
+                compassSkinPath,
+                compassSkinRevision,
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = menuButtonSize + 8.dp)
+                    .fillMaxWidth(if (compactLayout) 1f else 0.72f)
+                    .height(78.dp),
+            )
+            HudMenuButton(
+                open = menuOpen,
+                alert = localStorageMessage != null,
+                onToggle = { menuOpen = !menuOpen },
+                modifier = Modifier.align(Alignment.TopEnd).size(menuButtonSize),
+            )
+            // On narrow screens one side panel is shown at a time.
+            if (!compactLayout || !menuOpen) QuestRail(
+                today = split.railToday,
+                next = split.railNext,
+                onComplete = onComplete,
+                onNavigate = onNavigate,
+                activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
+                side = hudSettings.railSide,
+                expanded = railExpanded,
+                onExpandedChange = { railExpanded = it },
+                modifier = Modifier
+                    .align(railAlignment)
+                    .padding(top = 84.dp)
+                    .width(railWidth)
+                    .height(if (railExpanded) expandedHeight else collapsedHeight),
+            )
+            if (menuOpen) {
+                HudSettingsPanel(
+                    settings = hudSettings,
+                    onUpdate = onUpdateHudSettings,
+                    headFollow = null,
+                    onClose = { menuOpen = false },
+                    modifier = Modifier
+                        .align(sideAlignment)
+                        .padding(top = 84.dp)
+                        .width(if (compactLayout) maxWidth else minOf(380.dp, maxWidth - expandedWidth - 12.dp))
+                        .height(availablePanelHeight),
+                ) {
                     IntegrationControls(
                         state,
                         onConnectGoogle,
@@ -422,18 +501,348 @@ private fun FlatQuestHud(
                         onResetCompassSkin,
                         localStorageMessage,
                     )
-                },
+                }
+            } else if (!compactLayout || !railExpanded) {
+                SchedulePanel(
+                    events = split.scheduleToday,
+                    upcomingCount = split.upcomingCalendarCount,
+                    activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
+                    onNavigate = onNavigate,
+                    modifier = Modifier
+                        .align(sideAlignment)
+                        .padding(top = 84.dp)
+                        .width(collapsedWidth)
+                        .height(collapsedHeight),
+                )
+            }
+            val miniMapLeft = hudSettings.minimapCorner == HudSide.LEFT
+            MiniMap(
+                direction = state.direction,
+                modifier = Modifier
+                    .align(if (miniMapLeft) Alignment.BottomStart else Alignment.BottomEnd)
+                    .size(if (footerHeight == 96.dp) 80.dp else 136.dp),
+            )
+            Button(
+                onClick = onOpenConversation,
+                modifier = Modifier.align(if (miniMapLeft) Alignment.BottomEnd else Alignment.BottomStart)
+                    .width(minOf(210.dp, (maxWidth - 96.dp).coerceAtLeast(120.dp))).testTag("open_source_review"),
+                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
+            ) { Text(localStorageMessage ?: "원문에서 할 일 만들기", fontSize = 12.sp) }
+        }
+    }
+}
+
+/** Renders 2D content at [scale]× its normal size while keeping its dp layout unchanged. */
+@Composable
+private fun HudScaled(scale: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density * scale, density.fontScale),
+        content = content,
+    )
+}
+
+@Composable
+private fun HudMenuButton(
+    open: Boolean,
+    alert: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val description = stringResource(if (open) R.string.hud_menu_close else R.string.hud_menu_open)
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (open) Mint else Panel)
+            .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+            .testTag("hud_menu_button")
+            .semantics { contentDescription = description }
+            .clickable(role = Role.Button, onClick = onToggle),
+        contentAlignment = Alignment.Center,
+    ) {
+        val gearColor = if (open) Ink else Mint
+        Canvas(Modifier.size(26.dp)) {
+            val radius = size.minDimension / 2f
+            for (tooth in 0 until 8) {
+                val angle = Math.toRadians(tooth * 45.0)
+                val cos = kotlin.math.cos(angle).toFloat()
+                val sin = kotlin.math.sin(angle).toFloat()
+                drawLine(
+                    gearColor,
+                    Offset(center.x + cos * radius * 0.55f, center.y + sin * radius * 0.55f),
+                    Offset(center.x + cos * radius * 0.95f, center.y + sin * radius * 0.95f),
+                    strokeWidth = radius * 0.32f,
+                    cap = StrokeCap.Round,
+                )
+            }
+            drawCircle(gearColor, radius * 0.6f, style = Stroke(radius * 0.22f))
+        }
+        if (alert) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .size(9.dp)
+                    .background(Color(0xFFFF8A80), CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HudSettingsPanel(
+    settings: HudSettings,
+    onUpdate: ((HudSettings) -> HudSettings) -> Unit,
+    headFollow: HeadFollowController?,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    integrationControls: @Composable () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .background(Panel, RoundedCornerShape(18.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+            .testTag("hud_settings_panel")
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.hud_settings_title),
+                color = Mint,
+                fontSize = 11.sp,
+                letterSpacing = 2.5.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onClose) {
+                Text(stringResource(R.string.hud_settings_close), color = Color.White, fontSize = 11.sp)
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SettingLabel(stringResource(R.string.hud_scale_label))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val smaller = stringResource(R.string.hud_scale_decrease)
+                val larger = stringResource(R.string.hud_scale_increase)
+                OutlinedButton(
+                    onClick = { onUpdate { it.copy(scaleTenths = HudScale.step(it.scaleTenths, -1)) } },
+                    enabled = settings.scaleTenths > HudScale.MIN_TENTHS,
+                    modifier = Modifier.testTag("hud_scale_decrease").semantics { contentDescription = smaller },
+                ) { Text("−", color = Color.White, fontSize = 16.sp) }
+                Text(
+                    HudScale.label(settings.scaleTenths),
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f).testTag("hud_scale_value"),
+                )
+                OutlinedButton(
+                    onClick = { onUpdate { it.copy(scaleTenths = HudScale.step(it.scaleTenths, 1)) } },
+                    enabled = settings.scaleTenths < HudScale.MAX_TENTHS,
+                    modifier = Modifier.testTag("hud_scale_increase").semantics { contentDescription = larger },
+                ) { Text("+", color = Color.White, fontSize = 16.sp) }
+            }
+            SettingLabel(stringResource(R.string.hud_rail_side_label))
+            SideChoice(
+                selected = settings.railSide,
+                leftLabel = stringResource(R.string.hud_side_left),
+                rightLabel = stringResource(R.string.hud_side_right),
+                tagPrefix = "hud_rail_side",
+                onSelect = { side -> onUpdate { it.copy(railSide = side) } },
+            )
+            SettingLabel(stringResource(R.string.hud_minimap_corner_label))
+            SideChoice(
+                selected = settings.minimapCorner,
+                leftLabel = stringResource(R.string.hud_corner_bottom_left),
+                rightLabel = stringResource(R.string.hud_corner_bottom_right),
+                tagPrefix = "hud_minimap_corner",
+                onSelect = { side -> onUpdate { it.copy(minimapCorner = side) } },
+            )
+            headFollow?.let { follow ->
+                SettingLabel(stringResource(R.string.hud_head_follow_label))
+                Text(
+                    stringResource(
+                        when (follow.status) {
+                            HeadFollowStatus.FOLLOWING -> R.string.hud_head_follow_on
+                            HeadFollowStatus.PENDING -> R.string.hud_head_follow_pending
+                            HeadFollowStatus.PERMISSION_DENIED -> R.string.hud_head_follow_denied
+                            HeadFollowStatus.UNAVAILABLE -> R.string.hud_head_follow_unavailable
+                        },
+                    ),
+                    color = if (follow.status == HeadFollowStatus.FOLLOWING) Mint else Muted,
+                    fontSize = 11.sp,
+                )
+                if (follow.status == HeadFollowStatus.PERMISSION_DENIED || follow.status == HeadFollowStatus.UNAVAILABLE) {
+                    OutlinedButton(onClick = follow.retry, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.hud_head_follow_retry), color = Gold, fontSize = 11.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            SettingLabel(stringResource(R.string.hud_settings_connections))
+            integrationControls()
+        }
+    }
+}
+
+@Composable
+private fun SettingLabel(text: String) {
+    Text(text, color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+private fun SideChoice(
+    selected: HudSide,
+    leftLabel: String,
+    rightLabel: String,
+    tagPrefix: String,
+    onSelect: (HudSide) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(HudSide.LEFT to leftLabel, HudSide.RIGHT to rightLabel).forEach { (side, label) ->
+            val tag = "${tagPrefix}_${side.name.lowercase()}"
+            if (side == selected) {
+                Button(
+                    onClick = { onSelect(side) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
+                    modifier = Modifier.weight(1f).testTag(tag),
+                ) { Text(label, fontSize = 11.sp, maxLines = 1) }
+            } else {
+                OutlinedButton(
+                    onClick = { onSelect(side) },
+                    modifier = Modifier.weight(1f).testTag(tag),
+                ) { Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SchedulePanel(
+    events: List<Quest>,
+    upcomingCount: Int,
+    activeNavigationQuestIdentity: QuestIdentity?,
+    onNavigate: (Quest) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(MILLIS_PER_MINUTE - System.currentTimeMillis() % MILLIS_PER_MINUTE)
+            value = System.currentTimeMillis()
+        }
+    }
+    val clock = remember(now) { DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(now)) }
+    val nextEvent = nextScheduledEvent(events, now)
+    val minutes = minutesUntilNextEvent(events, now)
+    Column(
+        modifier = modifier
+            .background(Color(0x73162A24), RoundedCornerShape(18.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
+            .testTag("hud_schedule_panel")
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(R.string.hud_schedule_title),
+            color = Mint,
+            fontSize = 11.sp,
+            letterSpacing = 2.5.sp,
+            fontWeight = FontWeight.Bold,
         )
-        MiniMap(
-            direction = state.direction,
-            modifier = Modifier.align(Alignment.BottomStart).size(if (footerHeight == 96.dp) 80.dp else 136.dp),
+        Text(clock, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text(
+            when {
+                nextEvent != null && minutes != null ->
+                    stringResource(R.string.hud_schedule_next, nextEvent.title, minutes)
+                events.isEmpty() -> stringResource(R.string.hud_schedule_empty)
+                else -> stringResource(R.string.hud_schedule_none_left)
+            },
+            color = Gold,
+            fontSize = 11.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
-        Button(
-            onClick = onOpenConversation,
-            modifier = Modifier.align(Alignment.BottomEnd)
-                .width(minOf(210.dp, (maxWidth - 96.dp).coerceAtLeast(120.dp))).testTag("open_source_review"),
-            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
-        ) { Text(localStorageMessage ?: "원문에서 할 일 만들기", fontSize = 12.sp) }
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            events.forEach { event ->
+                ScheduleRow(
+                    event = event,
+                    past = (event.scheduledStartEpochMillis ?: Long.MAX_VALUE) <= now,
+                    isNavigating = event.identity == activeNavigationQuestIdentity,
+                    onNavigate = onNavigate,
+                )
+            }
+        }
+        if (upcomingCount > 0) {
+            Text(
+                pluralStringResource(R.plurals.hud_schedule_upcoming, upcomingCount, upcomingCount),
+                color = Muted,
+                fontSize = 9.sp,
+                letterSpacing = 1.1.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ScheduleRow(
+    event: Quest,
+    past: Boolean,
+    isNavigating: Boolean,
+    onNavigate: (Quest) -> Unit,
+) {
+    val alpha = if (past) 0.5f else 1f
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(12.dp))
+            .border(
+                width = if (isNavigating) 1.dp else 0.dp,
+                color = if (isNavigating) Gold.copy(alpha = 0.75f) else Color.Transparent,
+                shape = RoundedCornerShape(12.dp),
+            )
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            event.timeLabel,
+            color = sourceColor(event.source).copy(alpha = alpha),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = Modifier.width(46.dp),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                event.title,
+                color = Color.White.copy(alpha = 0.92f * alpha),
+                fontSize = 12.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            event.locationLabel?.let { location ->
+                Text(
+                    location,
+                    color = Gold.copy(alpha = 0.9f * alpha),
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (event.locationLabel != null) {
+            TextButton(onClick = { onNavigate(event) }, enabled = !isNavigating) {
+                Text(if (isNavigating) "TRACKING" else "NAVIGATE", color = Gold, fontSize = 9.sp)
+            }
+        }
     }
 }
 
@@ -696,41 +1105,49 @@ private fun MiniMap(direction: DirectionHud, modifier: Modifier = Modifier) {
     var closeRange by rememberSaveable { mutableStateOf(false) }
     val rangeMeters = if (closeRange) 100 else 250
     val relative = relativeBearingDegrees(direction.degrees, direction.targetBearingDegrees)
+    val frame = RoundedCornerShape(20.dp)
     Box(
         modifier = modifier
-            .clip(CircleShape)
+            .clip(frame)
             .background(Color(0x94101D19))
-            .border(2.dp, Color.White.copy(alpha = 0.34f), CircleShape)
+            .border(2.dp, Color.White.copy(alpha = 0.34f), frame)
+            .testTag("hud_minimap")
             .clickable { closeRange = !closeRange },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize().padding(10.dp)) {
-            val radius = size.minDimension / 2f
-            drawCircle(Color.Black.copy(alpha = 0.16f), radius)
-            drawCircle(Muted.copy(alpha = 0.22f), radius * 0.66f, style = Stroke(1.5f))
-            drawCircle(Muted.copy(alpha = 0.15f), radius * 0.34f, style = Stroke(1.2f))
-            drawLine(Muted.copy(alpha = 0.2f), Offset(center.x, 0f), Offset(center.x, size.height), 1f)
-            drawLine(Muted.copy(alpha = 0.2f), Offset(0f, center.y), Offset(size.width, center.y), 1f)
+            val half = size.minDimension / 2f
+            drawRoundRect(Color.Black.copy(alpha = 0.16f), cornerRadius = CornerRadius(12.dp.toPx()))
+            // A quiet 4×4 grid reads as "map" in a square frame; the centre lines are a little stronger.
+            for (line in 1..3) {
+                val alpha = if (line == 2) 0.22f else 0.12f
+                val x = size.width * line / 4f
+                val y = size.height * line / 4f
+                drawLine(Muted.copy(alpha = alpha), Offset(x, 0f), Offset(x, size.height), 1f)
+                drawLine(Muted.copy(alpha = alpha), Offset(0f, y), Offset(size.width, y), 1f)
+            }
 
             val route = Path().apply {
-                moveTo(center.x, center.y + radius * 0.46f)
+                moveTo(center.x, center.y + half * 0.46f)
                 cubicTo(
-                    center.x - radius * 0.12f,
-                    center.y + radius * 0.18f,
-                    center.x + radius * 0.22f,
-                    center.y - radius * 0.02f,
-                    center.x + radius * 0.08f,
-                    center.y - radius * 0.36f,
+                    center.x - half * 0.12f,
+                    center.y + half * 0.18f,
+                    center.x + half * 0.22f,
+                    center.y - half * 0.02f,
+                    center.x + half * 0.08f,
+                    center.y - half * 0.36f,
                 )
             }
             drawPath(route, Mint.copy(alpha = 0.55f), style = Stroke(4f, cap = StrokeCap.Round))
 
-            val angle = Math.toRadians((relative - 90).toDouble())
-            val distanceRatio = (direction.distanceMeters.toFloat() / rangeMeters).coerceIn(0.24f, 0.88f)
-            val marker = Offset(
-                center.x + kotlin.math.cos(angle).toFloat() * radius * distanceRatio,
-                center.y + kotlin.math.sin(angle).toFloat() * radius * distanceRatio,
+            val point = squareMiniMapMarker(
+                relativeDegrees = relative,
+                distanceMeters = direction.distanceMeters,
+                rangeMeters = rangeMeters,
+                halfSize = half,
+                marginPx = 13f,
             )
+            val marker = Offset(center.x + point.x, center.y + point.y)
             drawCircle(Gold.copy(alpha = 0.22f), 13f, marker)
             drawCircle(Gold, 7f, marker)
             drawCircle(Color.White, 3f, marker)
@@ -760,30 +1177,31 @@ private fun MiniMap(direction: DirectionHud, modifier: Modifier = Modifier) {
     }
 }
 
-private enum class DrawerSide { LEFT, RIGHT }
-
+/** The single quest rail: Today and Next sections of completable (non-Calendar) items. */
 @Composable
-private fun QuestDrawer(
-    title: String,
-    quests: List<Quest>,
+private fun QuestRail(
+    today: List<Quest>,
+    next: List<Quest>,
     onComplete: (QuestIdentity) -> Unit,
     onNavigate: (Quest) -> Unit,
     activeNavigationQuestIdentity: QuestIdentity?,
-    side: DrawerSide,
+    side: HudSide,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    footer: (@Composable () -> Unit)? = null,
 ) {
     var dragDistance by remember { mutableFloatStateOf(0f) }
     val questScrollState = rememberScrollState()
     val panelColor = if (expanded) Panel else Color(0x73162A24)
-    val innerAlignment = if (side == DrawerSide.LEFT) Alignment.CenterEnd else Alignment.CenterStart
+    val innerAlignment = if (side == HudSide.LEFT) Alignment.CenterEnd else Alignment.CenterStart
+    val toggleDescription = stringResource(if (expanded) R.string.hud_rail_collapse else R.string.hud_rail_expand)
+    val todayLabel = stringResource(R.string.hud_rail_today)
+    val nextLabel = stringResource(R.string.hud_rail_next)
     Column(
         modifier = modifier
             .background(panelColor, RoundedCornerShape(18.dp))
             .border(1.dp, Color.White.copy(alpha = if (expanded) 0.14f else 0.08f), RoundedCornerShape(18.dp))
-            .testTag("quest_drawer_${title.lowercase()}")
+            .testTag("quest_rail")
             .pointerInput(side, expanded) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragDistance = 0f },
@@ -794,7 +1212,7 @@ private fun QuestDrawer(
                     onDragEnd = {
                         onExpandedChange(
                             drawerExpandedAfterDrag(
-                                isLeftDrawer = side == DrawerSide.LEFT,
+                                isLeftDrawer = side == HudSide.LEFT,
                                 isExpanded = expanded,
                                 dragDistance = dragDistance,
                             ),
@@ -803,15 +1221,21 @@ private fun QuestDrawer(
                 )
             }
             .padding(if (expanded) 20.dp else 14.dp),
-        verticalArrangement = Arrangement.spacedBy(if (expanded) 13.dp else 9.dp),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) 13.dp else 6.dp),
     ) {
         Box(Modifier.fillMaxWidth()) {
             Column {
-                Text(title, color = Mint, fontSize = 11.sp, letterSpacing = 2.5.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (expanded) "ACTIVE QUESTS" else "${quests.size} ACTIVE",
+                    stringResource(R.string.hud_rail_title),
+                    color = Mint,
+                    fontSize = 11.sp,
+                    letterSpacing = 2.5.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    stringResource(R.string.hud_rail_counts, today.size, next.size),
                     color = Color.White,
-                    fontSize = if (expanded) 20.sp else 13.sp,
+                    fontSize = if (expanded) 18.sp else 13.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -820,11 +1244,7 @@ private fun QuestDrawer(
                     .align(innerAlignment)
                     .width(48.dp)
                     .height(48.dp)
-                    .semantics {
-                        val panelName = if (side == DrawerSide.LEFT) "Today" else "Next"
-                        val action = if (expanded) "축소" else "확장"
-                        contentDescription = "$panelName Quest 패널 $action"
-                    }
+                    .semantics { contentDescription = toggleDescription }
                     .clickable { onExpandedChange(!expanded) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -844,47 +1264,56 @@ private fun QuestDrawer(
                     .verticalScroll(questScrollState),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (quests.isEmpty()) {
-                    Text(
-                        "All clear",
-                        color = Muted,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 20.dp),
-                    )
-                } else {
-                    quests.forEach { quest ->
-                        QuestCard(
-                            quest = quest,
-                            isNavigating = quest.identity == activeNavigationQuestIdentity,
-                            onComplete = onComplete,
-                            onNavigate = onNavigate,
+                listOf(todayLabel to today, nextLabel to next).forEach { (label, quests) ->
+                    RailSectionHeader(label, quests.size)
+                    if (quests.isEmpty()) {
+                        Text(
+                            stringResource(R.string.hud_rail_all_clear),
+                            color = Muted,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                         )
+                    } else {
+                        quests.forEach { quest ->
+                            QuestCard(
+                                quest = quest,
+                                isNavigating = quest.identity == activeNavigationQuestIdentity,
+                                onComplete = onComplete,
+                                onNavigate = onNavigate,
+                            )
+                        }
                     }
                 }
                 if (questScrollState.maxValue > 0) {
                     Text(
-                        "END OF ${title.uppercase()}",
+                        "END OF QUESTS",
                         color = Muted,
                         fontSize = 9.sp,
                         letterSpacing = 1.1.sp,
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp),
                     )
                 }
-                footer?.let {
-                    Spacer(Modifier.height(4.dp))
-                    it()
-                }
             }
-        } else if (quests.isEmpty()) {
+        } else if (today.isEmpty() && next.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("All clear", color = Muted)
+                Text(stringResource(R.string.hud_rail_all_clear), color = Muted)
             }
         } else {
-            quests.take(3).forEach { quest ->
-                CompactQuestRow(quest, isNavigating = quest.identity == activeNavigationQuestIdentity)
+            val preview = (today.map { todayLabel to it } + next.map { nextLabel to it }).take(3)
+            preview.forEachIndexed { index, (label, quest) ->
+                if (index == 0 || preview[index - 1].first != label) {
+                    Text(label.uppercase(), color = Muted, fontSize = 9.sp, letterSpacing = 1.2.sp)
+                }
+                CompactQuestRow(
+                    quest,
+                    isNavigating = quest.identity == activeNavigationQuestIdentity,
+                    onComplete = onComplete,
+                )
             }
-            if (quests.size > 3) {
+            val hidden = today.size + next.size - preview.size
+            if (hidden > 0) {
                 Text(
-                    "+${quests.size - 3} MORE",
+                    pluralStringResource(R.plurals.hud_rail_more, hidden, hidden),
                     color = Gold.copy(alpha = 0.85f),
                     fontSize = 9.sp,
                     letterSpacing = 1.1.sp,
@@ -896,28 +1325,34 @@ private fun QuestDrawer(
                 color = Muted,
                 fontSize = 9.sp,
                 letterSpacing = 1.2.sp,
-                modifier = Modifier.align(if (side == DrawerSide.LEFT) Alignment.End else Alignment.Start),
+                modifier = Modifier.align(if (side == HudSide.LEFT) Alignment.End else Alignment.Start),
             )
         }
     }
 }
 
 @Composable
-private fun CompactQuestRow(quest: Quest, isNavigating: Boolean) {
+private fun RailSectionHeader(label: String, count: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label.uppercase(), color = Mint, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+        Text("$count", color = Muted, fontSize = 11.sp)
+        Box(Modifier.weight(1f).height(1.dp).background(Color.White.copy(alpha = 0.1f)))
+    }
+}
+
+@Composable
+private fun CompactQuestRow(quest: Quest, isNavigating: Boolean, onComplete: (QuestIdentity) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (quest.hierarchyDepth > 0) {
             Spacer(Modifier.width((quest.hierarchyDepth.coerceAtMost(3) * 8).dp))
             Text("↳", color = Muted, fontSize = 10.sp)
         }
-        Box(
-            Modifier
-                .size(if (isNavigating) 9.dp else 6.dp)
-                .background(if (isNavigating) Gold else sourceColor(quest.source), CircleShape),
-        )
+        QuestCheckbox(quest, onComplete, Modifier.testTag("quest_complete_compact_${quest.id}"))
+        if (isNavigating) Box(Modifier.size(8.dp).background(Gold, CircleShape))
         Text(quest.title, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (quest.directSubtaskCount > 0) {
@@ -925,6 +1360,38 @@ private fun CompactQuestRow(quest: Quest, isNavigating: Boolean) {
         }
         if (!quest.userCreated) Text(quest.timeLabel, color = Muted, fontSize = 9.sp, maxLines = 1)
     }
+}
+
+/**
+ * Completion checkbox. Checking it runs the existing completion path (remote Tasks completion,
+ * reward and failure handling); it shows checked while the completion is syncing.
+ */
+@Composable
+private fun QuestCheckbox(
+    quest: Quest,
+    onComplete: (QuestIdentity) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (quest.source == QuestSource.CALENDAR) {
+        // Calendar events are not completable; keep a neutral marker instead of a checkbox.
+        Box(modifier.size(30.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(8.dp).background(sourceColor(quest.source), CircleShape))
+        }
+        return
+    }
+    val description = stringResource(R.string.hud_complete_checkbox, quest.title)
+    Checkbox(
+        checked = quest.completionPending,
+        onCheckedChange = { checked -> if (checked) onComplete(quest.identity) },
+        enabled = !quest.completionPending,
+        colors = CheckboxDefaults.colors(
+            checkedColor = Mint,
+            uncheckedColor = sourceColor(quest.source),
+            checkmarkColor = Ink,
+            disabledCheckedColor = Mint.copy(alpha = 0.55f),
+        ),
+        modifier = modifier.semantics { contentDescription = description },
+    )
 }
 
 @Composable
@@ -1059,9 +1526,7 @@ private fun QuestCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(30.dp).border(2.dp, sourceColor(quest.source), CircleShape), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(8.dp).background(sourceColor(quest.source), CircleShape))
-        }
+        QuestCheckbox(quest, onComplete, Modifier.testTag("quest_complete_${quest.id}"))
         Column(Modifier.weight(1f)) {
             if (quest.hierarchyDepth > 0) {
                 Text(
@@ -1118,21 +1583,6 @@ private fun QuestCard(
                     TextButton(onClick = { onNavigate(quest) }, enabled = !isNavigating) {
                         Text(if (isNavigating) "TRACKING" else "NAVIGATE", color = Gold, fontSize = 10.sp)
                     }
-                }
-                if (quest.source != QuestSource.CALENDAR) TextButton(
-                    onClick = { onComplete(quest.identity) },
-                    enabled = !quest.completionPending,
-                    modifier = Modifier.testTag("quest_complete_${quest.id}"),
-                ) {
-                    Text(
-                        when {
-                            quest.completionPending -> "SYNCING…"
-                            quest.completionError != null -> "RETRY COMPLETE"
-                            else -> "COMPLETE"
-                        },
-                        color = if (quest.completionPending) Muted else Mint,
-                        fontSize = 10.sp,
-                    )
                 }
             }
         }

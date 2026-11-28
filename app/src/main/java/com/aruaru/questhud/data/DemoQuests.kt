@@ -3,9 +3,14 @@ package com.aruaru.questhud.data
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestSource
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
 fun demoQuests(): List<Quest> {
-    val today = LocalDate.now().toEpochDay()
+    val todayDate = LocalDate.now()
+    val today = todayDate.toEpochDay()
+    fun todayAt(hour: Int, minute: Int): Long =
+        todayDate.atTime(LocalTime.of(hour, minute)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     return listOf(
         Quest(
             "demo-1",
@@ -14,6 +19,7 @@ fun demoQuests(): List<Quest> {
             QuestSource.CALENDAR,
             locationLabel = "35.6812, 139.7671",
             scheduledEpochDay = today,
+            scheduledStartEpochMillis = todayAt(9, 30),
         ),
         Quest(
             "demo-2",

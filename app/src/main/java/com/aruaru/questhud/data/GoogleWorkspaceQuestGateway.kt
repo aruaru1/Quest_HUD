@@ -167,6 +167,11 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
                             timeZone = start?.optString("timeZone").orEmpty(),
                             displayZone = ZoneId.systemDefault(),
                         ),
+                        scheduledStartEpochMillis = calendarStartEpochMillis(
+                            dateTime = start?.optString("dateTime").orEmpty(),
+                            timeZone = start?.optString("timeZone").orEmpty(),
+                            displayZone = ZoneId.systemDefault(),
+                        ),
                     ),
                 )
             }
@@ -346,6 +351,17 @@ internal fun calendarEpochDay(
     }.getOrNull()
     date.isNotBlank() -> runCatching { LocalDate.parse(date).toEpochDay() }.getOrNull()
     else -> null
+}
+
+/** Start instant for timed events; all-day events (date only) have no start time. */
+internal fun calendarStartEpochMillis(
+    dateTime: String,
+    timeZone: String,
+    displayZone: ZoneId,
+): Long? = if (dateTime.isBlank()) {
+    null
+} else {
+    runCatching { calendarInstant(dateTime, timeZone, displayZone).toEpochMilli() }.getOrNull()
 }
 
 internal fun taskEpochDay(due: String): Long? = if (due.isBlank()) {

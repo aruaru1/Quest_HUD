@@ -43,3 +43,30 @@ internal fun drawerExpandedAfterDrag(
         else -> isExpanded
     }
 }
+
+internal data class MiniMapPoint(val x: Float, val y: Float)
+
+/**
+ * Marker offset from the centre of a square minimap (screen axes, +y down). The distance is a
+ * fraction of the reach to the square's edge in that direction, so markers can use the corners
+ * yet always stay [marginPx] inside the frame.
+ */
+internal fun squareMiniMapMarker(
+    relativeDegrees: Int,
+    distanceMeters: Int,
+    rangeMeters: Int,
+    halfSize: Float,
+    marginPx: Float,
+): MiniMapPoint {
+    val angle = Math.toRadians((relativeDegrees - 90).toDouble())
+    val dx = kotlin.math.cos(angle)
+    val dy = kotlin.math.sin(angle)
+    val edgeReach = halfSize / maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)).toFloat()
+    val ratio = (distanceMeters.toFloat() / rangeMeters.coerceAtLeast(1)).coerceIn(0.24f, 0.88f)
+    val reach = edgeReach * ratio
+    val limit = (halfSize - marginPx).coerceAtLeast(0f)
+    return MiniMapPoint(
+        (dx * reach).toFloat().coerceIn(-limit, limit),
+        (dy * reach).toFloat().coerceIn(-limit, limit),
+    )
+}

@@ -48,19 +48,19 @@ class QuestHudMainFlowInstrumentedTest {
             scenario.recreate()
             composeRule.onNodeWithText(quest.title).assertIsDisplayed()
             capture("06-hud-phone-compact")
-            composeRule.onNodeWithContentDescription("Today Quest 패널 확장").performClick()
+            composeRule.onNodeWithContentDescription("Expand quest rail").performClick()
             composeRule.onNodeWithTag("quest_complete_${quest.id}").performScrollTo().performClick(); awaitLocalSave()
             composeRule.runOnIdle { assertTrue(owner.store.state.value.quests.single { it.userCreated }.completed) }
             capture("07-hud-phone-completed")
-            composeRule.onNodeWithContentDescription("Today Quest 패널 축소").performClick()
+            composeRule.onNodeWithContentDescription("Collapse quest rail").performClick()
             scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
             composeRule.waitUntil(15_000) {
                 val bounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
                 bounds.width > bounds.height
             }
             val button = composeRule.onNodeWithTag("open_source_review").fetchSemanticsNode().boundsInRoot
-            val next = composeRule.onNodeWithTag("quest_drawer_next").fetchSemanticsNode().boundsInRoot
-            assertFalse("Source CTA must not cover NEXT drawer", button.overlaps(next))
+            val schedule = composeRule.onNodeWithTag("hud_schedule_panel").fetchSemanticsNode().boundsInRoot
+            assertFalse("Source CTA must not cover the schedule panel", button.overlaps(schedule))
             capture("08-hud-phone-landscape")
         }
         // A finished Activity is a new owner even while the instrumentation process stays alive.

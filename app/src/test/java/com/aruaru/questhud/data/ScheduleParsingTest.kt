@@ -47,4 +47,18 @@ class ScheduleParsingTest {
         assertEquals(null, taskEpochDay(""))
         assertEquals(null, taskEpochDay("not-a-date"))
     }
+
+    @Test
+    fun calendarStartIsKeptForTimedEventsOnly() {
+        assertEquals(
+            java.time.OffsetDateTime.parse("2026-08-10T23:30:00-04:00").toInstant().toEpochMilli(),
+            calendarStartEpochMillis("2026-08-10T23:30:00-04:00", "", tokyo),
+        )
+        assertEquals(
+            java.time.LocalDateTime.parse("2026-08-10T09:00:00").atZone(ZoneId.of("America/New_York")).toInstant().toEpochMilli(),
+            calendarStartEpochMillis("2026-08-10T09:00:00", "America/New_York", tokyo),
+        )
+        assertEquals(null, calendarStartEpochMillis("", "", tokyo))
+        assertEquals(null, calendarStartEpochMillis("not-a-date", "", tokyo))
+    }
 }

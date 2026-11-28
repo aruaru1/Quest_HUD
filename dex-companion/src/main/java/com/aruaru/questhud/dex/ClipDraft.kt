@@ -21,7 +21,7 @@ data class ClipDraft(
     )
 
     companion object {
-        const val SOURCE_APP = "Quest HUD DeX"
+        const val SOURCE_APP = "PolaPoint XR DeX"
 
         fun fromShare(
             selectedText: CharSequence?,

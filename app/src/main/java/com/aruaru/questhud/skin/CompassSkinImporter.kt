@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.AtomicFile
+import androidx.annotation.StringRes
+import com.aruaru.questhud.R
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -36,12 +38,12 @@ internal class CompassSkinImporter(
     fun import(uri: Uri): File {
         val mimeType = contentResolver.getType(uri)
         if (mimeType != null && !mimeType.equals(PNG_MIME_TYPE, ignoreCase = true)) {
-            throw CompassSkinImportException("Choose a PNG image")
+            throw CompassSkinImportException("Choose a PNG image", messageRes = R.string.skin_error_choose_png)
         }
 
         return contentResolver.openInputStream(uri).use { input ->
             if (input == null) {
-                throw CompassSkinImportException("Unable to open the selected image")
+                throw CompassSkinImportException("Unable to open the selected image", messageRes = R.string.skin_error_open_failed)
             }
             installer.install(input)
         }
@@ -100,7 +102,7 @@ internal fun copyBounded(
         if (count < 0) break
         if (count == 0) continue
         if (copied > maxBytes - count) {
-            throw CompassSkinImportException("Skin must be 10 MB or smaller")
+            throw CompassSkinImportException("Skin must be 10 MB or smaller", messageRes = R.string.skin_error_too_large)
         }
         output.write(buffer, 0, count)
         copied += count
@@ -116,16 +118,16 @@ internal object AndroidCompassSkinValidator : StagedFileValidator {
         val width = bounds.outWidth
         val height = bounds.outHeight
         if (width <= 0 || height <= 0 || bounds.outMimeType != "image/png") {
-            throw CompassSkinImportException("The selected file is not a decodable PNG")
+            throw CompassSkinImportException("The selected file is not a decodable PNG", messageRes = R.string.skin_error_not_png)
         }
         if (width > CompassSkinPolicy.MAX_DIMENSION || height > CompassSkinPolicy.MAX_DIMENSION) {
-            throw CompassSkinImportException("Skin dimensions must not exceed 8192 px")
+            throw CompassSkinImportException("Skin dimensions must not exceed 8192 px", messageRes = R.string.skin_error_too_wide)
         }
         if (width.toLong() * height.toLong() > CompassSkinPolicy.MAX_PIXELS) {
-            throw CompassSkinImportException("Skin must not exceed 8 megapixels")
+            throw CompassSkinImportException("Skin must not exceed 8 megapixels", messageRes = R.string.skin_error_too_many_pixels)
         }
         if (width < CompassSkinPolicy.MIN_WIDTH || height < CompassSkinPolicy.MIN_HEIGHT) {
-            throw CompassSkinImportException("Skin must be at least 480 × 64 px")
+            throw CompassSkinImportException("Skin must be at least 480 × 64 px", messageRes = R.string.skin_error_too_small)
         }
 
         val bitmap = try {
@@ -134,12 +136,12 @@ internal object AndroidCompassSkinValidator : StagedFileValidator {
                 BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 },
             )
         } catch (error: OutOfMemoryError) {
-            throw CompassSkinImportException("The selected PNG is too complex to decode", error)
-        } ?: throw CompassSkinImportException("The selected PNG could not be decoded")
+            throw CompassSkinImportException("The selected PNG is too complex to decode", error, R.string.skin_error_too_complex)
+        } ?: throw CompassSkinImportException("The selected PNG could not be decoded", messageRes = R.string.skin_error_decode_failed)
 
         try {
             if (!bitmap.hasAlpha()) {
-                throw CompassSkinImportException("Use a PNG with an alpha channel")
+                throw CompassSkinImportException("Use a PNG with an alpha channel", messageRes = R.string.skin_error_no_alpha)
             }
         } finally {
             bitmap.recycle()
@@ -163,7 +165,11 @@ internal object AtomicFileCommitter : StagedFileCommitter {
     }
 }
 
+/**
+ * [message] stays English for logs and tests; [messageRes] is the text shown to the user.
+ */
 internal class CompassSkinImportException(
     message: String,
     cause: Throwable? = null,
+    @StringRes val messageRes: Int? = null,
 ) : IOException(message, cause)

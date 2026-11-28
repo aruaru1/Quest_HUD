@@ -343,7 +343,8 @@ internal class SegmentedSpeechRecognizerPort(
         var finishDispatched: Boolean = false,
     )
 
-    private companion object {
+    /** Stable message identifiers; the Conversation UI maps them to localized string resources. */
+    internal companion object {
         const val CLOSED_MESSAGE = "음성 인식기가 이미 종료되었습니다."
         const val UNAVAILABLE_MESSAGE = "이 기기에서 사용할 수 있는 음성 인식 서비스가 없습니다."
         const val ALREADY_ACTIVE_MESSAGE = "현재 음성 구간이 끝난 뒤 다시 시도해 주세요."

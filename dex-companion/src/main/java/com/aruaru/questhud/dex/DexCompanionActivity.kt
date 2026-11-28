@@ -40,8 +40,8 @@ class DexCompanionActivity : ComponentActivity() {
         startActivity(clip.toQuestHudHandoffIntent())
     }.exceptionOrNull()?.let { error ->
         when (error) {
-            is ActivityNotFoundException -> "Quest HUD is not installed on this device."
-            else -> error.message ?: "The clip could not be sent."
+            is ActivityNotFoundException -> getString(R.string.dex_app_not_installed)
+            else -> error.message ?: getString(R.string.dex_send_failed)
         }
     }
 }

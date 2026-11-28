@@ -16,6 +16,9 @@ import android.os.Bundle
 import android.os.Looper
 import android.view.Display
 import android.view.Surface
+import com.aruaru.questhud.R
+import com.aruaru.questhud.model.DirectionHudDefaults
+import com.aruaru.questhud.ui.UiText
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -24,7 +27,7 @@ class AndroidNavigationTracker(
     private val onHeading: (Int) -> Unit,
     private val onWaypoint: (label: String, bearingDegrees: Int, distanceMeters: Int, isDemo: Boolean) -> Unit,
     private val onHeadingUnavailable: () -> Unit,
-    private val onLocationUnavailable: (String) -> Unit,
+    private val onLocationUnavailable: (UiText) -> Unit,
 ) : SensorEventListener, LocationListener {
     private val applicationContext = context.applicationContext
     private val sensorManager = applicationContext.getSystemService(SensorManager::class.java)
@@ -38,7 +41,7 @@ class AndroidNavigationTracker(
     private var lastHeading: Int? = null
     private var currentPoint: GeoPoint? = null
     private var waypoint = NavigationWaypoint(
-        label = "Demo waypoint",
+        label = DirectionHudDefaults.DEMO_WAYPOINT,
         point = null,
         isDemo = true,
     )
@@ -67,7 +70,7 @@ class AndroidNavigationTracker(
             return
         }
         val provider = preferredLocationProvider() ?: run {
-            onLocationUnavailable("Location provider unavailable · live heading only")
+            onLocationUnavailable(UiText.of(R.string.nav_provider_unavailable))
             return
         }
         activeLocationProvider = provider
@@ -76,7 +79,7 @@ class AndroidNavigationTracker(
             locationManager.getLastKnownLocation(provider)?.let(::onLocationChanged)
         }.onFailure {
             activeLocationProvider = null
-            onLocationUnavailable("Location unavailable · live heading only")
+            onLocationUnavailable(UiText.of(R.string.nav_location_unavailable))
         }
     }
 
@@ -95,7 +98,7 @@ class AndroidNavigationTracker(
     fun clearWaypoint() {
         val current = currentPoint
         waypoint = NavigationWaypoint(
-            label = "Demo waypoint",
+            label = DirectionHudDefaults.DEMO_WAYPOINT,
             point = current?.let {
                 destinationPoint(
                     origin = it,
@@ -159,7 +162,7 @@ class AndroidNavigationTracker(
 
     override fun onProviderDisabled(provider: String) {
         if (provider == activeLocationProvider) {
-            onLocationUnavailable("Location is turned off · live heading only")
+            onLocationUnavailable(UiText.of(R.string.nav_location_off))
         }
     }
 

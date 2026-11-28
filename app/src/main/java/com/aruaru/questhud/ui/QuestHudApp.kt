@@ -98,7 +98,6 @@ import com.aruaru.questhud.reader.ReaderTouchSurface
 import com.aruaru.questhud.reader.SpatialReader
 import com.aruaru.questhud.reader.TransparentSpatialReader
 import com.aruaru.questhud.reader.next
-import com.aruaru.questhud.reader.sampleParagraphs
 import com.aruaru.questhud.skin.CompassSkinBitmapLoadResult
 import com.aruaru.questhud.skin.CompassSkinBitmapLoader
 import com.aruaru.questhud.skin.CompassSkinBitmapRequest
@@ -114,7 +113,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
 import androidx.xr.compose.subspace.SubspaceComposable
+import com.aruaru.questhud.BuildConfig
 import com.aruaru.questhud.R
+import com.aruaru.questhud.data.LOCAL_QUEST_LABEL
+import com.aruaru.questhud.data.demoQuestTitleRes
+import com.aruaru.questhud.data.demoTaskListTitleRes
+import com.aruaru.questhud.model.DirectionHudDefaults
+import com.aruaru.questhud.model.QuestTimeLabel
+import com.aruaru.questhud.reader.ReaderMode
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringArrayResource
 import com.aruaru.questhud.model.hudQuestSplit
 import com.aruaru.questhud.model.minutesUntilNextEvent
 import com.aruaru.questhud.model.nextScheduledEvent
@@ -157,7 +165,7 @@ fun QuestHudApp(
     val state by stateFlow.collectAsState()
     val localState by sourceWorkspace.state.collectAsState()
     val localStorageMessage = if (localState.storageError || (localState.storageBlocked && !localState.busy))
-        "로컬 저장 오류 · 원문 입력에서 확인" else null
+        stringResource(R.string.hud_local_storage_error) else null
     val experienceState by experienceCoordinator.state.collectAsState()
     val readerStore = remember(experienceState.readerClip?.id) { ReaderStore() }
     val modeStateHolder = rememberSaveableStateHolder()
@@ -286,6 +294,13 @@ private fun SpatialQuestHud(
                             onToggle = { menuOpen = !menuOpen },
                             modifier = Modifier.fillMaxSize(),
                         )
+                    }
+                }
+                SpatialPanel(SubspaceModifier.width(150.dp * scale).height(72.dp * scale)) {
+                    HudScaled(scale) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                            HudVersionTag()
+                        }
                     }
                 }
             }
@@ -455,6 +470,7 @@ private fun FlatQuestHud(
                 onToggle = { menuOpen = !menuOpen },
                 modifier = Modifier.align(Alignment.TopEnd).size(menuButtonSize),
             )
+            HudVersionTag(Modifier.align(Alignment.TopEnd).padding(top = menuButtonSize + 4.dp))
             // On narrow screens one side panel is shown at a time.
             if (!compactLayout || !menuOpen) QuestRail(
                 today = split.railToday,
@@ -527,7 +543,7 @@ private fun FlatQuestHud(
                 modifier = Modifier.align(if (miniMapLeft) Alignment.BottomEnd else Alignment.BottomStart)
                     .width(minOf(210.dp, (maxWidth - 96.dp).coerceAtLeast(120.dp))).testTag("open_source_review"),
                 colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
-            ) { Text(localStorageMessage ?: "원문에서 할 일 만들기", fontSize = 12.sp) }
+            ) { Text(localStorageMessage ?: stringResource(R.string.hud_create_tasks_from_source), fontSize = 12.sp) }
         }
     }
 }
@@ -539,6 +555,25 @@ private fun HudScaled(scale: Float, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalDensity provides Density(density.density * scale, density.fontScale),
         content = content,
+    )
+}
+
+/** Product name and version, e.g. "PolaPoint XR v0.2.0"; debug builds say so. */
+@Composable
+private fun appNameWithVersion(): String = stringResource(
+    if (BuildConfig.DEBUG) R.string.app_name_with_version_debug else R.string.app_name_with_version,
+    BuildConfig.VERSION_NAME,
+)
+
+/** A small, low-contrast name and version label for the HUD's top row. */
+@Composable
+private fun HudVersionTag(modifier: Modifier = Modifier) {
+    Text(
+        appNameWithVersion(),
+        color = Muted.copy(alpha = 0.7f),
+        fontSize = 9.sp,
+        maxLines = 1,
+        modifier = modifier.testTag("hud_app_version"),
     )
 }
 
@@ -607,6 +642,15 @@ private fun HudSettingsPanel(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Text(
+            appNameWithVersion(),
+            color = Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("hud_settings_app_version"),
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.hud_settings_title),
@@ -683,9 +727,46 @@ private fun HudSettingsPanel(
                     }
                 }
             }
+            SettingLabel(stringResource(R.string.hud_language_label))
+            LanguageChoice()
             Spacer(Modifier.height(4.dp))
             SettingLabel(stringResource(R.string.hud_settings_connections))
             integrationControls()
+        }
+    }
+}
+
+/** Per-app language: System default / English / 한국어 / 日本語. */
+@Composable
+private fun LanguageChoice() {
+    val context = LocalContext.current
+    // Re-read after any configuration change, including a language picked in system settings.
+    val configuration = LocalConfiguration.current
+    var selected by remember(configuration) { mutableStateOf(AppLocales.current(context)) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppLanguage.entries.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { language ->
+                    val tag = "hud_language_${language.name.lowercase()}"
+                    val label = stringResource(language.labelRes)
+                    val onClick = {
+                        selected = language
+                        AppLocales.apply(context, language)
+                    }
+                    if (language == selected) {
+                        Button(
+                            onClick = onClick,
+                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
+                            modifier = Modifier.weight(1f).testTag(tag),
+                        ) { Text(label, fontSize = 11.sp, maxLines = 1) }
+                    } else {
+                        OutlinedButton(
+                            onClick = onClick,
+                            modifier = Modifier.weight(1f).testTag(tag),
+                        ) { Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1) }
+                    }
+                }
+            }
         }
     }
 }
@@ -758,7 +839,7 @@ private fun SchedulePanel(
         Text(
             when {
                 nextEvent != null && minutes != null ->
-                    stringResource(R.string.hud_schedule_next, nextEvent.title, minutes)
+                    stringResource(R.string.hud_schedule_next, questTitle(nextEvent), minutes)
                 events.isEmpty() -> stringResource(R.string.hud_schedule_empty)
                 else -> stringResource(R.string.hud_schedule_none_left)
             },
@@ -813,7 +894,7 @@ private fun ScheduleRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            event.timeLabel,
+            localizedTimeLabel(event.timeLabel),
             color = sourceColor(event.source).copy(alpha = alpha),
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
@@ -822,7 +903,7 @@ private fun ScheduleRow(
         )
         Column(Modifier.weight(1f)) {
             Text(
-                event.title,
+                questTitle(event),
                 color = Color.White.copy(alpha = 0.92f * alpha),
                 fontSize = 12.sp,
                 maxLines = 2,
@@ -840,7 +921,7 @@ private fun ScheduleRow(
         }
         if (event.locationLabel != null) {
             TextButton(onClick = { onNavigate(event) }, enabled = !isNavigating) {
-                Text(if (isNavigating) "TRACKING" else "NAVIGATE", color = Gold, fontSize = 9.sp)
+                Text(navigateLabel(isNavigating), color = Gold, fontSize = 9.sp)
             }
         }
     }
@@ -854,7 +935,8 @@ private fun ReaderExperience(
 ) {
     val state by store.state.collectAsState()
     val isSpatial = LocalSpatialCapabilities.current.isContent3dEnabled
-    val paragraphs = remember(clip) { clip?.toReaderParagraphs() ?: sampleParagraphs }
+    val sampleParagraphs = stringArrayResource(R.array.reader_sample_paragraphs).toList()
+    val paragraphs = remember(clip, sampleParagraphs) { clip?.toReaderParagraphs() ?: sampleParagraphs }
 
     Box(
         modifier = Modifier
@@ -889,9 +971,9 @@ private fun ReaderExperience(
                 .padding(top = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("SPATIAL READER", color = Mint, fontSize = 11.sp, letterSpacing = 2.5.sp)
+            Text(stringResource(R.string.reader_title), color = Mint, fontSize = 11.sp, letterSpacing = 2.5.sp)
             Text(
-                clip?.title ?: "Sample reader",
+                clip?.title ?: stringResource(R.string.reader_sample_title),
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -910,7 +992,7 @@ private fun ReaderExperience(
                     textAlign = TextAlign.Center,
                 )
             }
-            Text("Drag to move · pinch to scale", color = Muted, fontSize = 10.sp)
+            Text(stringResource(R.string.reader_gesture_hint), color = Muted, fontSize = 10.sp)
         }
 
         Row(
@@ -926,23 +1008,27 @@ private fun ReaderExperience(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedButton(onClick = onClose) {
-                Text("QUESTS", color = Gold, fontSize = 10.sp)
+                Text(stringResource(R.string.reader_back_to_quests), color = Gold, fontSize = 10.sp)
             }
             Button(
                 onClick = { store.setMode(state.mode.next()) },
                 colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
                 modifier = Modifier.weight(1f),
             ) {
-                Text(state.mode.label.uppercase(), fontSize = 10.sp, maxLines = 1)
+                Text(readerModeLabel(state.mode), fontSize = 10.sp, maxLines = 1)
             }
             OutlinedButton(onClick = store::togglePlaying) {
-                Text(if (state.playing) "PAUSE" else "PLAY", color = Color.White, fontSize = 10.sp)
+                Text(
+                    stringResource(if (state.playing) R.string.reader_pause else R.string.reader_play),
+                    color = Color.White,
+                    fontSize = 10.sp,
+                )
             }
             OutlinedButton(onClick = { store.adjustDepth(-0.1f) }) {
-                Text("DEPTH −", color = Muted, fontSize = 10.sp)
+                Text(stringResource(R.string.reader_depth_decrease), color = Muted, fontSize = 10.sp)
             }
             OutlinedButton(onClick = { store.adjustDepth(0.1f) }) {
-                Text("DEPTH +", color = Muted, fontSize = 10.sp)
+                Text(stringResource(R.string.reader_depth_increase), color = Muted, fontSize = 10.sp)
             }
         }
     }
@@ -990,7 +1076,7 @@ private fun CompassRibbon(
         loadedSkin?.let { skin ->
             Image(
                 bitmap = skin.bitmap.asImageBitmap(),
-                contentDescription = "Custom compass skin",
+                contentDescription = stringResource(R.string.compass_skin_description),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.FillBounds,
                 alpha = 0.92f,
@@ -1081,7 +1167,7 @@ private fun CompassRibbon(
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = direction.destination.uppercase(),
+            text = localizedDestination(direction.destination).uppercase(),
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 4.dp).width(180.dp),
             color = Gold,
             fontSize = 10.sp,
@@ -1091,7 +1177,7 @@ private fun CompassRibbon(
             textAlign = TextAlign.End,
         )
         Text(
-            text = if (direction.liveHeading) "LIVE SENSOR" else "DEMO HEADING",
+            text = stringResource(if (direction.liveHeading) R.string.compass_live_sensor else R.string.compass_demo_heading),
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 4.dp),
             color = if (direction.liveHeading) Mint else Muted,
             fontSize = 9.sp,
@@ -1286,7 +1372,7 @@ private fun QuestRail(
                 }
                 if (questScrollState.maxValue > 0) {
                     Text(
-                        "END OF QUESTS",
+                        stringResource(R.string.hud_rail_end),
                         color = Muted,
                         fontSize = 9.sp,
                         letterSpacing = 1.1.sp,
@@ -1321,7 +1407,7 @@ private fun QuestRail(
             }
             Spacer(Modifier.weight(1f))
             Text(
-                "DRAG INWARD",
+                stringResource(R.string.hud_rail_drag_hint),
                 color = Muted,
                 fontSize = 9.sp,
                 letterSpacing = 1.2.sp,
@@ -1353,12 +1439,17 @@ private fun CompactQuestRow(quest: Quest, isNavigating: Boolean, onComplete: (Qu
         }
         QuestCheckbox(quest, onComplete, Modifier.testTag("quest_complete_compact_${quest.id}"))
         if (isNavigating) Box(Modifier.size(8.dp).background(Gold, CircleShape))
-        Text(quest.title, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp,
+        Text(questTitle(quest), color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (quest.directSubtaskCount > 0) {
-            Text("${quest.directSubtaskCount} SUB", color = Gold.copy(alpha = 0.85f), fontSize = 8.sp, maxLines = 1)
+            Text(
+                stringResource(R.string.hud_subtask_short, quest.directSubtaskCount),
+                color = Gold.copy(alpha = 0.85f),
+                fontSize = 8.sp,
+                maxLines = 1,
+            )
         }
-        if (!quest.userCreated) Text(quest.timeLabel, color = Muted, fontSize = 9.sp, maxLines = 1)
+        if (!quest.userCreated) Text(localizedTimeLabel(quest.timeLabel), color = Muted, fontSize = 9.sp, maxLines = 1)
     }
 }
 
@@ -1379,7 +1470,7 @@ private fun QuestCheckbox(
         }
         return
     }
-    val description = stringResource(R.string.hud_complete_checkbox, quest.title)
+    val description = stringResource(R.string.hud_complete_checkbox, questTitle(quest))
     Checkbox(
         checked = quest.completionPending,
         onCheckedChange = { checked -> if (checked) onComplete(quest.identity) },
@@ -1413,18 +1504,18 @@ private fun IntegrationControls(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         localStorageMessage?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 11.sp) }
-        SyncLine(state.syncStatus, state.syncMessage)
+        SyncLine(state.syncStatus, state.syncMessage.asString())
         OutlinedButton(
             onClick = onOpenReader,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("READER · 기존 기능", color = Gold, fontSize = 10.sp)
+            Text(stringResource(R.string.hud_open_reader), color = Gold, fontSize = 10.sp)
         }
         OutlinedButton(
             onClick = onOpenConversation,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("원문에서 할 일 만들기", color = Mint, fontSize = 12.sp)
+            Text(stringResource(R.string.hud_create_tasks_from_source), color = Mint, fontSize = 12.sp)
         }
         if (showTaskListFilter) {
             OutlinedButton(
@@ -1432,7 +1523,7 @@ private fun IntegrationControls(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    "TASK LIST · $taskListFilterLabel",
+                    stringResource(R.string.hud_task_list_filter, taskListFilterLabel),
                     fontSize = 10.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1440,7 +1531,7 @@ private fun IntegrationControls(
             }
         }
         Text(
-            state.navigationMessage,
+            state.navigationMessage.asString(),
             color = if (state.navigationStatus == NavigationStatus.LIVE) Mint else Muted,
             fontSize = 10.sp,
             textAlign = TextAlign.Center,
@@ -1457,14 +1548,16 @@ private fun IntegrationControls(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                when (state.navigationStatus) {
-                    NavigationStatus.RESOLVING_TARGET -> "RESOLVING TARGET"
-                    NavigationStatus.REQUESTING_PERMISSION -> "LOCATION PERMISSION"
-                    NavigationStatus.WAITING_FOR_FIX -> "WAITING FOR LOCATION"
-                    NavigationStatus.LIVE -> "LOCATION LIVE"
-                    NavigationStatus.DENIED -> "RETRY LOCATION"
-                    else -> "ENABLE LOCATION"
-                },
+                stringResource(
+                    when (state.navigationStatus) {
+                        NavigationStatus.RESOLVING_TARGET -> R.string.hud_location_resolving
+                        NavigationStatus.REQUESTING_PERMISSION -> R.string.hud_location_permission
+                        NavigationStatus.WAITING_FOR_FIX -> R.string.hud_location_waiting
+                        NavigationStatus.LIVE -> R.string.hud_location_live
+                        NavigationStatus.DENIED -> R.string.hud_location_retry
+                        else -> R.string.hud_location_enable
+                    },
+                ),
                 fontSize = 11.sp,
             )
         }
@@ -1473,7 +1566,7 @@ private fun IntegrationControls(
                 onClick = onCancelNavigation,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("STOP NAVIGATION", color = Gold, fontSize = 11.sp)
+                Text(stringResource(R.string.hud_stop_navigation), color = Gold, fontSize = 11.sp)
             }
         }
         Button(
@@ -1483,22 +1576,24 @@ private fun IntegrationControls(
             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
         ) {
             Text(
-                when (state.syncStatus) {
-                    SyncStatus.CONNECTED,
-                    SyncStatus.PARTIAL,
-                    -> "SYNC AGAIN"
-                    SyncStatus.CONNECTING -> "SYNCING..."
-                    SyncStatus.ERROR -> "RECONNECT GOOGLE"
-                    SyncStatus.DEMO -> "CONNECT GOOGLE"
-                },
+                stringResource(
+                    when (state.syncStatus) {
+                        SyncStatus.CONNECTED,
+                        SyncStatus.PARTIAL,
+                        -> R.string.hud_sync_again
+                        SyncStatus.CONNECTING -> R.string.hud_syncing
+                        SyncStatus.ERROR -> R.string.hud_reconnect_google
+                        SyncStatus.DEMO -> R.string.hud_connect_google
+                    },
+                ),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = onChooseSkin, modifier = Modifier.weight(1f)) {
-                Text("PNG SKIN", fontSize = 11.sp)
+                Text(stringResource(R.string.hud_png_skin), fontSize = 11.sp)
             }
             if (hasCustomSkin) {
-                OutlinedButton(onClick = onResetSkin) { Text("RESET", fontSize = 11.sp) }
+                OutlinedButton(onClick = onResetSkin) { Text(stringResource(R.string.hud_reset_skin), fontSize = 11.sp) }
             }
         }
         Text(skinMessage, color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -1530,23 +1625,23 @@ private fun QuestCard(
         Column(Modifier.weight(1f)) {
             if (quest.hierarchyDepth > 0) {
                 Text(
-                    "↳ SUBTASK · LEVEL ${quest.hierarchyDepth}",
+                    stringResource(R.string.hud_subtask_level, quest.hierarchyDepth),
                     color = Gold.copy(alpha = 0.82f),
                     fontSize = 9.sp,
                     letterSpacing = 0.8.sp,
                 )
             } else if (quest.directSubtaskCount > 0) {
                 Text(
-                    "${quest.directSubtaskCount} SUBTASK${if (quest.directSubtaskCount == 1) "" else "S"}",
+                    pluralStringResource(R.plurals.hud_subtask_count, quest.directSubtaskCount, quest.directSubtaskCount),
                     color = Gold.copy(alpha = 0.82f),
                     fontSize = 9.sp,
                     letterSpacing = 0.8.sp,
                 )
             }
-            Text(quest.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(questTitle(quest), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(4.dp))
             Text(
-                "${quest.timeLabel} · ${questSourceLabel(quest)}",
+                "${localizedTimeLabel(quest.timeLabel)} · ${questSourceLabel(quest)}",
                 color = Muted,
                 fontSize = 11.sp,
                 maxLines = 1,
@@ -1563,13 +1658,13 @@ private fun QuestCard(
             }
             if (quest.completionPending) {
                 Text(
-                    "TASKS에 완료 상태를 반영하는 중입니다…",
+                    stringResource(R.string.hud_completion_pending),
                     color = Gold,
                     fontSize = 10.sp,
                 )
             } else if (quest.completionError != null) {
                 Text(
-                    "완료 동기화에 실패했습니다. 다시 시도할 수 있습니다.",
+                    stringResource(R.string.hud_completion_failed),
                     color = Color(0xFFFF8A80),
                     fontSize = 10.sp,
                 )
@@ -1581,7 +1676,7 @@ private fun QuestCard(
             ) {
                 if (quest.locationLabel != null) {
                     TextButton(onClick = { onNavigate(quest) }, enabled = !isNavigating) {
-                        Text(if (isNavigating) "TRACKING" else "NAVIGATE", color = Gold, fontSize = 10.sp)
+                        Text(navigateLabel(isNavigating), color = Gold, fontSize = 10.sp)
                     }
                 }
             }
@@ -1618,8 +1713,8 @@ private fun RewardOverlay(quest: Quest?, onConsumed: () -> Unit) {
             val noticeWidth = minOf(260.dp, maxWidth * 0.45f)
             Box(Modifier.fillMaxSize().padding(bottom = footer), contentAlignment = Alignment.BottomStart) {
                 Column(Modifier.width(noticeWidth).background(Panel, RoundedCornerShape(12.dp)).padding(12.dp)) {
-                    Text("QUEST COMPLETE", color = Gold, fontSize = 12.sp)
-                    Text(quest?.title.orEmpty(), color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.hud_quest_complete), color = Gold, fontSize = 12.sp)
+                    Text(quest?.let { questTitle(it) }.orEmpty(), color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -1632,17 +1727,66 @@ private fun sourceColor(source: QuestSource): Color = when (source) {
     QuestSource.TASKS -> Mint
 }
 
+@Composable
 private fun taskListFilterLabel(
     options: List<TaskListFilterOption>,
     selectedTaskListId: String?,
-): String = options.firstOrNull { it.id == selectedTaskListId }?.title ?: "ALL"
-
-private fun questSourceLabel(quest: Quest): String = if (
-    quest.source == QuestSource.TASKS && !quest.remoteListTitle.isNullOrBlank()
-) {
-    "TASKS · ${quest.remoteListTitle}"
-} else {
-    if (quest.source == QuestSource.LOCAL) {
-        if (quest.userCreated) "LOCAL · 내 Quest" else "SAMPLE · 예제"
-    } else quest.source.name
+): String {
+    val option = options.firstOrNull { it.id == selectedTaskListId }
+        ?: return stringResource(R.string.hud_task_list_all)
+    return taskListTitle(option.id, option.title)
 }
+
+@Composable
+private fun taskListTitle(listId: String?, title: String): String =
+    demoTaskListTitleRes(listId, title)?.let { stringResource(it) } ?: title
+
+@Composable
+private fun questSourceLabel(quest: Quest): String {
+    val listTitle = quest.remoteListTitle
+    return when {
+        quest.source == QuestSource.TASKS && !listTitle.isNullOrBlank() ->
+            stringResource(R.string.hud_source_tasks_list, taskListTitle(quest.remoteListId, listTitle))
+        quest.source == QuestSource.LOCAL ->
+            stringResource(if (quest.userCreated) R.string.hud_source_local_mine else R.string.hud_source_sample)
+        quest.source == QuestSource.CALENDAR -> stringResource(R.string.hud_source_calendar)
+        else -> stringResource(R.string.hud_source_tasks)
+    }
+}
+
+/** Quest title in the app language for bundled sample quests; real titles are user data. */
+@Composable
+private fun questTitle(quest: Quest): String =
+    demoQuestTitleRes(quest)?.let { stringResource(it) } ?: quest.title
+
+@Composable
+private fun localizedTimeLabel(label: String): String = when (label) {
+    QuestTimeLabel.TODAY -> stringResource(R.string.quest_time_today)
+    QuestTimeLabel.TOMORROW -> stringResource(R.string.quest_time_tomorrow)
+    QuestTimeLabel.ALL_DAY -> stringResource(R.string.quest_time_all_day)
+    QuestTimeLabel.ANY_TIME -> stringResource(R.string.quest_time_any_time)
+    QuestTimeLabel.DUE -> stringResource(R.string.quest_time_due)
+    LOCAL_QUEST_LABEL -> stringResource(R.string.quest_time_local_saved)
+    else -> label
+}
+
+@Composable
+private fun localizedDestination(destination: String): String = when (destination) {
+    DirectionHudDefaults.DEMO_STUDIO -> stringResource(R.string.nav_demo_studio)
+    DirectionHudDefaults.DEMO_WAYPOINT -> stringResource(R.string.nav_demo_waypoint)
+    else -> destination
+}
+
+@Composable
+private fun navigateLabel(isNavigating: Boolean): String =
+    stringResource(if (isNavigating) R.string.hud_tracking else R.string.hud_navigate)
+
+@Composable
+private fun readerModeLabel(mode: ReaderMode): String = stringResource(
+    when (mode) {
+        ReaderMode.VERTICAL -> R.string.reader_mode_vertical
+        ReaderMode.HORIZONTAL -> R.string.reader_mode_horizontal
+        ReaderMode.DEPTH -> R.string.reader_mode_depth
+        ReaderMode.CYLINDER -> R.string.reader_mode_cylinder
+    },
+)

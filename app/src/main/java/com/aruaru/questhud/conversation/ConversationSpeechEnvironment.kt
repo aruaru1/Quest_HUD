@@ -15,12 +15,15 @@ data class ConversationSpeechEnvironment(
     val openAppSettings: () -> Unit,
 )
 
+/** Stable message identifier; the Conversation UI maps it to a localized string resource. */
+internal const val SCRIPTED_ONLY_DISCLOSURE = "이 테스트 환경에서는 기기 마이크를 사용하지 않습니다."
+
 internal fun scriptedOnlySpeechEnvironment(): ConversationSpeechEnvironment =
     ConversationSpeechEnvironment(
         capability = RecognitionCapability(
             available = false,
             processingLocation = ProcessingLocation.ON_DEVICE,
-            disclosure = "이 테스트 환경에서는 기기 마이크를 사용하지 않습니다.",
+            disclosure = SCRIPTED_ONLY_DISCLOSURE,
         ),
         createRecognizer = {
             error("A speech recognizer is unavailable in the scripted test environment")

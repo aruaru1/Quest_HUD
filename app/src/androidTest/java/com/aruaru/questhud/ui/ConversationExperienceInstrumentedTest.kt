@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
+import com.aruaru.questhud.R
 import com.aruaru.questhud.conversation.ConversationModeCoordinator
 import com.aruaru.questhud.conversation.ExperienceMode
 import org.junit.Assert.assertEquals
@@ -27,6 +29,12 @@ class ConversationExperienceInstrumentedTest {
     val composeRule = createComposeRule()
 
     private lateinit var coordinator: ConversationModeCoordinator
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun string(id: Int, vararg args: Any): String = context.getString(id, *args)
+
+    private fun plural(id: Int, count: Int): String = context.resources.getQuantityString(id, count, count)
 
     @Before
     fun setUp() {
@@ -43,12 +51,16 @@ class ConversationExperienceInstrumentedTest {
 
     @Test
     fun emptyConversationCannotEnterReview() {
-        composeRule.onNodeWithContentDescription("TODAY Quest 패널 축소됨").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("NEXT Quest 패널 축소됨").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            string(R.string.conversation_handle_collapsed_description, string(R.string.conversation_handle_today)),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            string(R.string.conversation_handle_collapsed_description, string(R.string.conversation_handle_next)),
+        ).assertIsDisplayed()
         composeRule.onNodeWithTag("start_conversation").performClick()
 
         composeRule.onNodeWithTag("end_and_review").assertIsNotEnabled()
-        composeRule.onNodeWithText("검토하려면 발화를 하나 이상 추가하세요.").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_add_one_to_review)).assertIsDisplayed()
 
         composeRule.onNodeWithTag("next_utterance").performClick()
         composeRule.onNodeWithTag("end_and_review").assertIsEnabled()
@@ -60,15 +72,15 @@ class ConversationExperienceInstrumentedTest {
 
         Espresso.pressBack()
         composeRule.onNodeWithText(
-            "검토할 발화가 없습니다. 입력을 끄고 검토 없이 이전 화면으로 돌아갑니다.",
+            string(R.string.conversation_end_without_utterances),
         ).assertIsDisplayed()
-        composeRule.onNodeWithText("검토 없이 종료").performClick()
+        composeRule.onNodeWithText(string(R.string.conversation_end_without_review)).performClick()
 
         composeRule.runOnIdle {
             assertEquals(ExperienceMode.QUEST, coordinator.state.value.mode)
         }
         assertTrue(
-            composeRule.onAllNodesWithText("문맥 반영 번역").fetchSemanticsNodes().isEmpty(),
+            composeRule.onAllNodesWithText(string(R.string.conversation_translation_heading)).fetchSemanticsNodes().isEmpty(),
         )
     }
 
@@ -77,7 +89,7 @@ class ConversationExperienceInstrumentedTest {
         composeRule.onNodeWithTag("start_conversation").performClick()
         composeRule.runOnIdle { coordinator.onHostStopped() }
 
-        composeRule.onNodeWithText("입력이 일시정지되었습니다. 새 발화를 받지 않습니다.")
+        composeRule.onNodeWithText(string(R.string.conversation_paused_notice))
             .assertIsDisplayed()
         composeRule.onNodeWithTag("next_utterance").assertIsNotEnabled()
     }
@@ -89,16 +101,18 @@ class ConversationExperienceInstrumentedTest {
         composeRule.onNodeWithTag("end_and_review").performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("문맥 반영 번역").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText(string(R.string.conversation_translation_heading)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("conversation_content")
             .performScrollToNode(hasTestTag("action_action-review-proposal_quest"))
         composeRule.onNodeWithContentDescription(
-            "액션 후보 1, 내일 오후 3시까지 기획서 검토 의견 보내기: Quest 후보로 선택",
+            // The scripted action text is demo data and is not localized.
+            string(R.string.conversation_candidate_accessible, 1, "내일 오후 3시까지 기획서 검토 의견 보내기") +
+                ": " + string(R.string.conversation_select_quest),
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("action_action-review-proposal_quest").performClick()
 
-        composeRule.onNodeWithText("Quest 후보로 선택됨 · 아직 등록되지 않음")
+        composeRule.onNodeWithText(string(R.string.conversation_selected_not_registered, "Quest"))
             .assertIsDisplayed()
         composeRule.onNodeWithTag("conversation_content")
             .performScrollToNode(hasTestTag("confirm_actions"))
@@ -111,14 +125,14 @@ class ConversationExperienceInstrumentedTest {
         composeRule.onNodeWithTag("conversation_content")
             .performScrollToNode(hasTestTag("confirm_actions"))
         composeRule.onNodeWithTag("confirm_actions").assertIsEnabled().performClick()
-        composeRule.onNodeWithText("승인 항목을 확정할까요?").assertIsDisplayed()
-        composeRule.onNodeWithText("확정").performClick()
+        composeRule.onNodeWithText(string(R.string.conversation_confirm_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_confirm)).performClick()
 
         composeRule.onNodeWithTag("conversation_content").performScrollToNode(
-            hasText("1개 항목이 검토 완료되었습니다. 이 예제는 실제로 등록하지 않습니다."),
+            hasText(plural(R.plurals.conversation_reviewed_count, 1)),
         )
         composeRule.onNodeWithText(
-            "1개 항목이 검토 완료되었습니다. 이 예제는 실제로 등록하지 않습니다.",
+            plural(R.plurals.conversation_reviewed_count, 1),
         ).assertIsDisplayed()
     }
 }

@@ -32,7 +32,7 @@ class ReaderClipIntentInstrumentedTest {
             putExtra(ReaderClipHandoff.EXTRA_CLIP_ID, "clip-1")
             putExtra(ReaderClipHandoff.EXTRA_SOURCE_URL, "https://example.com/source")
             putExtra(ReaderClipHandoff.EXTRA_CAPTURED_AT, 1_000L)
-            putExtra(ReaderClipHandoff.EXTRA_SOURCE_APP, "Quest HUD DeX")
+            putExtra(ReaderClipHandoff.EXTRA_SOURCE_APP, "PolaPoint XR DeX")
         }
 
         val clip = intent.toReaderClip(now = 2_000L)
@@ -43,7 +43,7 @@ class ReaderClipIntentInstrumentedTest {
         assertEquals("https://example.com/source", clip.sourceUrl)
         assertEquals("Selected paragraph", clip.selectedText)
         assertEquals(1_000L, clip.capturedAt)
-        assertEquals("Quest HUD DeX", clip.sourceApp)
+        assertEquals("PolaPoint XR DeX", clip.sourceApp)
     }
 
     @Test

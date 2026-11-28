@@ -1,4 +1,4 @@
-# Quest HUD
+# PolaPoint XR (formerly Quest HUD)
 
 Quest HUD is an Android XR prototype that turns a daily plan into a compact game-like interface.
 

@@ -1,5 +1,8 @@
 package com.aruaru.questhud.model
 
+import com.aruaru.questhud.R
+import com.aruaru.questhud.ui.UiText
+
 enum class QuestSource {
     LOCAL,
     CALENDAR,
@@ -155,12 +158,18 @@ fun questSections(quests: List<Quest>, todayEpochDay: Long): QuestSections {
     return QuestSections(today = today, next = next)
 }
 
+/** Built-in demo destinations; the UI shows them in the current app language. */
+object DirectionHudDefaults {
+    const val DEMO_STUDIO = "Studio"
+    const val DEMO_WAYPOINT = "Demo waypoint"
+}
+
 data class DirectionHud(
     val heading: String = "NW",
     val degrees: Int = 315,
     val targetBearingDegrees: Int = 330,
     val distanceMeters: Int = 240,
-    val destination: String = "Studio",
+    val destination: String = DirectionHudDefaults.DEMO_STUDIO,
     val liveHeading: Boolean = false,
 )
 
@@ -187,9 +196,9 @@ data class QuestHudState(
     val quests: List<Quest> = emptyList(),
     val taskLists: List<TaskListFilterOption> = emptyList(),
     val syncStatus: SyncStatus = SyncStatus.DEMO,
-    val syncMessage: String = "Sample quests",
+    val syncMessage: UiText = UiText.of(R.string.sync_sample_quests),
     val navigationStatus: NavigationStatus = NavigationStatus.DEMO,
-    val navigationMessage: String = "Sensor heading · demo waypoint",
+    val navigationMessage: UiText = UiText.of(R.string.nav_sensor_demo),
     val activeNavigationQuestIdentity: QuestIdentity? = null,
     val rewardQuest: Quest? = null,
 )

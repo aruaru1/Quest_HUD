@@ -5,6 +5,8 @@ import com.aruaru.questhud.data.LocalWorkspaceStorage
 import com.aruaru.questhud.data.localQuestCandidates
 import com.aruaru.questhud.model.QuestIdentity
 import com.aruaru.questhud.model.identity
+import com.aruaru.questhud.R
+import com.aruaru.questhud.ui.UiText
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,12 +14,17 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
+/** Rejection with a localized, user-visible reason; handled like the former check/require failures. */
+private class SourceReviewRejection(val text: UiText) : IllegalStateException()
+
+private fun reject(id: Int): Nothing = throw SourceReviewRejection(UiText.of(id))
+
 data class SourceReviewState(
     val input: String = "",
     val session: ConversationSession? = null,
     val confirmationRevision: Long? = null,
     val publishedCount: Int? = null,
-    val error: String? = null,
+    val error: UiText? = null,
     val busy: Boolean = false,
     val storageBlocked: Boolean = false,
     val storageError: Boolean = false,
@@ -45,7 +52,7 @@ class SourceReviewWorkspace private constructor(
     private var lastQueuedInput = ""
     private var inputJob: Job? = null
     private var pendingInput: String? = null
-    private var inputError: String? = null
+    private var inputError: UiText? = null
 
     init { if (storage != null) reload() }
 
@@ -64,7 +71,7 @@ class SourceReviewWorkspace private constructor(
                 } catch (_: Exception) {
                     readFailed = true
                     blocked = true
-                    snapshot = snapshot.copy(review = snapshot.review.copy(error = "기기 저장 내용을 읽지 못했습니다. 기존 파일은 보존됩니다. 다시 불러오거나 앱 업데이트를 확인하세요.", storageError = true))
+                    snapshot = snapshot.copy(review = snapshot.review.copy(error = UiText.of(R.string.source_review_error_read_failed), storageError = true))
                 } finally {
                     pending--
                     expose()
@@ -76,7 +83,7 @@ class SourceReviewWorkspace private constructor(
     fun input(text: String, force: Boolean = false) {
         if (blocked || snapshot.review.session != null) return
         if (text.length > 4000) {
-            inputError = "원문은 4,000자까지 입력할 수 있습니다. 나누어 붙여넣어 주세요."
+            inputError = UiText.of(R.string.source_review_error_input_too_long)
             expose()
             return
         }
@@ -121,7 +128,7 @@ class SourceReviewWorkspace private constructor(
                     readFailed = false
                     blocked = false
                 } catch (_: Exception) {
-                    fail("저장 초기화에 실패했습니다. 기존 파일을 다시 불러오거나 기기 저장 공간을 확인하세요.", true)
+                    fail(UiText.of(R.string.source_review_error_reset_failed), true)
                 } finally { pending--; expose() }
             }
         }
@@ -133,9 +140,9 @@ class SourceReviewWorkspace private constructor(
     }
 
     fun reviewCapture(session: ConversationSession) = review { current ->
-        check(current.session == null) { "진행 중인 검토를 먼저 마쳐 주세요." }
-        require(session.utterances.size <= 50 && session.utterances.all { it.transcript.length <= 4000 }) {
-            "원문 검토는 최대 50개 발화, 발화당 4,000자까지 지원합니다. 긴 대화는 나누어 입력해 주세요. 원문은 현재 음성 화면에 유지됩니다."
+        if (current.session != null) reject(R.string.source_review_error_review_in_progress)
+        if (session.utterances.size > 50 || session.utterances.any { it.transcript.length > 4000 }) {
+            reject(R.string.source_review_error_capture_too_long)
         }
         SourceReviewState(session = session.openSourceReview())
     }
@@ -161,13 +168,13 @@ class SourceReviewWorkspace private constructor(
         val review = current.review
         if (review.publishedCount != null) return@update current
         val session = requireNotNull(review.session)
-        check(review.confirmationRevision == session.sourceRevision) { "내용이 바뀌었습니다. 다시 확인해 주세요." }
+        if (review.confirmationRevision != session.sourceRevision) reject(R.string.source_review_error_changed)
         val approved = session.confirmApprovedActions()
         val exports = approved.approvedExports()
         check(exports.isNotEmpty() && exports.all { it.target == CandidateTarget.QUEST })
         val candidates = localQuestCandidates(approved.id, exports)
         val additions = candidates.filter { item -> current.quests.none { it.identity == item.identity } }
-        require(additions.size + current.quests.size <= 1000) { "로컬 Quest는 1,000개까지 보관합니다. 저장 내용을 정리한 뒤 다시 등록해 주세요." }
+        if (additions.size + current.quests.size > 1000) reject(R.string.source_review_error_quest_limit)
         val count = if (storage == null) publishLocal(approved.id, exports) else exports.size
         current.copy(review = review.copy(session = approved, confirmationRevision = null, publishedCount = count, error = null),
             quests = additions + current.quests)
@@ -190,7 +197,7 @@ class SourceReviewWorkspace private constructor(
     fun deleteAllLocal() = update { inputError = null; lastQueuedInput = ""; LocalWorkspaceSnapshot() }
 
     private fun change(transform: (ConversationSession) -> ConversationSession) = review { current ->
-        check(current.publishedCount == null) { "등록한 검토는 수정할 수 없습니다. 새 입력을 시작하세요." }
+        if (current.publishedCount != null) reject(R.string.source_review_error_published_locked)
         current.copy(session = transform(requireNotNull(current.session)), confirmationRevision = null, error = null)
     }
 
@@ -213,15 +220,15 @@ class SourceReviewWorkspace private constructor(
                     withContext(NonCancellable + Dispatchers.IO) { requireNotNull(storage).write(next) }
                     snapshot = next
                 } catch (error: IllegalArgumentException) {
-                    fail(error.message ?: "입력 내용을 확인해 주세요.")
+                    fail(error.toUiText(R.string.source_review_error_check_input))
                 } catch (error: IllegalStateException) {
-                    fail(error.message ?: "검토 내용을 다시 확인해 주세요.")
+                    fail(error.toUiText(R.string.source_review_error_check_review))
                 } catch (_: com.aruaru.questhud.data.LocalWorkspaceCommitUnknownException) {
                     blocked = true
                     readFailed = false
-                    fail("저장 결과를 확인하지 못했습니다. 덮어쓰지 않고 차단했습니다. 기기 저장 다시 불러오기를 선택하세요.", true)
+                    fail(UiText.of(R.string.source_review_error_commit_unknown), true)
                 } catch (_: Exception) {
-                    fail("기기에 저장하지 못했습니다. 저장된 이전 내용은 유지됩니다. 공간을 확인한 뒤 다시 시도하세요.", true)
+                    fail(UiText.of(R.string.source_review_error_write_failed), true)
                 } finally {
                     pending--
                     expose()
@@ -232,12 +239,20 @@ class SourceReviewWorkspace private constructor(
 
     private fun applyMemory(transform: (LocalWorkspaceSnapshot) -> LocalWorkspaceSnapshot) {
         try { snapshot = transform(snapshot) } catch (error: IllegalArgumentException) {
-            fail(error.message)
-        } catch (error: IllegalStateException) { fail(error.message) }
+            fail(error.toUiText(null))
+        } catch (error: IllegalStateException) { fail(error.toUiText(null)) }
         expose()
     }
 
-    private fun fail(message: String?, storageError: Boolean = false) {
+    /** Localized rejections keep their resource; validation details from conversation-core stay raw. */
+    private fun RuntimeException.toUiText(fallback: Int?): UiText? = when {
+        this is SourceReviewRejection -> text
+        message != null -> UiText.Raw(message!!)
+        fallback != null -> UiText.of(fallback)
+        else -> null
+    }
+
+    private fun fail(message: UiText?, storageError: Boolean = false) {
         snapshot = snapshot.copy(review = snapshot.review.copy(error = message, confirmationRevision = null, storageError = storageError))
     }
 

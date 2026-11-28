@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.aruaru.questhud.MainActivity
+import com.aruaru.questhud.R
 import com.aruaru.questhud.state.QuestHudViewModel
 import org.junit.Assert.*
 import org.junit.Assume.assumeFalse
@@ -42,7 +43,7 @@ class QuestHudMainFlowInstrumentedTest {
             scrollSource("source_confirm"); composeRule.onNodeWithTag("source_confirm").performClick(); awaitLocalSave()
             composeRule.onNodeWithTag("source_publish").performClick(); awaitLocalSave()
             scrollSource("source_published")
-            composeRule.onNodeWithText("Quest에서 확인").performClick()
+            composeRule.onNodeWithText(context.getString(R.string.source_review_view_in_quests)).performClick()
             val quest = owner.store.state.value.quests.single { it.userCreated }
             composeRule.onNodeWithText(quest.title).assertIsDisplayed()
             scenario.recreate()

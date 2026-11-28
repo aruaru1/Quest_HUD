@@ -1,6 +1,7 @@
 package com.aruaru.questhud
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -12,9 +13,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -22,6 +25,7 @@ import com.aruaru.questhud.conversation.AndroidSpeechRecognizerFactory
 import com.aruaru.questhud.conversation.ConversationModeCoordinator
 import com.aruaru.questhud.conversation.ConversationSpeechEnvironment
 import com.aruaru.questhud.conversation.ExperienceMode
+import com.aruaru.questhud.data.demoQuestTitleRes
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestIdentity
 import com.aruaru.questhud.model.identity
@@ -30,11 +34,14 @@ import com.aruaru.questhud.navigation.CalendarTargetResolver
 import com.aruaru.questhud.navigation.LatestNavigationResolution
 import com.aruaru.questhud.reader.ReaderClipInbox
 import com.aruaru.questhud.reader.ReaderClipShareActivity
+import com.aruaru.questhud.skin.CompassSkinImportException
 import com.aruaru.questhud.skin.CompassSkinImporter
 import com.aruaru.questhud.skin.CompassSkinMutationSequence
 import com.aruaru.questhud.skin.CompassSkinPolicy
 import com.aruaru.questhud.state.QuestHudViewModel
+import com.aruaru.questhud.ui.AppLocales
 import com.aruaru.questhud.ui.QuestHudApp
+import com.aruaru.questhud.ui.UiText
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
@@ -68,7 +75,7 @@ class MainActivity : ComponentActivity() {
     private var pendingMicrophonePermissionResult: ((Boolean) -> Unit)? = null
     private var compassSkinPath by mutableStateOf<String?>(null)
     private var compassSkinRevision by mutableLongStateOf(0L)
-    private var compassSkinMessage by mutableStateOf("Default HUD frame")
+    private var compassSkinMessageRes by mutableIntStateOf(R.string.skin_default)
     private val compassSkinImporter by lazy { CompassSkinImporter(contentResolver, filesDir) }
     private val compassSkinMutationMutex = Mutex()
     private val compassSkinMutations = CompassSkinMutationSequence()
@@ -118,7 +125,7 @@ class MainActivity : ComponentActivity() {
                 if (compassSkinMutations.isLatest(mutation)) {
                     compassSkinPath = target.absolutePath
                     compassSkinRevision++
-                    compassSkinMessage = "Custom PNG skin"
+                    compassSkinMessageRes = R.string.skin_custom
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -126,7 +133,7 @@ class MainActivity : ComponentActivity() {
                 if (compassSkinMutations.isLatest(mutation)) {
                     Toast.makeText(
                         this@MainActivity,
-                        error.message ?: "Skin import failed",
+                        getString((error as? CompassSkinImportException)?.messageRes ?: R.string.skin_import_failed),
                         Toast.LENGTH_LONG,
                     ).show()
                 }
@@ -138,12 +145,16 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { activityResult ->
         val data: Intent = activityResult.data ?: run {
-            store.authorizationFailed("Google authorization was cancelled")
+            store.authorizationFailed(UiText.of(R.string.auth_cancelled))
             return@registerForActivityResult
         }
         runCatching { authorizationClient.getAuthorizationResultFromIntent(data) }
             .onSuccess(::useAuthorization)
-            .onFailure { store.authorizationFailed(it.message ?: "Google authorization failed") }
+            .onFailure { store.authorizationFailed(it.failureText(R.string.auth_failed)) }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocales.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -154,7 +165,7 @@ class MainActivity : ComponentActivity() {
         filesDir.resolve(COMPASS_SKIN_FILE).takeIf { it.isFile }?.let {
             compassSkinPath = it.absolutePath
             compassSkinRevision = it.lastModified()
-            compassSkinMessage = "Custom PNG skin"
+            compassSkinMessageRes = R.string.skin_custom
         }
         setContent {
             QuestHudApp(
@@ -166,7 +177,7 @@ class MainActivity : ComponentActivity() {
                 onEnableLocation = ::requestLocation,
                 compassSkinPath = compassSkinPath,
                 compassSkinRevision = compassSkinRevision,
-                compassSkinMessage = compassSkinMessage,
+                compassSkinMessage = stringResource(compassSkinMessageRes),
                 onChooseCompassSkin = { compassSkinLauncher.launch(arrayOf("image/png")) },
                 onResetCompassSkin = ::resetCompassSkin,
                 onRewardConsumed = store::consumeReward,
@@ -209,7 +220,7 @@ class MainActivity : ComponentActivity() {
         val target = filesDir.resolve(COMPASS_SKIN_FILE)
         compassSkinPath = null
         compassSkinRevision++
-        compassSkinMessage = "Default HUD frame"
+        compassSkinMessageRes = R.string.skin_default
         lifecycleScope.launch {
             try {
                 compassSkinMutationMutex.withLock {
@@ -225,10 +236,10 @@ class MainActivity : ComponentActivity() {
                 if (compassSkinMutations.isLatest(mutation) && target.isFile) {
                     compassSkinPath = target.absolutePath
                     compassSkinRevision++
-                    compassSkinMessage = "Custom PNG skin"
+                    compassSkinMessageRes = R.string.skin_custom
                     Toast.makeText(
                         this@MainActivity,
-                        error.message ?: "Skin reset failed",
+                        getString(R.string.skin_reset_failed),
                         Toast.LENGTH_LONG,
                     ).show()
                 }
@@ -293,13 +304,13 @@ class MainActivity : ComponentActivity() {
                 if (!targetResolution.isCurrent(requestId)) return@launch
                 requestLocation()
                 if (targetResolution.isCurrent(requestId)) {
-                    navigationTracker.selectWaypoint(quest.title, target)
+                    navigationTracker.selectWaypoint(demoQuestTitleRes(quest)?.let(::getString) ?: quest.title, target)
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
                 if (targetResolution.isCurrent(requestId)) {
-                    store.targetResolutionFailed(error.message ?: "Event location could not be resolved")
+                    store.targetResolutionFailed(error.failureText(R.string.nav_resolve_failed))
                 }
             } finally {
                 targetResolution.finish(requestId)
@@ -342,7 +353,7 @@ class MainActivity : ComponentActivity() {
                 if (result.hasResolution()) {
                     val pendingIntent = result.pendingIntent
                     if (pendingIntent == null) {
-                        store.authorizationFailed("Google authorization resolution is unavailable")
+                        store.authorizationFailed(UiText.of(R.string.auth_resolution_unavailable))
                     } else {
                         authorizationLauncher.launch(
                             IntentSenderRequest.Builder(pendingIntent.intentSender).build(),
@@ -352,17 +363,21 @@ class MainActivity : ComponentActivity() {
                     useAuthorization(result)
                 }
             }
-            .addOnFailureListener { store.authorizationFailed(it.message ?: "Google authorization failed") }
+            .addOnFailureListener { store.authorizationFailed(it.failureText(R.string.auth_failed)) }
     }
 
     private fun useAuthorization(result: AuthorizationResult) {
         val token = result.accessToken
         if (token.isNullOrBlank()) {
-            store.authorizationFailed("Google did not return an access token")
+            store.authorizationFailed(UiText.of(R.string.auth_no_token))
         } else {
             store.sync(token)
         }
     }
+
+    /** Platform error text when present, otherwise a localized fallback. */
+    private fun Throwable.failureText(fallback: Int): UiText =
+        message?.trim()?.takeIf(String::isNotEmpty)?.let(UiText::Raw) ?: UiText.of(fallback)
 
     private companion object {
         const val COMPASS_SKIN_FILE = CompassSkinPolicy.FILE_NAME

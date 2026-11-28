@@ -56,7 +56,7 @@ class ConversationSpeechController(
         RecognitionCapability(
             available = false,
             processingLocation = ProcessingLocation.ON_DEVICE,
-            disclosure = "음성 인식 기능을 확인할 수 없습니다.",
+            disclosure = CAPABILITY_UNKNOWN_MESSAGE,
         )
     }
     private val mutableCaptureState = MutableStateFlow(
@@ -270,7 +270,7 @@ class ConversationSpeechController(
                 mutableCaptureState.value = current.copy(
                     session = current.session.fail(
                         message = recognitionCapability.disclosure.ifBlank {
-                            "이 기기에서는 음성 인식을 사용할 수 없습니다."
+                            RECOGNITION_UNSUPPORTED_MESSAGE
                         },
                         severity = ConversationErrorSeverity.FATAL,
                     ),
@@ -372,7 +372,7 @@ class ConversationSpeechController(
         if (event.startedAt < sessionStart || event.endedAt < event.startedAt) {
             failLocked(
                 current = current,
-                message = "음성 인식 결과의 시간 정보가 올바르지 않습니다.",
+                message = INVALID_TIMING_MESSAGE,
                 severity = ConversationErrorSeverity.FATAL,
             )
             return
@@ -426,7 +426,7 @@ class ConversationSpeechController(
         segmentOpen = false
         mutableCaptureState.value = current.copy(
             session = current.session.fail(
-                message = message.ifBlank { "음성 인식 중 오류가 발생했습니다." },
+                message = message.ifBlank { RECOGNITION_FAILED_MESSAGE },
                 severity = severity,
             ),
             phase = ConversationCapturePhase.ERROR,
@@ -452,5 +452,11 @@ class ConversationSpeechController(
         const val SOURCE_LANGUAGE = "ja"
         const val TARGET_LANGUAGE = "ko"
         const val RECOGNITION_LANGUAGE_TAG = "ja-JP"
+
+        // Stable message identifiers; the Conversation UI maps them to localized string resources.
+        internal const val CAPABILITY_UNKNOWN_MESSAGE = "음성 인식 기능을 확인할 수 없습니다."
+        internal const val RECOGNITION_UNSUPPORTED_MESSAGE = "이 기기에서는 음성 인식을 사용할 수 없습니다."
+        internal const val INVALID_TIMING_MESSAGE = "음성 인식 결과의 시간 정보가 올바르지 않습니다."
+        internal const val RECOGNITION_FAILED_MESSAGE = "음성 인식 중 오류가 발생했습니다."
     }
 }

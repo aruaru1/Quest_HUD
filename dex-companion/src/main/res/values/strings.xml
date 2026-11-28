@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Product name: the same in every language. -->
+    <string name="app_name" translatable="false">PolaPoint XR DeX</string>
+    <string name="app_name_with_version" translatable="false">PolaPoint XR DeX v%1$s</string>
+    <string name="app_name_with_version_debug" translatable="false">PolaPoint XR DeX v%1$s (debug)</string>
+
+    <string name="dex_bridge_title">POLAPOINT XR / DEX BRIDGE</string>
+    <string name="dex_steps">SELECT\nREVIEW\nSEND</string>
+    <string name="dex_intro">Share a selected paragraph here, confirm its source, then send it directly to Spatial Reader.</string>
+    <string name="dex_privacy">LOCAL INTENT  ·  NO ACCOUNT  ·  NO CLIP HISTORY</string>
+    <string name="dex_review_title">CLIP REVIEW</string>
+    <string name="dex_review_hint">Nothing leaves this screen until you press send.</string>
+    <string name="dex_source_title">Source title</string>
+    <string name="dex_source_url">Source URL (optional)</string>
+    <string name="dex_http_only">HTTP(S) only</string>
+    <string name="dex_selected_text">Selected text</string>
+    <string name="dex_send_description">Send clip to PolaPoint XR</string>
+    <string name="dex_send">SEND TO POLAPOINT XR</string>
+    <string name="dex_app_not_installed">PolaPoint XR is not installed on this device.</string>
+    <string name="dex_send_failed">The clip could not be sent.</string>
+    <string name="dex_unable_open_shared">Unable to open shared text</string>
+    <string name="dex_plain_text_only">Only plain text can be opened</string>
+</resources>

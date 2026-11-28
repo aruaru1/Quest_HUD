@@ -18,10 +18,10 @@ class ClipShareActivity : Activity() {
                     sourceUrl = intent.getStringExtra(ReaderClipHandoff.EXTRA_SOURCE_URL),
                 ).also { it.toReaderClip() }
             }.onFailure { error ->
-                Toast.makeText(this, error.message ?: "Unable to open shared text", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, error.message ?: getString(R.string.dex_unable_open_shared), Toast.LENGTH_LONG).show()
             }.getOrNull()
         } else {
-            Toast.makeText(this, "Only plain text can be opened", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.dex_plain_text_only), Toast.LENGTH_LONG).show()
             null
         }
 

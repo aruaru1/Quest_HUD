@@ -38,7 +38,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,10 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.spatial.Subspace
-import androidx.xr.compose.subspace.SpatialColumn
 import androidx.xr.compose.subspace.SpatialPanel
-import androidx.xr.compose.subspace.SpatialRow
-import androidx.xr.compose.subspace.layout.SpatialArrangement
 import androidx.xr.compose.subspace.layout.SubspaceModifier
 import androidx.xr.compose.subspace.layout.height
 import androidx.xr.compose.subspace.layout.width
@@ -112,7 +111,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
-import androidx.xr.compose.subspace.SubspaceComposable
 import com.aruaru.questhud.BuildConfig
 import com.aruaru.questhud.R
 import com.aruaru.questhud.data.LOCAL_QUEST_LABEL
@@ -132,6 +130,7 @@ import java.time.format.DateTimeFormatter
 import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.delay
+import com.aruaru.questhud.navigation.HeadingRouter
 import kotlinx.coroutines.flow.StateFlow
 
 private val Ink = Color(0xFF071310)
@@ -141,6 +140,11 @@ private val Mint = Color(0xFF70F7C2)
 private val Gold = Color(0xFFFFD166)
 private val Muted = Color(0xFF9BB8AE)
 private const val COMPASS_HALF_SPAN = 60
+/** Layout size (dp, before HUD scale) of the single spatial HUD panel. */
+private val SPATIAL_HUD_WIDTH = 1240.dp
+private val SPATIAL_HUD_HEIGHT = 760.dp
+/** Stand-in direction inside the main HUD state; the live value travels separately. */
+private val DETACHED_DIRECTION = DirectionHud()
 private val compassSkinBitmapLoader = CompassSkinBitmapLoader()
 private const val MILLIS_PER_MINUTE = 60_000L
 
@@ -161,8 +165,14 @@ fun QuestHudApp(
     experienceCoordinator: ConversationModeCoordinator,
     speechEnvironment: ConversationSpeechEnvironment,
     sourceWorkspace: SourceReviewWorkspace,
+    headingRouter: HeadingRouter? = null,
 ) {
-    val state by stateFlow.collectAsState()
+    // Heading changes up to ~30 times a second. Keep it out of the main HUD state so only the
+    // compass and mini map recompose, not every panel.
+    // derivedStateOf only notifies readers when its result actually changes.
+    val fullState = stateFlow.collectAsState()
+    val state by remember(fullState) { derivedStateOf { fullState.value.copy(direction = DETACHED_DIRECTION) } }
+    val direction = remember(fullState) { derivedStateOf { fullState.value.direction } }
     val localState by sourceWorkspace.state.collectAsState()
     val localStorageMessage = if (localState.storageError || (localState.storageBlocked && !localState.busy))
         stringResource(R.string.hud_local_storage_error) else null
@@ -216,6 +226,8 @@ fun QuestHudApp(
                         localStorageMessage,
                         hudSettings,
                         hudPreferences::update,
+                        direction,
+                        headingRouter,
                     )
                 } else {
                     FlatQuestHud(
@@ -235,6 +247,7 @@ fun QuestHudApp(
                         localStorageMessage,
                         hudSettings,
                         hudPreferences::update,
+                        direction,
                     )
                 }
                 RewardOverlay(state.rewardQuest, onRewardConsumed)
@@ -243,6 +256,11 @@ fun QuestHudApp(
     }
 }
 
+/**
+ * The spatial HUD is the flat HUD layout drawn into ONE transparent [SpatialPanel]. A single
+ * panel keeps every HUD element in one plane and one surface, so the device's display lock
+ * (or App follow) moves it as a unit, and the compositor has a single layer to reproject.
+ */
 @Composable
 private fun SpatialQuestHud(
     state: QuestHudState,
@@ -261,144 +279,48 @@ private fun SpatialQuestHud(
     localStorageMessage: String?,
     hudSettings: HudSettings,
     onUpdateHudSettings: ((HudSettings) -> HudSettings) -> Unit,
+    direction: State<DirectionHud>,
+    headingRouter: HeadingRouter?,
 ) {
-    val taskListOptions = state.taskLists
-    var selectedTaskListId by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(taskListOptions.map { it.id }) {
-        if (selectedTaskListId != null && taskListOptions.none { it.id == selectedTaskListId }) {
-            selectedTaskListId = null
-        }
-    }
-    val split = hudQuestSplit(
-        filterQuestsByTaskList(state.quests, selectedTaskListId),
-        LocalDate.now().toEpochDay(),
+    val tracking = rememberHeadTracking()
+    HeadYawEffect(
+        tracking = tracking,
+        onHeadYaw = { yaw -> headingRouter?.onHeadYaw(yaw) },
+        onHeadUnavailable = { headingRouter?.onHeadUnavailable() },
     )
-    var railExpanded by rememberSaveable { mutableStateOf(false) }
-    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val controls = SpatialHudControls(tracking, onRecalibrateNorth = { headingRouter?.recalibrate() })
     val scale = hudSettings.scale
-    val railWidth by animateDpAsState(if (railExpanded) 360.dp else 240.dp, label = "quest rail width")
-    val railHeight = if (railExpanded) 520.dp else 330.dp
-    HeadFollowingHudSubspace { headFollow ->
-        SpatialColumn(verticalArrangement = SpatialArrangement.spacedBy(34.dp * scale)) {
-            SpatialRow(horizontalArrangement = SpatialArrangement.spacedBy(16.dp * scale)) {
-                SpatialPanel(SubspaceModifier.width(960.dp * scale).height(90.dp * scale)) {
-                    HudScaled(scale) {
-                        CompassRibbon(state.direction, compassSkinPath, compassSkinRevision, Modifier.fillMaxSize())
-                    }
-                }
-                SpatialPanel(SubspaceModifier.width(72.dp * scale).height(72.dp * scale)) {
-                    HudScaled(scale) {
-                        HudMenuButton(
-                            open = menuOpen,
-                            alert = localStorageMessage != null,
-                            onToggle = { menuOpen = !menuOpen },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-                SpatialPanel(SubspaceModifier.width(150.dp * scale).height(72.dp * scale)) {
-                    HudScaled(scale) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                            HudVersionTag()
-                        }
-                    }
-                }
-            }
-            val railPanel: @Composable @SubspaceComposable () -> Unit = {
-                SpatialPanel(SubspaceModifier.width(railWidth * scale).height(railHeight * scale)) {
-                    HudScaled(scale) {
-                        QuestRail(
-                            today = split.railToday,
-                            next = split.railNext,
-                            onComplete = onComplete,
-                            onNavigate = onNavigate,
-                            activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
-                            side = hudSettings.railSide,
-                            expanded = railExpanded,
-                            onExpandedChange = { railExpanded = it },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-            }
-            val sidePanel: @Composable @SubspaceComposable () -> Unit = {
-                if (menuOpen) {
-                    SpatialPanel(SubspaceModifier.width(380.dp * scale).height(560.dp * scale)) {
-                        HudScaled(scale) {
-                            HudSettingsPanel(
-                                settings = hudSettings,
-                                onUpdate = onUpdateHudSettings,
-                                headFollow = headFollow,
-                                onClose = { menuOpen = false },
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                IntegrationControls(
-                                    state,
-                                    onConnectGoogle,
-                                    onEnableLocation,
-                                    onCancelNavigation,
-                                    onOpenReader,
-                                    onOpenConversation,
-                                    taskListFilterLabel(taskListOptions, selectedTaskListId),
-                                    taskListOptions.size > 1,
-                                    {
-                                        selectedTaskListId = nextTaskListFilter(selectedTaskListId, taskListOptions)
-                                    },
-                                    compassSkinMessage,
-                                    compassSkinPath != null,
-                                    onChooseCompassSkin,
-                                    onResetCompassSkin,
-                                    localStorageMessage,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    SpatialPanel(SubspaceModifier.width(260.dp * scale).height(330.dp * scale)) {
-                        HudScaled(scale) {
-                            SchedulePanel(
-                                events = split.scheduleToday,
-                                upcomingCount = split.upcomingCalendarCount,
-                                activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
-                                onNavigate = onNavigate,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                }
-            }
-            // The wide gap keeps the centre of view clear; only the side order follows the setting.
-            SpatialRow(horizontalArrangement = SpatialArrangement.spacedBy(480.dp * scale)) {
-                if (hudSettings.railSide == HudSide.LEFT) {
-                    railPanel()
-                    sidePanel()
-                } else {
-                    sidePanel()
-                    railPanel()
-                }
-            }
-            val miniMapPanel: @Composable @SubspaceComposable () -> Unit = {
-                SpatialPanel(SubspaceModifier.width(138.dp * scale).height(138.dp * scale)) {
-                    HudScaled(scale) { MiniMap(state.direction, Modifier.fillMaxSize()) }
-                }
-            }
-            val miniMapSpacer: @Composable @SubspaceComposable () -> Unit = {
-                SpatialPanel(SubspaceModifier.width(910.dp * scale).height(1.dp)) {
-                    Spacer(Modifier.fillMaxSize())
-                }
-            }
-            SpatialRow(horizontalArrangement = SpatialArrangement.spacedBy(0.dp)) {
-                if (hudSettings.minimapCorner == HudSide.LEFT) {
-                    miniMapPanel()
-                    miniMapSpacer()
-                } else {
-                    miniMapSpacer()
-                    miniMapPanel()
-                }
-            }
+    HudSubspace(hudSettings.followMode, tracking) {
+        SpatialPanel(SubspaceModifier.width(SPATIAL_HUD_WIDTH * scale).height(SPATIAL_HUD_HEIGHT * scale)) {
+            FlatQuestHud(
+                state,
+                onComplete,
+                onNavigate,
+                onCancelNavigation,
+                onConnectGoogle,
+                onEnableLocation,
+                onOpenReader,
+                onOpenConversation,
+                compassSkinPath,
+                compassSkinRevision,
+                compassSkinMessage,
+                onChooseCompassSkin,
+                onResetCompassSkin,
+                localStorageMessage,
+                hudSettings,
+                onUpdateHudSettings,
+                direction,
+                spatial = controls,
+            )
         }
     }
 }
+
+/** Head tracking state and actions that only the spatial HUD's settings show. */
+private class SpatialHudControls(
+    val tracking: HeadTrackingController,
+    val onRecalibrateNorth: () -> Unit,
+)
 
 @Composable
 private fun FlatQuestHud(
@@ -418,6 +340,8 @@ private fun FlatQuestHud(
     localStorageMessage: String?,
     hudSettings: HudSettings,
     onUpdateHudSettings: ((HudSettings) -> HudSettings) -> Unit,
+    direction: State<DirectionHud>,
+    spatial: SpatialHudControls? = null,
 ) {
     val taskListOptions = state.taskLists
     var selectedTaskListId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -437,7 +361,11 @@ private fun FlatQuestHud(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.radialGradient(listOf(Color(0xFF18362D), Ink)))
+                .then(
+                    // In space the panel stays see-through; only the HUD elements are drawn.
+                    if (spatial == null) Modifier.background(Brush.radialGradient(listOf(Color(0xFF18362D), Ink)))
+                    else Modifier,
+                )
                 .padding(18.dp),
         ) {
             val compactLayout = maxWidth < 720.dp
@@ -448,14 +376,14 @@ private fun FlatQuestHud(
             val collapsedHeight = minOf(300.dp, availablePanelHeight)
             val expandedHeight = minOf(500.dp, availablePanelHeight)
             val menuButtonSize = 52.dp
-            val railWidth by animateDpAsState(
-                if (railExpanded) expandedWidth else collapsedWidth,
-                label = "quest rail width",
-            )
+            val railTargetWidth = if (railExpanded) expandedWidth else collapsedWidth
+            val animatedRailWidth by animateDpAsState(railTargetWidth, label = "quest rail width")
+            // In space, skip the per-frame width animation: it would redraw the whole HUD panel.
+            val railWidth = if (spatial == null) animatedRailWidth else railTargetWidth
             val railAlignment = if (hudSettings.railSide == HudSide.LEFT) Alignment.TopStart else Alignment.TopEnd
             val sideAlignment = if (hudSettings.railSide == HudSide.LEFT) Alignment.TopEnd else Alignment.TopStart
             CompassRibbon(
-                state.direction,
+                direction,
                 compassSkinPath,
                 compassSkinRevision,
                 Modifier
@@ -491,7 +419,7 @@ private fun FlatQuestHud(
                 HudSettingsPanel(
                     settings = hudSettings,
                     onUpdate = onUpdateHudSettings,
-                    headFollow = null,
+                    spatial = spatial,
                     onClose = { menuOpen = false },
                     modifier = Modifier
                         .align(sideAlignment)
@@ -533,7 +461,7 @@ private fun FlatQuestHud(
             }
             val miniMapLeft = hudSettings.minimapCorner == HudSide.LEFT
             MiniMap(
-                direction = state.direction,
+                directionState = direction,
                 modifier = Modifier
                     .align(if (miniMapLeft) Alignment.BottomStart else Alignment.BottomEnd)
                     .size(if (footerHeight == 96.dp) 80.dp else 136.dp),
@@ -629,7 +557,7 @@ private fun HudMenuButton(
 private fun HudSettingsPanel(
     settings: HudSettings,
     onUpdate: ((HudSettings) -> HudSettings) -> Unit,
-    headFollow: HeadFollowController?,
+    spatial: SpatialHudControls?,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     integrationControls: @Composable () -> Unit,
@@ -707,25 +635,8 @@ private fun HudSettingsPanel(
                 tagPrefix = "hud_minimap_corner",
                 onSelect = { side -> onUpdate { it.copy(minimapCorner = side) } },
             )
-            headFollow?.let { follow ->
-                SettingLabel(stringResource(R.string.hud_head_follow_label))
-                Text(
-                    stringResource(
-                        when (follow.status) {
-                            HeadFollowStatus.FOLLOWING -> R.string.hud_head_follow_on
-                            HeadFollowStatus.PENDING -> R.string.hud_head_follow_pending
-                            HeadFollowStatus.PERMISSION_DENIED -> R.string.hud_head_follow_denied
-                            HeadFollowStatus.UNAVAILABLE -> R.string.hud_head_follow_unavailable
-                        },
-                    ),
-                    color = if (follow.status == HeadFollowStatus.FOLLOWING) Mint else Muted,
-                    fontSize = 11.sp,
-                )
-                if (follow.status == HeadFollowStatus.PERMISSION_DENIED || follow.status == HeadFollowStatus.UNAVAILABLE) {
-                    OutlinedButton(onClick = follow.retry, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.hud_head_follow_retry), color = Gold, fontSize = 11.sp)
-                    }
-                }
+            spatial?.let { controls ->
+                SpatialSettings(settings, onUpdate, controls)
             }
             SettingLabel(stringResource(R.string.hud_language_label))
             LanguageChoice()
@@ -733,6 +644,75 @@ private fun HudSettingsPanel(
             SettingLabel(stringResource(R.string.hud_settings_connections))
             integrationControls()
         }
+    }
+}
+
+@Composable
+private fun SpatialSettings(
+    settings: HudSettings,
+    onUpdate: ((HudSettings) -> HudSettings) -> Unit,
+    controls: SpatialHudControls,
+) {
+    val trackingStatus = controls.tracking.status
+    val trackingActive = trackingStatus == HeadTrackingStatus.ACTIVE
+    SettingLabel(stringResource(R.string.hud_follow_mode_label))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(
+            HudFollowMode.DEVICE_LOCK to R.string.hud_follow_mode_device_lock,
+            HudFollowMode.APP_FOLLOW to R.string.hud_follow_mode_app_follow,
+        ).forEach { (mode, labelRes) ->
+            val tag = "hud_follow_mode_${mode.name.lowercase()}"
+            val onClick = { onUpdate { it.copy(followMode = mode) } }
+            if (mode == settings.followMode) {
+                Button(
+                    onClick = onClick,
+                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
+                    modifier = Modifier.fillMaxWidth().testTag(tag),
+                ) { Text(stringResource(labelRes), fontSize = 11.sp, maxLines = 1) }
+            } else {
+                OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag(tag)) {
+                    Text(stringResource(labelRes), color = Color.White, fontSize = 11.sp, maxLines = 1)
+                }
+            }
+        }
+    }
+    Text(
+        stringResource(
+            when {
+                settings.followMode == HudFollowMode.DEVICE_LOCK -> R.string.hud_follow_mode_device_lock_hint
+                trackingActive -> R.string.hud_follow_mode_app_follow_hint
+                else -> R.string.hud_follow_mode_needs_tracking
+            },
+        ),
+        color = Muted,
+        fontSize = 10.sp,
+    )
+    SettingLabel(stringResource(R.string.hud_head_tracking_label))
+    Text(stringResource(R.string.hud_head_tracking_rationale), color = Muted, fontSize = 10.sp)
+    Text(
+        stringResource(
+            when (trackingStatus) {
+                HeadTrackingStatus.ACTIVE -> R.string.hud_head_tracking_on
+                HeadTrackingStatus.PENDING -> R.string.hud_head_tracking_pending
+                HeadTrackingStatus.PERMISSION_DENIED -> R.string.hud_head_tracking_denied
+                HeadTrackingStatus.UNAVAILABLE -> R.string.hud_head_tracking_unavailable
+            },
+        ),
+        color = if (trackingActive) Mint else Muted,
+        fontSize = 11.sp,
+        modifier = Modifier.testTag("hud_head_tracking_status"),
+    )
+    if (trackingStatus == HeadTrackingStatus.PERMISSION_DENIED || trackingStatus == HeadTrackingStatus.UNAVAILABLE) {
+        OutlinedButton(onClick = controls.tracking.retry, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.hud_head_tracking_retry), color = Gold, fontSize = 11.sp)
+        }
+    }
+    if (trackingActive) {
+        OutlinedButton(
+            onClick = controls.onRecalibrateNorth,
+            modifier = Modifier.fillMaxWidth().testTag("hud_recalibrate_north"),
+        ) { Text(stringResource(R.string.hud_recalibrate_north), color = Gold, fontSize = 11.sp) }
+        Text(stringResource(R.string.hud_recalibrate_north_hint), color = Muted, fontSize = 10.sp)
     }
 }
 
@@ -1036,11 +1016,12 @@ private fun ReaderExperience(
 
 @Composable
 private fun CompassRibbon(
-    direction: DirectionHud,
+    directionState: State<DirectionHud>,
     skinPath: String?,
     skinRevision: Long,
     modifier: Modifier = Modifier,
 ) {
+    val direction = directionState.value
     var renderWidth by remember { mutableIntStateOf(0) }
     var renderHeight by remember { mutableIntStateOf(0) }
     var loadedSkin by remember { mutableStateOf<CompassSkinBitmapLoadResult.Loaded?>(null) }
@@ -1177,7 +1158,13 @@ private fun CompassRibbon(
             textAlign = TextAlign.End,
         )
         Text(
-            text = stringResource(if (direction.liveHeading) R.string.compass_live_sensor else R.string.compass_demo_heading),
+            text = stringResource(
+                when {
+                    direction.headTracked -> R.string.compass_head_tracked
+                    direction.liveHeading -> R.string.compass_live_sensor
+                    else -> R.string.compass_demo_heading
+                },
+            ),
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 4.dp),
             color = if (direction.liveHeading) Mint else Muted,
             fontSize = 9.sp,
@@ -1187,7 +1174,8 @@ private fun CompassRibbon(
 }
 
 @Composable
-private fun MiniMap(direction: DirectionHud, modifier: Modifier = Modifier) {
+private fun MiniMap(directionState: State<DirectionHud>, modifier: Modifier = Modifier) {
+    val direction = directionState.value
     var closeRange by rememberSaveable { mutableStateOf(false) }
     val rangeMeters = if (closeRange) 100 else 250
     val relative = relativeBearingDegrees(direction.degrees, direction.targetBearingDegrees)

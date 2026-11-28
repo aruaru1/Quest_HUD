@@ -14,12 +14,21 @@
     <string name="hud_minimap_corner_label">ミニマップの位置</string>
     <string name="hud_corner_bottom_left">左下</string>
     <string name="hud_corner_bottom_right">右下</string>
-    <string name="hud_head_follow_label">視線追従</string>
-    <string name="hud_head_follow_on">オン · HUDが頭の向きに追従します</string>
-    <string name="hud_head_follow_pending">開始しています…</string>
-    <string name="hud_head_follow_denied">オフ · ヘッドトラッキングの権限が拒否されました</string>
-    <string name="hud_head_follow_unavailable">オフ · ヘッドトラッキングを利用できません</string>
-    <string name="hud_head_follow_retry">視線追従をもう一度試す</string>
+    <string name="hud_follow_mode_label">HUDの位置</string>
+    <string name="hud_follow_mode_device_lock">オフ – デバイスの固定を使う（既定）</string>
+    <string name="hud_follow_mode_app_follow">アプリで追従（なめらか）</string>
+    <string name="hud_follow_mode_device_lock_hint">アプリはHUDを動かしません。グラスの画面固定ボタンを使うと、遅れなく視界に固定できます。</string>
+    <string name="hud_follow_mode_app_follow_hint">アプリが頭の動きに合わせてHUDを動かします。速く振り向くと少し遅れることがあります。</string>
+    <string name="hud_follow_mode_needs_tracking">アプリで追従するにはヘッドトラッキングが必要です · 今はHUDを固定しています</string>
+    <string name="hud_head_tracking_label">ヘッドトラッキング</string>
+    <string name="hud_head_tracking_rationale">ヘッドトラッキングを使うと、コンパスが頭の向きに合わせて回り、アプリでの追従もできます。</string>
+    <string name="hud_head_tracking_on">オン · コンパスが頭の向きに追従します</string>
+    <string name="hud_head_tracking_pending">開始しています…</string>
+    <string name="hud_head_tracking_denied">オフ · 権限が拒否されました · コンパスはデバイスのセンサーを使用</string>
+    <string name="hud_head_tracking_unavailable">オフ · 利用できません · コンパスはデバイスのセンサーを使用</string>
+    <string name="hud_head_tracking_retry">ヘッドトラッキングを許可</string>
+    <string name="hud_recalibrate_north">北を再調整</string>
+    <string name="hud_recalibrate_north_hint">デバイスのコンパスセンサーで北を合わせ直します。</string>
     <string name="hud_settings_connections">接続とツール</string>
 
     <!-- App language (per-app locale) -->
@@ -96,6 +105,7 @@
     <!-- Compass -->
     <string name="compass_skin_description">カスタムコンパススキン</string>
     <string name="compass_live_sensor">ライブセンサー</string>
+    <string name="compass_head_tracked">ヘッドトラッキング</string>
     <string name="compass_demo_heading">デモ方位</string>
     <string name="nav_demo_waypoint">デモ地点</string>
     <string name="nav_demo_studio">スタジオ</string>

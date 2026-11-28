@@ -14,12 +14,21 @@
     <string name="hud_minimap_corner_label">미니맵 위치</string>
     <string name="hud_corner_bottom_left">왼쪽 아래</string>
     <string name="hud_corner_bottom_right">오른쪽 아래</string>
-    <string name="hud_head_follow_label">시야 추적</string>
-    <string name="hud_head_follow_on">켜짐 · HUD가 머리 방향을 따라갑니다</string>
-    <string name="hud_head_follow_pending">시작하는 중…</string>
-    <string name="hud_head_follow_denied">꺼짐 · 머리 추적 권한이 거부되었습니다</string>
-    <string name="hud_head_follow_unavailable">꺼짐 · 머리 추적을 사용할 수 없습니다</string>
-    <string name="hud_head_follow_retry">시야 추적 다시 시도</string>
+    <string name="hud_follow_mode_label">HUD 위치</string>
+    <string name="hud_follow_mode_device_lock">끄기 – 기기 고정 사용 (기본)</string>
+    <string name="hud_follow_mode_app_follow">앱 따라오기 (부드럽게)</string>
+    <string name="hud_follow_mode_device_lock_hint">앱은 HUD를 움직이지 않습니다. 안경의 화면 고정 버튼을 쓰면 지연 없이 시야에 고정됩니다.</string>
+    <string name="hud_follow_mode_app_follow_hint">앱이 머리 움직임을 따라 HUD를 옮깁니다. 빠르게 돌면 조금 늦게 따라올 수 있습니다.</string>
+    <string name="hud_follow_mode_needs_tracking">앱 따라오기에는 머리 추적이 필요합니다 · 지금은 HUD가 고정됩니다</string>
+    <string name="hud_head_tracking_label">머리 추적</string>
+    <string name="hud_head_tracking_rationale">머리 추적을 쓰면 나침반이 머리 방향대로 돌고, 앱 따라오기가 HUD를 옮길 수 있습니다.</string>
+    <string name="hud_head_tracking_on">켜짐 · 나침반이 머리 방향을 따릅니다</string>
+    <string name="hud_head_tracking_pending">시작하는 중…</string>
+    <string name="hud_head_tracking_denied">꺼짐 · 권한이 거부됨 · 나침반은 기기 센서 사용</string>
+    <string name="hud_head_tracking_unavailable">꺼짐 · 사용할 수 없음 · 나침반은 기기 센서 사용</string>
+    <string name="hud_head_tracking_retry">머리 추적 허용</string>
+    <string name="hud_recalibrate_north">북쪽 다시 맞추기</string>
+    <string name="hud_recalibrate_north_hint">기기의 나침반 센서로 북쪽을 다시 맞춥니다.</string>
     <string name="hud_settings_connections">연결 및 도구</string>
 
     <!-- App language (per-app locale) -->
@@ -96,6 +105,7 @@
     <!-- Compass -->
     <string name="compass_skin_description">사용자 나침반 스킨</string>
     <string name="compass_live_sensor">실시간 센서</string>
+    <string name="compass_head_tracked">머리 추적</string>
     <string name="compass_demo_heading">데모 방위</string>
     <string name="nav_demo_waypoint">데모 경유지</string>
     <string name="nav_demo_studio">스튜디오</string>

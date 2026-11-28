@@ -9,6 +9,14 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class HudSide { LEFT, RIGHT }
 
 /**
+ * How the spatial HUD stays in view.
+ * [DEVICE_LOCK]: the app does not move the HUD; the device's own display lock (e.g. XREAL's
+ * screen lock button) can hold it to the view in the compositor without app-side lag.
+ * [APP_FOLLOW]: the app re-positions the HUD from the head pose (smoothed, some lag).
+ */
+enum class HudFollowMode { DEVICE_LOCK, APP_FOLLOW }
+
+/**
  * Display-only HUD preferences. Scale is stored in tenths so that repeated −/+ steps never
  * accumulate floating point drift (0.6 … 1.8 in 0.1 steps).
  */
@@ -16,6 +24,7 @@ data class HudSettings(
     val scaleTenths: Int = HudScale.DEFAULT_TENTHS,
     val railSide: HudSide = HudSide.LEFT,
     val minimapCorner: HudSide = HudSide.LEFT,
+    val followMode: HudFollowMode = HudFollowMode.DEVICE_LOCK,
 ) {
     val scale: Float get() = scaleTenths / 10f
     val scheduleSide: HudSide get() = if (railSide == HudSide.LEFT) HudSide.RIGHT else HudSide.LEFT
@@ -38,12 +47,18 @@ object HudScale {
 }
 
 /** Restores settings from raw stored values, falling back to defaults for anything unknown. */
-fun decodeHudSettings(scaleTenths: Int?, railSide: String?, minimapCorner: String?): HudSettings {
+fun decodeHudSettings(
+    scaleTenths: Int?,
+    railSide: String?,
+    minimapCorner: String?,
+    followMode: String? = null,
+): HudSettings {
     val defaults = HudSettings()
     return HudSettings(
         scaleTenths = scaleTenths?.let(HudScale::clampTenths) ?: defaults.scaleTenths,
         railSide = HudSide.entries.firstOrNull { it.name == railSide } ?: defaults.railSide,
         minimapCorner = HudSide.entries.firstOrNull { it.name == minimapCorner } ?: defaults.minimapCorner,
+        followMode = HudFollowMode.entries.firstOrNull { it.name == followMode } ?: defaults.followMode,
     )
 }
 
@@ -64,6 +79,7 @@ class HudPreferences(context: Context) {
             putInt(KEY_SCALE_TENTHS, next.scaleTenths)
             putString(KEY_RAIL_SIDE, next.railSide.name)
             putString(KEY_MINIMAP_CORNER, next.minimapCorner.name)
+            putString(KEY_FOLLOW_MODE, next.followMode.name)
         }
     }
 
@@ -71,6 +87,7 @@ class HudPreferences(context: Context) {
         scaleTenths = if (prefs.contains(KEY_SCALE_TENTHS)) prefs.getInt(KEY_SCALE_TENTHS, HudScale.DEFAULT_TENTHS) else null,
         railSide = prefs.getString(KEY_RAIL_SIDE, null),
         minimapCorner = prefs.getString(KEY_MINIMAP_CORNER, null),
+        followMode = prefs.getString(KEY_FOLLOW_MODE, null),
     )
 
     private companion object {
@@ -78,5 +95,6 @@ class HudPreferences(context: Context) {
         const val KEY_SCALE_TENTHS = "scale_tenths"
         const val KEY_RAIL_SIDE = "rail_side"
         const val KEY_MINIMAP_CORNER = "minimap_corner"
+        const val KEY_FOLLOW_MODE = "follow_mode"
     }
 }

@@ -31,6 +31,7 @@ import com.aruaru.questhud.model.QuestIdentity
 import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.navigation.AndroidNavigationTracker
 import com.aruaru.questhud.navigation.CalendarTargetResolver
+import com.aruaru.questhud.navigation.HeadingRouter
 import com.aruaru.questhud.navigation.LatestNavigationResolution
 import com.aruaru.questhud.reader.ReaderClipInbox
 import com.aruaru.questhud.reader.ReaderClipShareActivity
@@ -82,10 +83,15 @@ class MainActivity : ComponentActivity() {
     private val targetResolver by lazy { CalendarTargetResolver.create(this) }
     private val targetResolution = LatestNavigationResolution()
     private var targetResolutionJob: Job? = null
+    // Head yaw from the glasses (when the spatial HUD has head tracking) drives the compass;
+    // the rotation-vector sensor only aligns it to north or stands in without head pose.
+    private val headingRouter by lazy {
+        HeadingRouter { degrees, fromHead -> store.updateLiveHeading(degrees, fromHead) }
+    }
     private val navigationTracker by lazy {
         AndroidNavigationTracker(
             context = this,
-            onHeading = store::updateLiveHeading,
+            onHeading = headingRouter::onSensorHeading,
             onWaypoint = store::updateLiveWaypoint,
             onHeadingUnavailable = store::headingUnavailable,
             onLocationUnavailable = store::locationUnavailable,
@@ -184,6 +190,7 @@ class MainActivity : ComponentActivity() {
                 experienceCoordinator = experienceCoordinator,
                 speechEnvironment = conversationSpeechEnvironment,
                 sourceWorkspace = hudViewModel.sourceReview,
+                headingRouter = headingRouter,
             )
         }
     }

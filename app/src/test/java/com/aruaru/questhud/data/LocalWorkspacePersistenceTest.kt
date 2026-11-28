@@ -4,6 +4,8 @@ import com.aruaru.questhud.conversation.*
 import com.aruaru.questhud.model.identity
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import com.aruaru.questhud.R
+import com.aruaru.questhud.ui.UiText
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.IOException
@@ -172,7 +174,7 @@ class LocalWorkspacePersistenceTest {
         first.input("x".repeat(4001))
         first.input("정상 원문") // TextField's rollback callback must not clear the error.
         first.saved()
-        assertTrue(first.state.value.error!!.contains("4,000"))
+        assertEquals(UiText.of(R.string.source_review_error_input_too_long), first.state.value.error)
         assertEquals("정상 원문", disk.read().review.input)
         first.input("정상 원문", force = true); first.saved()
         assertNull(first.state.value.error)
@@ -206,7 +208,7 @@ class LocalWorkspacePersistenceTest {
         } finally { disk.beforeWrite = null; release.countDown() }
         first.saved()
         assertEquals("ab", disk.read().review.input)
-        assertTrue(first.state.value.error.orEmpty().contains("4,000"))
+        assertEquals(UiText.of(R.string.source_review_error_input_too_long), first.state.value.error)
     }
 
     @Test fun codecRejectsTruncationUnsupportedVersionAndInvalidPublishedPair() {

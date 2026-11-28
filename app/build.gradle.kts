@@ -22,6 +22,13 @@ android {
         compose = true
     }
 
+    // The in-app language picker needs every language's resources on the device.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17

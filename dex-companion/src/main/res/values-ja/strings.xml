@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dex_bridge_title">POLAPOINT XR / DEX ブリッジ</string>
+    <string name="dex_steps">選択\n確認\n送信</string>
+    <string name="dex_intro">選択した段落をここに共有し、出典を確認してからSpatial Readerへ直接送信します。</string>
+    <string name="dex_privacy">ローカルインテント  ·  アカウント不要  ·  クリップ履歴なし</string>
+    <string name="dex_review_title">クリップの確認</string>
+    <string name="dex_review_hint">送信を押すまで、内容はこの画面の外に出ません。</string>
+    <string name="dex_source_title">出典タイトル</string>
+    <string name="dex_source_url">出典URL(任意)</string>
+    <string name="dex_http_only">HTTP(S)のみ</string>
+    <string name="dex_selected_text">選択したテキスト</string>
+    <string name="dex_send_description">PolaPoint XRにクリップを送信</string>
+    <string name="dex_send">POLAPOINT XRに送信</string>
+    <string name="dex_app_not_installed">このデバイスにPolaPoint XRがインストールされていません。</string>
+    <string name="dex_send_failed">クリップを送信できませんでした。</string>
+    <string name="dex_unable_open_shared">共有されたテキストを開けません</string>
+    <string name="dex_plain_text_only">プレーンテキストのみ開けます</string>
+</resources>

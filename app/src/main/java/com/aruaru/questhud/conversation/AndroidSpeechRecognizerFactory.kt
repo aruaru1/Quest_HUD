@@ -64,7 +64,8 @@ class AndroidSpeechRecognizerFactory(context: Context) {
         )
     }
 
-    private companion object {
+    /** Stable message identifiers; the Conversation UI maps them to localized string resources. */
+    internal companion object {
         const val ON_DEVICE_DISCLOSURE =
             "기기의 온디바이스 음성 인식 서비스를 사용합니다. 인식 오디오는 원격 서버로 보내지 않습니다."
         const val MIXED_DISCLOSURE =

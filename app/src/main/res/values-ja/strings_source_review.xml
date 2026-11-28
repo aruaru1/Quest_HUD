@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_review_cancel">キャンセル</string>
+
+    <string name="source_review_recovery_title">読み込めない保存データを初期化しますか？</string>
+    <string name="source_review_recovery_text">原文とローカルクエストのファイルを空の内容に置き換えます。元に戻せません。新しいバージョンのファイルの可能性があるため、先にアプリの更新と再読み込みを確認してください。</string>
+    <string name="source_review_recovery_confirm">保存ファイルを初期化</string>
+
+    <string name="source_review_cleanup_title">以前のレビューの完了済みクエストを削除しますか？</string>
+    <string name="source_review_cleanup_text">現在の原文から追加したクエストは残ります。以前のレビューの完了済みクエストだけを削除し、元に戻せません。</string>
+    <string name="source_review_cleanup_confirm">完了済みクエストを整理</string>
+
+    <string name="source_review_new_title">現在の原文を削除して新しく始めますか？</string>
+    <string name="source_review_new_text">現在の原文とレビューだけをこの端末から削除します。追加したクエストは残ります。</string>
+    <string name="source_review_new_confirm">原文を削除して新規入力</string>
+
+    <string name="source_review_delete_all_title">ローカルの保存内容をすべて削除しますか？</string>
+    <string name="source_review_delete_all_text">現在の原文・レビューと、自分で追加したすべてのローカルクエストをこの端末から削除します。元に戻せません。Google のデータは対象外です。</string>
+    <string name="source_review_delete_all_confirm">すべて削除</string>
+
+    <string name="source_review_discard_title">レビューを残しますか？</string>
+    <string name="source_review_discard_text">原文とレビューは端末に保存され、アプリを閉じても残ります。現在の原文を削除すると元に戻せません。追加したクエストは残ります。</string>
+    <string name="source_review_discard_keep">残してクエストへ</string>
+    <string name="source_review_discard_delete">削除して終了</string>
+
+    <string name="source_review_edit_source_title">原文を編集</string>
+    <string name="source_review_edit_action_title">タスクを編集</string>
+    <string name="source_review_edit_hint">編集すると承認内容を再確認します</string>
+    <string name="source_review_edit_apply">編集を適用</string>
+
+    <plurals name="source_review_publish_title">
+        <item quantity="other">%d件をクエストに追加しますか？</item>
+    </plurals>
+    <string name="source_review_publish_target">追加先: このアプリのローカルクエスト\nGoogle には送信しません。端末に保存され、アプリを閉じても残ります。</string>
+    <string name="source_review_publish_confirm">クエストに追加</string>
+    <string name="source_review_review_again">もう一度確認</string>
+
+    <string name="source_review_title_published">確認したタスクを追加しました</string>
+    <string name="source_review_title_input">自分の原文からタスクを作成</string>
+    <string name="source_review_title_review">原文を確認してタスクを選んでください</string>
+    <string name="source_review_privacy_line">マイクオフ · 端末内に保存 · 終了後も保持</string>
+    <string name="source_review_busy">保存データを処理中…</string>
+    <string name="source_review_reload">保存データを再読み込み</string>
+    <string name="source_review_reset_unreadable">読み込めない保存ファイルを初期化</string>
+
+    <string name="source_review_input_label">メモまたは会話の原文</string>
+    <string name="source_review_input_supporting">%1$d/4000 · 保存後はアプリの終了・再起動後も保持</string>
+    <string name="source_review_retry_save">入力をもう一度保存</string>
+    <string name="source_review_review_source">原文を確認</string>
+    <string name="source_review_open_capture">音声プレビュー / サンプルを開く</string>
+
+    <string name="source_review_section_source">"1  原文と根拠"</string>
+    <string name="source_review_utterance_label">原文 %1$d · %2$s</string>
+    <string name="source_review_utterance_label_edited">原文 %1$d · %2$s · ユーザー編集</string>
+    <string name="source_review_speaker_self">自分</string>
+    <string name="source_review_speaker_unknown">話者未指定</string>
+    <string name="source_review_evidence_selected">✓ 選択した根拠</string>
+    <string name="source_review_evidence_select">この原文を根拠にする</string>
+
+    <string name="source_review_section_candidate">"2  タスクを入力"</string>
+    <string name="source_review_candidate_hint">根拠となる原文を1つ選んでください。内容を自動で推測することはありません。</string>
+    <string name="source_review_candidate_label">タスク名</string>
+    <string name="source_review_add_candidate">レビュー候補に追加</string>
+    <string name="source_review_evidence">根拠: %1$s</string>
+
+    <string name="source_review_status_locked_accepted">ローカルクエスト · レビュー確定済み</string>
+    <string name="source_review_status_locked_dismissed">除外 · 追加しません</string>
+    <string name="source_review_status_suggested">判断が必要</string>
+    <string name="source_review_status_accepted">ローカルクエストとして選択済み</string>
+    <string name="source_review_status_dismissed">除外済み</string>
+    <string name="source_review_accept">選択</string>
+    <string name="source_review_dismiss">除外</string>
+    <string name="source_review_edit">編集</string>
+
+    <plurals name="source_review_published">
+        <item quantity="other">%d件追加済み · 追加したレビューは編集できません。</item>
+    </plurals>
+    <string name="source_review_view_in_quests">クエストで確認</string>
+    <string name="source_review_confirm_selected">選択したタスクを最終確認</string>
+    <string name="source_review_followup_note">Google ToDo リスト・カレンダーへの新規登録と翻訳は今後対応予定です。</string>
+
+    <string name="source_review_retention_count">%1$d/1,000件のローカルクエストを保存中</string>
+    <string name="source_review_cleanup_button">以前のレビューの完了済みクエストを整理</string>
+    <string name="source_review_retention_note">現在の原文・レビュー1件とローカルクエストを端末に保存します。自動バックアップはありません。アプリの削除やデータ消去で削除されます。</string>
+    <string name="source_review_delete_all_button">ローカルの保存内容をすべて削除</string>
+    <string name="source_review_back">クエストに戻る</string>
+
+    <string name="source_review_error_read_failed">保存データを読み込めませんでした。既存のファイルは保持されます。再読み込みするか、アプリの更新を確認してください。</string>
+    <string name="source_review_error_input_too_long">原文は4,000文字まで入力できます。分けて貼り付けてください。</string>
+    <string name="source_review_error_reset_failed">保存データを初期化できませんでした。既存のファイルを再読み込みするか、端末のストレージを確認してください。</string>
+    <string name="source_review_error_review_in_progress">進行中のレビューを先に完了してください。</string>
+    <string name="source_review_error_capture_too_long">原文レビューは最大50発話、1発話あたり4,000文字まで対応します。長い会話は分けて入力してください。原文は現在の音声画面に残ります。</string>
+    <string name="source_review_error_changed">内容が変更されました。もう一度確認してください。</string>
+    <string name="source_review_error_quest_limit">ローカルクエストは1,000件まで保存できます。保存内容を整理してからもう一度追加してください。</string>
+    <string name="source_review_error_check_input">入力内容を確認してください。</string>
+    <string name="source_review_error_check_review">レビュー内容をもう一度確認してください。</string>
+    <string name="source_review_error_commit_unknown">保存結果を確認できませんでした。上書きを防ぐため保存を停止しました。「保存データを再読み込み」を選んでください。</string>
+    <string name="source_review_error_write_failed">端末に保存できませんでした。以前に保存した内容は保持されます。空き容量を確認してから再試行してください。</string>
+    <string name="source_review_error_published_locked">追加したレビューは編集できません。新しい入力を始めてください。</string>
+</resources>

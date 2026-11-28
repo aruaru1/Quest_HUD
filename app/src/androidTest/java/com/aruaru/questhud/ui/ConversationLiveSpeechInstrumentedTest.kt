@@ -16,6 +16,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.test.platform.app.InstrumentationRegistry
+import com.aruaru.questhud.R
 import com.aruaru.questhud.conversation.ConversationModeCoordinator
 import com.aruaru.questhud.conversation.ConversationSpeechEnvironment
 import com.aruaru.questhud.conversation.ProcessingLocation
@@ -40,6 +42,11 @@ class ConversationLiveSpeechInstrumentedTest {
     private var showPermissionRationale = false
     private var settingsOpens = 0
     private lateinit var host: TestHost
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun string(id: Int, vararg args: Any): String = context.getString(id, *args)
+
+    private fun plural(id: Int, count: Int): String = context.resources.getQuantityString(id, count, count)
 
     @Before
     fun setUp() {
@@ -97,7 +104,7 @@ class ConversationLiveSpeechInstrumentedTest {
             .performScrollToNode(hasTestTag("start_conversation"))
         composeRule.onNodeWithTag("start_conversation").assertIsEnabled().performClick()
 
-        composeRule.onNodeWithText("MIC ON · LISTENING").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_listening)).assertIsDisplayed()
         composeRule.runOnIdle {
             assertEquals(1, permissionRequests)
             assertEquals(1, recognizer.startCount)
@@ -111,8 +118,8 @@ class ConversationLiveSpeechInstrumentedTest {
 
         composeRule.runOnIdle { coordinator.onHostStopped() }
 
-        composeRule.onNodeWithText("MIC OFF · PAUSED").assertIsDisplayed()
-        composeRule.onNodeWithText("입력이 일시정지되었습니다. 마이크는 꺼져 있습니다.")
+        composeRule.onNodeWithText(string(R.string.conversation_mic_paused)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_live_paused))
             .assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(1, recognizer.cancelCount) }
     }
@@ -128,12 +135,12 @@ class ConversationLiveSpeechInstrumentedTest {
         composeRule.onNodeWithTag("live_conversation_content")
             .performScrollToNode(hasTestTag("live_finish"))
         composeRule.onNodeWithTag("live_finish").performClick()
-        composeRule.onNodeWithText("음성 입력을 종료할까요?").assertIsDisplayed()
-        composeRule.onAllNodesWithText("입력 종료")[1].performClick()
+        composeRule.onNodeWithText(string(R.string.conversation_finish_title)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(string(R.string.conversation_stop_input))[1].performClick()
 
-        composeRule.onNodeWithText("MIC OFF · COMPLETE").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_complete)).assertIsDisplayed()
         composeRule.onNodeWithText(
-            "확정 원문 1개를 확인했습니다. 번역·요약·액션 추출은 아직 실행하지 않았습니다.",
+            plural(R.plurals.conversation_live_complete_body, 1),
         ).assertIsDisplayed()
         composeRule.onNodeWithText("明日の午後に確認します").assertIsDisplayed()
     }
@@ -158,7 +165,7 @@ class ConversationLiveSpeechInstrumentedTest {
             .performScrollToNode(hasTestTag("start_conversation"))
         composeRule.onNodeWithTag("start_conversation").assertIsDisplayed()
         composeRule.onNodeWithTag("start_conversation").performClick()
-        composeRule.onNodeWithText("MIC ON · LISTENING").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_listening)).assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(2, permissionRequests) }
     }
 
@@ -198,7 +205,7 @@ class ConversationLiveSpeechInstrumentedTest {
             assertEquals(0, recognizer.startCount)
         }
         composeRule.onNodeWithTag("start_conversation").performClick()
-        composeRule.onNodeWithText("MIC ON · LISTENING").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_listening)).assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(1, permissionRequests) }
     }
 
@@ -209,19 +216,19 @@ class ConversationLiveSpeechInstrumentedTest {
             val now = System.currentTimeMillis() + 1_000L
             recognizer.emit(TranscriptEvent.Final("確認します", now, now + 100L))
         }
-        composeRule.onNodeWithText("MIC OFF · READY").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_ready)).assertIsDisplayed()
         clickLiveControl("listen_next_utterance")
-        composeRule.onNodeWithText("MIC ON · LISTENING").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_listening)).assertIsDisplayed()
         clickLiveControl("live_pause")
-        composeRule.onNodeWithText("MIC OFF · PAUSED").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_paused)).assertIsDisplayed()
         clickLiveControl("live_resume")
-        composeRule.onNodeWithText("MIC OFF · READY").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_ready)).assertIsDisplayed()
         composeRule.runOnIdle {
             assertEquals(2, recognizer.startCount)
             assertEquals(1, recognizer.cancelCount)
         }
         clickLiveControl("listen_next_utterance")
-        composeRule.onNodeWithText("MIC ON · LISTENING").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_listening)).assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(3, recognizer.startCount) }
     }
 
@@ -229,12 +236,12 @@ class ConversationLiveSpeechInstrumentedTest {
     fun serviceErrorRetryReturnsToIdleWithoutRestartingTheMicrophone() {
         startLiveCapture()
         composeRule.runOnIdle { recognizer.emit(TranscriptEvent.RecoverableError("service busy")) }
-        composeRule.onNodeWithText("MIC OFF · ERROR").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_error)).assertIsDisplayed()
         clickLiveControl("live_retry")
-        composeRule.onNodeWithText("MIC OFF · READY").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_ready)).assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(1, recognizer.startCount) }
         clickLiveControl("listen_next_utterance")
-        composeRule.onNodeWithText("MIC ON · LISTENING").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_listening)).assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(2, recognizer.startCount) }
     }
 
@@ -242,24 +249,24 @@ class ConversationLiveSpeechInstrumentedTest {
     fun endingAnUnresponsiveSegmentTimesOutAndRejectsLateResults() {
         startLiveCapture()
         clickLiveControl("live_finish")
-        composeRule.onAllNodesWithText("입력 종료")[1].performClick()
-        composeRule.onNodeWithText("MIC OFF · FINISHING").assertIsDisplayed()
+        composeRule.onAllNodesWithText(string(R.string.conversation_stop_input))[1].performClick()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_finishing)).assertIsDisplayed()
 
         composeRule.mainClock.advanceTimeBy(5_100L)
-        composeRule.onNodeWithText("MIC OFF · COMPLETE").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_complete)).assertIsDisplayed()
         composeRule.runOnIdle {
             assertEquals(1, recognizer.cancelCount)
             val now = System.currentTimeMillis()
             recognizer.emit(TranscriptEvent.Final("遅い結果", now, now + 100L))
         }
-        composeRule.onNodeWithText("MIC OFF · COMPLETE").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_complete)).assertIsDisplayed()
         composeRule.onNodeWithText("遅い結果").assertDoesNotExist()
     }
 
     private fun startLiveCapture() {
         selectLiveInput()
         composeRule.onNodeWithTag("start_conversation").performClick()
-        composeRule.onNodeWithText("MIC ON · LISTENING").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.conversation_mic_listening)).assertIsDisplayed()
     }
 
     private fun selectLiveInput() {

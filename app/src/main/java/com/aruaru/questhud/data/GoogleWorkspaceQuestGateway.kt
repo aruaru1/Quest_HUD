@@ -1,5 +1,6 @@
 package com.aruaru.questhud.data
 
+import com.aruaru.questhud.model.QuestTimeLabel
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.TaskListFilterOption
@@ -245,16 +246,16 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
                     )
             }.getOrDefault(dateTime.take(5))
         }
-        return if (start?.optString("date").isNullOrBlank()) "Today" else "All day"
+        return if (start?.optString("date").isNullOrBlank()) QuestTimeLabel.TODAY else QuestTimeLabel.ALL_DAY
     }
 
     private fun formatTaskDue(due: String): String = if (due.isBlank()) {
-        "Any time"
+        QuestTimeLabel.ANY_TIME
     } else {
         runCatching {
             DateTimeFormatter.ofPattern("MMM d")
                 .format(OffsetDateTime.parse(due).toLocalDate())
-        }.getOrDefault("Due")
+        }.getOrDefault(QuestTimeLabel.DUE)
     }
 
     private fun encode(value: String): String =

@@ -42,7 +42,7 @@ class SourceReviewInstrumentedTest {
         composeRule.runOnIdle { assertTrue(store.state.value.quests.none { it.userCreated }) }
         scroll("source_confirm"); composeRule.onNodeWithTag("source_confirm").performClick()
         capture("04-confirm")
-        composeRule.onNodeWithText("다시 검토").performClick()
+        composeRule.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.getString(com.aruaru.questhud.R.string.source_review_review_again)).performClick()
         composeRule.runOnIdle { assertTrue(store.state.value.quests.none { it.userCreated }) }
         scroll("source_confirm"); composeRule.onNodeWithTag("source_confirm").performClick()
         composeRule.onNodeWithTag("source_publish").performClick()

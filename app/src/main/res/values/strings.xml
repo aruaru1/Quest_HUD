@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Product name: the same in every language. -->
+    <string name="app_name" translatable="false">PolaPoint XR</string>
+
     <!-- HUD menu and settings -->
     <string name="hud_menu_open">Open HUD settings</string>
     <string name="hud_menu_close">Close HUD settings</string>
@@ -22,6 +25,13 @@
     <string name="hud_head_follow_retry">Try head follow again</string>
     <string name="hud_settings_connections">CONNECTIONS &amp; TOOLS</string>
 
+    <!-- App language (per-app locale) -->
+    <string name="hud_language_label">LANGUAGE</string>
+    <string name="hud_language_system">System default</string>
+    <string name="hud_language_english" translatable="false">English</string>
+    <string name="hud_language_korean" translatable="false">한국어</string>
+    <string name="hud_language_japanese" translatable="false">日本語</string>
+
     <!-- Quest rail -->
     <string name="hud_rail_title">QUESTS</string>
     <string name="hud_rail_today">Today</string>
@@ -35,6 +45,32 @@
         <item quantity="other">+%d more</item>
     </plurals>
     <string name="hud_complete_checkbox">Complete %1$s</string>
+    <string name="hud_rail_end">END OF QUESTS</string>
+    <string name="hud_rail_drag_hint">DRAG INWARD</string>
+    <string name="hud_subtask_short">%1$d SUB</string>
+    <string name="hud_subtask_level">↳ SUBTASK · LEVEL %1$d</string>
+    <plurals name="hud_subtask_count">
+        <item quantity="one">%d SUBTASK</item>
+        <item quantity="other">%d SUBTASKS</item>
+    </plurals>
+    <string name="hud_completion_pending">Updating completion in Tasks…</string>
+    <string name="hud_completion_failed">Couldn\'t sync completion. You can try again.</string>
+    <string name="hud_quest_complete">QUEST COMPLETE</string>
+    <string name="hud_navigate">NAVIGATE</string>
+    <string name="hud_tracking">TRACKING</string>
+
+    <!-- Quest source and time labels -->
+    <string name="hud_source_tasks_list">TASKS · %1$s</string>
+    <string name="hud_source_local_mine">LOCAL · My quest</string>
+    <string name="hud_source_sample">SAMPLE</string>
+    <string name="hud_source_calendar">CALENDAR</string>
+    <string name="hud_source_tasks">TASKS</string>
+    <string name="quest_time_today">Today</string>
+    <string name="quest_time_tomorrow">Tomorrow</string>
+    <string name="quest_time_all_day">All day</string>
+    <string name="quest_time_any_time">Any time</string>
+    <string name="quest_time_due">Due</string>
+    <string name="quest_time_local_saved">Saved on device · kept after closing</string>
 
     <!-- Today's schedule -->
     <string name="hud_schedule_title">TODAY\'S SCHEDULE</string>
@@ -45,4 +81,122 @@
         <item quantity="one">+%d upcoming event</item>
         <item quantity="other">+%d upcoming events</item>
     </plurals>
+
+    <!-- Connections & tools -->
+    <string name="hud_local_storage_error">Local storage error · check in text input</string>
+    <string name="hud_create_tasks_from_source">Create tasks from text</string>
+    <string name="hud_open_reader">READER · Existing feature</string>
+    <string name="hud_task_list_filter">TASK LIST · %1$s</string>
+    <string name="hud_task_list_all">ALL</string>
+    <string name="hud_location_resolving">RESOLVING TARGET</string>
+    <string name="hud_location_permission">LOCATION PERMISSION</string>
+    <string name="hud_location_waiting">WAITING FOR LOCATION</string>
+    <string name="hud_location_live">LOCATION LIVE</string>
+    <string name="hud_location_retry">RETRY LOCATION</string>
+    <string name="hud_location_enable">ENABLE LOCATION</string>
+    <string name="hud_stop_navigation">STOP NAVIGATION</string>
+    <string name="hud_sync_again">SYNC AGAIN</string>
+    <string name="hud_syncing">SYNCING…</string>
+    <string name="hud_reconnect_google">RECONNECT GOOGLE</string>
+    <string name="hud_connect_google">CONNECT GOOGLE</string>
+    <string name="hud_png_skin">PNG SKIN</string>
+    <string name="hud_reset_skin">RESET</string>
+
+    <!-- Compass -->
+    <string name="compass_skin_description">Custom compass skin</string>
+    <string name="compass_live_sensor">LIVE SENSOR</string>
+    <string name="compass_demo_heading">DEMO HEADING</string>
+    <string name="nav_demo_waypoint">Demo waypoint</string>
+    <string name="nav_demo_studio">Studio</string>
+
+    <!-- Google sync status -->
+    <string name="sync_sample_quests">Sample quests</string>
+    <string name="sync_waiting_authorization">Waiting for Google authorization</string>
+    <string name="sync_loading">Loading Calendar and Tasks</string>
+    <string name="sync_cancelled">Google sync was cancelled</string>
+    <string name="sync_failed">Google sync failed</string>
+    <string name="sync_completion_failed">Task completion sync failed</string>
+    <string name="sync_partial">Partial · %1$s</string>
+    <string name="sync_source_unavailable">%1$s unavailable</string>
+    <string name="sync_source_limited">%1$s limited</string>
+    <plurals name="sync_task_lists_unavailable">
+        <item quantity="one">%d task list unavailable</item>
+        <item quantity="other">%d task lists unavailable</item>
+    </plurals>
+    <string name="sync_connected_empty">Connected · no upcoming items</string>
+    <string name="sync_connected">Google Workspace connected</string>
+    <string name="source_calendar" translatable="false">Calendar</string>
+    <string name="source_tasks" translatable="false">Tasks</string>
+    <string name="source_local">Local</string>
+    <string name="auth_cancelled">Google authorization was cancelled</string>
+    <string name="auth_failed">Google authorization failed</string>
+    <string name="auth_resolution_unavailable">Google authorization screen is unavailable</string>
+    <string name="auth_no_token">Google did not return an access token</string>
+
+    <!-- Navigation status -->
+    <string name="nav_live_waiting">Live heading · waiting for location</string>
+    <string name="nav_live_demo">Live heading · demo waypoint</string>
+    <string name="nav_sensor_demo">Sensor heading · demo waypoint</string>
+    <string name="nav_heading_unavailable">Heading sensor unavailable · demo navigation</string>
+    <string name="nav_waiting_permission">Waiting for approximate location permission</string>
+    <string name="nav_resolving">Resolving %1$s</string>
+    <string name="nav_location_denied">Location denied · live heading only</string>
+    <string name="nav_live_ephemeral">Live location · temporary 240 m waypoint</string>
+    <string name="nav_navigating">Navigating to %1$s</string>
+    <string name="nav_resolve_failed">Event location could not be found</string>
+    <string name="nav_provider_unavailable">Location provider unavailable · live heading only</string>
+    <string name="nav_location_unavailable">Location unavailable · live heading only</string>
+    <string name="nav_location_off">Location is turned off · live heading only</string>
+
+    <!-- Compass skin -->
+    <string name="skin_default">Default HUD frame</string>
+    <string name="skin_custom">Custom PNG skin</string>
+    <string name="skin_import_failed">Skin import failed</string>
+    <string name="skin_reset_failed">Skin reset failed</string>
+    <string name="skin_error_choose_png">Choose a PNG image</string>
+    <string name="skin_error_open_failed">Unable to open the selected image</string>
+    <string name="skin_error_too_large">Skin must be 10 MB or smaller</string>
+    <string name="skin_error_not_png">The selected file is not a decodable PNG</string>
+    <string name="skin_error_too_wide">Skin dimensions must not exceed 8192 px</string>
+    <string name="skin_error_too_many_pixels">Skin must not exceed 8 megapixels</string>
+    <string name="skin_error_too_small">Skin must be at least 480 × 64 px</string>
+    <string name="skin_error_too_complex">The selected PNG is too complex to decode</string>
+    <string name="skin_error_decode_failed">The selected PNG could not be decoded</string>
+    <string name="skin_error_no_alpha">Use a PNG with an alpha channel</string>
+
+    <!-- Spatial reader -->
+    <string name="reader_title">SPATIAL READER</string>
+    <string name="reader_sample_title">Sample reader</string>
+    <string name="reader_gesture_hint">Drag to move · pinch to scale</string>
+    <string name="reader_back_to_quests">QUESTS</string>
+    <string name="reader_play">PLAY</string>
+    <string name="reader_pause">PAUSE</string>
+    <string name="reader_depth_decrease">DEPTH −</string>
+    <string name="reader_depth_increase">DEPTH +</string>
+    <string name="reader_mode_vertical">VERTICAL</string>
+    <string name="reader_mode_horizontal">HORIZONTAL</string>
+    <string name="reader_mode_depth">DEPTH</string>
+    <string name="reader_mode_cylinder">CYLINDER</string>
+    <string name="reader_share_open_failed">Unable to open shared text</string>
+    <string name="reader_share_plain_text_only">Only plain text can be opened in Reader</string>
+    <string-array name="reader_sample_paragraphs">
+        <item>Reality remains visible while only the words you need appear in space.</item>
+        <item>The current thought stays clear at a comfortable reading distance.</item>
+        <item>Earlier paragraphs recede gently and make room for the next idea.</item>
+        <item>Move the flow and tune its depth to shape a quiet reading space.</item>
+        <item>Web text, images, and objects can leave the rectangular screen behind.</item>
+        <item>Pause to hold the page still, then resume when you are ready.</item>
+    </string-array>
+
+    <!-- Sample quests (demo data shown before Google is connected) -->
+    <string name="demo_quest_1">Review XR prototype plan</string>
+    <string name="demo_quest_2">Build spatial HUD shell</string>
+    <string name="demo_quest_3">Walk and test direction HUD</string>
+    <string name="demo_quest_4">Verify drawer comfort</string>
+    <string name="demo_quest_5">Polish compass skin</string>
+    <string name="demo_quest_6">Review Calendar locations</string>
+    <string name="demo_quest_7">Plan field test route</string>
+    <string name="demo_quest_8">Capture comfort notes</string>
+    <string name="demo_list_work">Work</string>
+    <string name="demo_list_personal">Personal</string>
 </resources>

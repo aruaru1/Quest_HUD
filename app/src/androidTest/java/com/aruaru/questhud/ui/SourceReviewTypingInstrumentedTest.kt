@@ -2,6 +2,8 @@ package com.aruaru.questhud.ui
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import com.aruaru.questhud.R
 import com.aruaru.questhud.conversation.ConversationModeCoordinator
 import com.aruaru.questhud.conversation.SourceReviewWorkspace
 import com.aruaru.questhud.data.LocalWorkspaceSnapshot
@@ -37,11 +39,12 @@ class SourceReviewTypingInstrumentedTest {
             composeRule.onNodeWithTag("source_input").assertIsFocused().assertTextContains("첫 원문")
             assertEquals("첫 원문", workspace.state.value.input)
             composeRule.onNodeWithTag("source_input").performTextInput("x".repeat(4001))
-            composeRule.runOnIdle { assertTrue(workspace.state.value.error!!.contains("4,000")) }
+            composeRule.runOnIdle { assertEquals(UiText.of(R.string.source_review_error_input_too_long), workspace.state.value.error) }
             composeRule.onNodeWithTag("source_input").assertTextContains("첫 원문")
             // The IME may scroll the stable header out of the composed viewport on XR AVD.
             composeRule.onNodeWithTag("source_content").performScrollToNode(hasTestTag("source_error"))
-            composeRule.onNodeWithTag("source_error").assertTextContains("4,000", substring = true)
+            composeRule.onNodeWithTag("source_error").assertTextContains(
+                InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.source_review_error_input_too_long))
         } finally { readGate.countDown(); scope.cancel() }
     }
 }

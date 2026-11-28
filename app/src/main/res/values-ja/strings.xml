@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- HUD menu and settings -->
+    <string name="hud_menu_open">HUD設定を開く</string>
+    <string name="hud_menu_close">HUD設定を閉じる</string>
+    <string name="hud_settings_title">HUD設定</string>
+    <string name="hud_settings_close">閉じる</string>
+    <string name="hud_scale_label">HUDのサイズ</string>
+    <string name="hud_scale_decrease">HUDを小さくする</string>
+    <string name="hud_scale_increase">HUDを大きくする</string>
+    <string name="hud_rail_side_label">クエストレールの位置</string>
+    <string name="hud_side_left">左</string>
+    <string name="hud_side_right">右</string>
+    <string name="hud_minimap_corner_label">ミニマップの位置</string>
+    <string name="hud_corner_bottom_left">左下</string>
+    <string name="hud_corner_bottom_right">右下</string>
+    <string name="hud_head_follow_label">視線追従</string>
+    <string name="hud_head_follow_on">オン · HUDが頭の向きに追従します</string>
+    <string name="hud_head_follow_pending">開始しています…</string>
+    <string name="hud_head_follow_denied">オフ · ヘッドトラッキングの権限が拒否されました</string>
+    <string name="hud_head_follow_unavailable">オフ · ヘッドトラッキングを利用できません</string>
+    <string name="hud_head_follow_retry">視線追従をもう一度試す</string>
+    <string name="hud_settings_connections">接続とツール</string>
+
+    <!-- App language (per-app locale) -->
+    <string name="hud_language_label">言語</string>
+    <string name="hud_language_system">システムの言語</string>
+
+    <!-- Quest rail -->
+    <string name="hud_rail_title">クエスト</string>
+    <string name="hud_rail_today">今日</string>
+    <string name="hud_rail_next">次</string>
+    <string name="hud_rail_counts">今日 %1$d · 次 %2$d</string>
+    <string name="hud_rail_expand">クエストレールを展開</string>
+    <string name="hud_rail_collapse">クエストレールを折りたたむ</string>
+    <string name="hud_rail_all_clear">すべて完了</string>
+    <plurals name="hud_rail_more">
+        <item quantity="other">ほか%d件</item>
+    </plurals>
+    <string name="hud_complete_checkbox">%1$sを完了</string>
+    <string name="hud_rail_end">クエストはここまで</string>
+    <string name="hud_rail_drag_hint">内側へドラッグ</string>
+    <string name="hud_subtask_short">サブ %1$d</string>
+    <string name="hud_subtask_level">↳ サブタスク · レベル %1$d</string>
+    <plurals name="hud_subtask_count">
+        <item quantity="other">サブタスク %d件</item>
+    </plurals>
+    <string name="hud_completion_pending">Tasksに完了状態を反映しています…</string>
+    <string name="hud_completion_failed">完了の同期に失敗しました。もう一度お試しください。</string>
+    <string name="hud_quest_complete">クエスト完了</string>
+    <string name="hud_navigate">案内</string>
+    <string name="hud_tracking">案内中</string>
+
+    <!-- Quest source and time labels -->
+    <string name="hud_source_tasks_list">TASKS · %1$s</string>
+    <string name="hud_source_local_mine">ローカル · マイクエスト</string>
+    <string name="hud_source_sample">サンプル</string>
+    <string name="hud_source_calendar">CALENDAR</string>
+    <string name="hud_source_tasks">TASKS</string>
+    <string name="quest_time_today">今日</string>
+    <string name="quest_time_tomorrow">明日</string>
+    <string name="quest_time_all_day">終日</string>
+    <string name="quest_time_any_time">いつでも</string>
+    <string name="quest_time_due">期限</string>
+    <string name="quest_time_local_saved">端末に保存 · アプリ終了後も保持</string>
+
+    <!-- Today's schedule -->
+    <string name="hud_schedule_title">今日の予定</string>
+    <string name="hud_schedule_next">次: %1$s · %2$d分後</string>
+    <string name="hud_schedule_none_left">今日の残りの予定はありません</string>
+    <string name="hud_schedule_empty">今日の予定はありません</string>
+    <plurals name="hud_schedule_upcoming">
+        <item quantity="other">ほかに今後の予定%d件</item>
+    </plurals>
+
+    <!-- Connections & tools -->
+    <string name="hud_local_storage_error">ローカル保存エラー · 原文入力で確認</string>
+    <string name="hud_create_tasks_from_source">原文からタスクを作成</string>
+    <string name="hud_open_reader">リーダー · 既存機能</string>
+    <string name="hud_task_list_filter">タスクリスト · %1$s</string>
+    <string name="hud_task_list_all">すべて</string>
+    <string name="hud_location_resolving">目的地を確認中</string>
+    <string name="hud_location_permission">位置情報の許可を確認中</string>
+    <string name="hud_location_waiting">位置情報を待機中</string>
+    <string name="hud_location_live">位置情報を使用中</string>
+    <string name="hud_location_retry">位置情報を再試行</string>
+    <string name="hud_location_enable">位置情報を使う</string>
+    <string name="hud_stop_navigation">案内を停止</string>
+    <string name="hud_sync_again">再同期</string>
+    <string name="hud_syncing">同期中…</string>
+    <string name="hud_reconnect_google">Googleに再接続</string>
+    <string name="hud_connect_google">Googleに接続</string>
+    <string name="hud_png_skin">PNGスキン</string>
+    <string name="hud_reset_skin">リセット</string>
+
+    <!-- Compass -->
+    <string name="compass_skin_description">カスタムコンパススキン</string>
+    <string name="compass_live_sensor">ライブセンサー</string>
+    <string name="compass_demo_heading">デモ方位</string>
+    <string name="nav_demo_waypoint">デモ地点</string>
+    <string name="nav_demo_studio">スタジオ</string>
+
+    <!-- Google sync status -->
+    <string name="sync_sample_quests">サンプルクエスト</string>
+    <string name="sync_waiting_authorization">Googleの承認を待っています</string>
+    <string name="sync_loading">CalendarとTasksを読み込み中</string>
+    <string name="sync_cancelled">Googleの同期がキャンセルされました</string>
+    <string name="sync_failed">Googleの同期に失敗しました</string>
+    <string name="sync_completion_failed">タスク完了の同期に失敗しました</string>
+    <string name="sync_partial">一部のみ · %1$s</string>
+    <string name="sync_source_unavailable">%1$sを利用できません</string>
+    <string name="sync_source_limited">%1$sは一部のみ表示</string>
+    <plurals name="sync_task_lists_unavailable">
+        <item quantity="other">タスクリスト%d件を利用できません</item>
+    </plurals>
+    <string name="sync_connected_empty">接続済み · 予定はありません</string>
+    <string name="sync_connected">Google Workspaceに接続済み</string>
+    <string name="source_local">ローカル</string>
+    <string name="auth_cancelled">Googleの承認がキャンセルされました</string>
+    <string name="auth_failed">Googleの承認に失敗しました</string>
+    <string name="auth_resolution_unavailable">Googleの承認画面を開けません</string>
+    <string name="auth_no_token">Googleからアクセストークンを受け取れませんでした</string>
+
+    <!-- Navigation status -->
+    <string name="nav_live_waiting">ライブ方位 · 位置情報を待機中</string>
+    <string name="nav_live_demo">ライブ方位 · デモ地点</string>
+    <string name="nav_sensor_demo">センサー方位 · デモ地点</string>
+    <string name="nav_heading_unavailable">方位センサーを利用できません · デモ案内</string>
+    <string name="nav_waiting_permission">おおよその位置情報の許可を待っています</string>
+    <string name="nav_resolving">%1$sを検索中</string>
+    <string name="nav_location_denied">位置情報が拒否されました · ライブ方位のみ</string>
+    <string name="nav_live_ephemeral">ライブ位置 · 一時的な240 m地点</string>
+    <string name="nav_navigating">%1$sへ案内中</string>
+    <string name="nav_resolve_failed">予定の場所が見つかりませんでした</string>
+    <string name="nav_provider_unavailable">位置情報プロバイダーを利用できません · ライブ方位のみ</string>
+    <string name="nav_location_unavailable">位置情報を利用できません · ライブ方位のみ</string>
+    <string name="nav_location_off">位置情報がオフです · ライブ方位のみ</string>
+
+    <!-- Compass skin -->
+    <string name="skin_default">標準HUDフレーム</string>
+    <string name="skin_custom">カスタムPNGスキン</string>
+    <string name="skin_import_failed">スキンを読み込めませんでした</string>
+    <string name="skin_reset_failed">スキンをリセットできませんでした</string>
+    <string name="skin_error_choose_png">PNG画像を選択してください</string>
+    <string name="skin_error_open_failed">選択した画像を開けません</string>
+    <string name="skin_error_too_large">スキンは10 MB以下にしてください</string>
+    <string name="skin_error_not_png">選択したファイルは読み込めるPNGではありません</string>
+    <string name="skin_error_too_wide">スキンの幅・高さは8192 px以下にしてください</string>
+    <string name="skin_error_too_many_pixels">スキンは800万画素以下にしてください</string>
+    <string name="skin_error_too_small">スキンは480 × 64 px以上にしてください</string>
+    <string name="skin_error_too_complex">選択したPNGは複雑すぎて読み込めません</string>
+    <string name="skin_error_decode_failed">選択したPNGを読み込めませんでした</string>
+    <string name="skin_error_no_alpha">アルファチャンネル付きのPNGを使用してください</string>
+
+    <!-- Spatial reader -->
+    <string name="reader_title">空間リーダー</string>
+    <string name="reader_sample_title">サンプルリーダー</string>
+    <string name="reader_gesture_hint">ドラッグで移動 · ピンチで拡大縮小</string>
+    <string name="reader_back_to_quests">クエスト</string>
+    <string name="reader_play">再生</string>
+    <string name="reader_pause">一時停止</string>
+    <string name="reader_depth_decrease">奥行き −</string>
+    <string name="reader_depth_increase">奥行き +</string>
+    <string name="reader_mode_vertical">縦</string>
+    <string name="reader_mode_horizontal">横</string>
+    <string name="reader_mode_depth">奥行き</string>
+    <string name="reader_mode_cylinder">円筒</string>
+    <string name="reader_share_open_failed">共有されたテキストを開けません</string>
+    <string name="reader_share_plain_text_only">リーダーで開けるのはプレーンテキストのみです</string>
+    <string-array name="reader_sample_paragraphs">
+        <item>現実はそのまま見えたまま、必要な言葉だけが空間に浮かびます。</item>
+        <item>今読んでいる考えは、読みやすい距離ではっきりと留まります。</item>
+        <item>前の段落は静かに遠ざかり、次の考えに場所を譲ります。</item>
+        <item>流れを動かし奥行きを調整して、静かな読書空間をつくりましょう。</item>
+        <item>ウェブの文章や画像、オブジェクトは四角い画面の外へ出られます。</item>
+        <item>一時停止するとページが止まり、準備ができたら再開できます。</item>
+    </string-array>
+
+    <!-- Sample quests (demo data shown before Google is connected) -->
+    <string name="demo_quest_1">XRプロトタイプ計画をレビュー</string>
+    <string name="demo_quest_2">空間HUDの土台をつくる</string>
+    <string name="demo_quest_3">歩きながら方向HUDをテスト</string>
+    <string name="demo_quest_4">ドロワーの快適さを確認</string>
+    <string name="demo_quest_5">コンパススキンを仕上げる</string>
+    <string name="demo_quest_6">Calendarの場所を確認</string>
+    <string name="demo_quest_7">フィールドテストのルートを計画</string>
+    <string name="demo_quest_8">装着感のメモを残す</string>
+    <string name="demo_list_work">仕事</string>
+    <string name="demo_list_personal">個人</string>
+</resources>

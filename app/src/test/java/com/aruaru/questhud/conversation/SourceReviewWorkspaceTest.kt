@@ -1,5 +1,7 @@
 package com.aruaru.questhud.conversation
 
+import com.aruaru.questhud.R
+import com.aruaru.questhud.ui.UiText
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -12,7 +14,7 @@ class SourceReviewWorkspaceTest {
         workspace.input("기존 입력")
         workspace.input("x".repeat(4001))
         assertEquals("기존 입력", workspace.state.value.input)
-        assertTrue(workspace.state.value.error!!.contains("4,000"))
+        assertEquals(UiText.of(R.string.source_review_error_input_too_long), workspace.state.value.error)
         workspace.input("수정 입력")
         assertNull(workspace.state.value.error)
     }

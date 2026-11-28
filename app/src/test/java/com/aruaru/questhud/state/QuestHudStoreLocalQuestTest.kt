@@ -1,5 +1,6 @@
 package com.aruaru.questhud.state
 
+import com.aruaru.questhud.R
 import com.aruaru.questhud.conversation.ApprovedActionExport
 import com.aruaru.questhud.conversation.CandidateTarget
 import com.aruaru.questhud.conversation.Speaker
@@ -9,6 +10,7 @@ import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.SyncStatus
 import com.aruaru.questhud.model.identity
+import com.aruaru.questhud.ui.UiText
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -114,7 +116,7 @@ class QuestHudStoreLocalQuestTest {
         store.sync("token")
         assertEquals(listOf(local), store.state.value.quests)
         assertEquals(SyncStatus.CONNECTED, store.state.value.syncStatus)
-        assertEquals("Connected · no upcoming items", store.state.value.syncMessage)
+        assertEquals(UiText.of(R.string.sync_connected_empty), store.state.value.syncMessage)
     }
 
     @Test

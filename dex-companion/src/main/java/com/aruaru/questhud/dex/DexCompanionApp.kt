@@ -35,6 +35,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.contentDescription
@@ -89,9 +90,9 @@ private fun IntroPanel(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Column {
-            Text("QUEST HUD / DEX BRIDGE", color = Mint, fontSize = 11.sp, letterSpacing = 2.4.sp)
+            Text(stringResource(R.string.dex_bridge_title), color = Mint, fontSize = 11.sp, letterSpacing = 2.4.sp)
             Text(
-                "SELECT\nREVIEW\nSEND",
+                stringResource(R.string.dex_steps),
                 color = Color.White,
                 fontSize = 38.sp,
                 lineHeight = 42.sp,
@@ -99,7 +100,7 @@ private fun IntroPanel(modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(top = 22.dp),
             )
             Text(
-                "Share a selected paragraph here, confirm its source, then send it directly to Spatial Reader.",
+                stringResource(R.string.dex_intro),
                 color = Muted,
                 fontSize = 15.sp,
                 lineHeight = 22.sp,
@@ -107,7 +108,7 @@ private fun IntroPanel(modifier: Modifier = Modifier) {
             )
         }
         Text(
-            "LOCAL INTENT  ·  NO ACCOUNT  ·  NO CLIP HISTORY",
+            stringResource(R.string.dex_privacy),
             color = Gold,
             fontSize = 10.sp,
             letterSpacing = 1.2.sp,
@@ -127,6 +128,7 @@ private fun DraftPanel(
     var selectedText by remember(incomingDraft) { mutableStateOf(incomingDraft.selectedText) }
     var errorMessage by remember(incomingDraft) { mutableStateOf<String?>(null) }
     val sendFocusRequester = remember { FocusRequester() }
+    val sendDescription = stringResource(R.string.dex_send_description)
 
     Column(
         modifier = modifier
@@ -134,13 +136,13 @@ private fun DraftPanel(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("CLIP REVIEW", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text("Nothing leaves this screen until you press send.", color = Muted, fontSize = 12.sp)
+        Text(stringResource(R.string.dex_review_title), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.dex_review_hint), color = Muted, fontSize = 12.sp)
 
         OutlinedTextField(
             value = title,
             onValueChange = { if (it.length <= ReaderClip.MAX_TITLE_LENGTH) title = it },
-            label = { Text("Source title") },
+            label = { Text(stringResource(R.string.dex_source_title)) },
             supportingText = { Text("${title.length} / ${ReaderClip.MAX_TITLE_LENGTH}") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -148,8 +150,8 @@ private fun DraftPanel(
         OutlinedTextField(
             value = sourceUrl,
             onValueChange = { if (it.length <= ReaderClip.MAX_URL_LENGTH) sourceUrl = it },
-            label = { Text("Source URL (optional)") },
-            supportingText = { Text("HTTP(S) only") },
+            label = { Text(stringResource(R.string.dex_source_url)) },
+            supportingText = { Text(stringResource(R.string.dex_http_only)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
@@ -157,7 +159,7 @@ private fun DraftPanel(
         OutlinedTextField(
             value = selectedText,
             onValueChange = { if (it.length <= ReaderClip.MAX_TEXT_LENGTH) selectedText = it },
-            label = { Text("Selected text") },
+            label = { Text(stringResource(R.string.dex_selected_text)) },
             supportingText = { Text("${selectedText.length} / ${ReaderClip.MAX_TEXT_LENGTH}") },
             minLines = 7,
             maxLines = 12,
@@ -192,9 +194,9 @@ private fun DraftPanel(
                 .fillMaxWidth()
                 .height(58.dp)
                 .focusRequester(sendFocusRequester)
-                .semantics { contentDescription = "Send clip to Quest HUD" },
+                .semantics { contentDescription = sendDescription },
         ) {
-            Text("SEND TO QUEST HUD", fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text(stringResource(R.string.dex_send), fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         }
     }
 }

@@ -1,10 +1,13 @@
 package com.aruaru.questhud.state
 
+import androidx.annotation.StringRes
+import com.aruaru.questhud.R
 import com.aruaru.questhud.conversation.ApprovedActionExport
 import com.aruaru.questhud.data.WorkspaceQuestGateway
 import com.aruaru.questhud.data.WorkspaceQuestSyncResult
 import com.aruaru.questhud.data.demoQuests
 import com.aruaru.questhud.model.Quest
+import com.aruaru.questhud.model.DirectionHudDefaults
 import com.aruaru.questhud.model.QuestHudState
 import com.aruaru.questhud.model.QuestIdentity
 import com.aruaru.questhud.model.QuestSource
@@ -14,6 +17,7 @@ import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.model.taskListFilterOptions
 import com.aruaru.questhud.navigation.headingLabel
 import com.aruaru.questhud.navigation.normalizeDegrees
+import com.aruaru.questhud.ui.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -41,7 +45,7 @@ class QuestHudStore(
     private var accessToken: String? = null
     private var hasWorkspaceData = false
     private var stableSyncStatus: SyncStatus = SyncStatus.DEMO
-    private var stableSyncMessage: String = "Sample quests"
+    private var stableSyncMessage: UiText = UiText.of(R.string.sync_sample_quests)
     private var syncGeneration = 0L
     private var completionGeneration = 0L
     private var completionAttempt = 0L
@@ -75,11 +79,13 @@ class QuestHudStore(
     fun authorizationStarted() {
         mutableState.value = mutableState.value.copy(
             syncStatus = SyncStatus.CONNECTING,
-            syncMessage = "Waiting for Google authorization",
+            syncMessage = UiText.of(R.string.sync_waiting_authorization),
         )
     }
 
-    fun authorizationFailed(message: String) {
+    fun authorizationFailed(message: String) = authorizationFailed(UiText.Raw(message))
+
+    fun authorizationFailed(message: UiText) {
         mutableState.value = mutableState.value.copy(
             syncStatus = SyncStatus.ERROR,
             syncMessage = message,
@@ -96,8 +102,8 @@ class QuestHudStore(
             ),
             navigationMessage = when (mutableState.value.navigationStatus) {
                 NavigationStatus.LIVE -> mutableState.value.navigationMessage
-                NavigationStatus.WAITING_FOR_FIX -> "Live heading · waiting for location"
-                else -> "Live heading · demo waypoint"
+                NavigationStatus.WAITING_FOR_FIX -> UiText.of(R.string.nav_live_waiting)
+                else -> UiText.of(R.string.nav_live_demo)
             },
         )
     }
@@ -105,26 +111,28 @@ class QuestHudStore(
     fun headingUnavailable() {
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.UNAVAILABLE,
-            navigationMessage = "Heading sensor unavailable · demo navigation",
+            navigationMessage = UiText.of(R.string.nav_heading_unavailable),
         )
     }
 
     fun locationPermissionRequested() {
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.REQUESTING_PERMISSION,
-            navigationMessage = "Waiting for approximate location permission",
+            navigationMessage = UiText.of(R.string.nav_waiting_permission),
         )
     }
 
     fun targetResolutionStarted(questIdentity: QuestIdentity, locationLabel: String) {
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.RESOLVING_TARGET,
-            navigationMessage = "Resolving $locationLabel",
+            navigationMessage = UiText.of(R.string.nav_resolving, locationLabel),
             activeNavigationQuestIdentity = questIdentity,
         )
     }
 
-    fun targetResolutionFailed(message: String) {
+    fun targetResolutionFailed(message: String) = targetResolutionFailed(UiText.Raw(message))
+
+    fun targetResolutionFailed(message: UiText) {
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.UNAVAILABLE,
             navigationMessage = message,
@@ -138,13 +146,13 @@ class QuestHudStore(
             direction = state.direction.copy(
                 targetBearingDegrees = 330,
                 distanceMeters = 240,
-                destination = "Demo waypoint",
+                destination = DirectionHudDefaults.DEMO_WAYPOINT,
             ),
             navigationStatus = NavigationStatus.DEMO,
             navigationMessage = if (state.direction.liveHeading) {
-                "Live heading · demo waypoint"
+                UiText.of(R.string.nav_live_demo)
             } else {
-                "Sensor heading · demo waypoint"
+                UiText.of(R.string.nav_sensor_demo)
             },
             activeNavigationQuestIdentity = null,
         )
@@ -153,18 +161,20 @@ class QuestHudStore(
     fun locationPermissionDenied() {
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.DENIED,
-            navigationMessage = "Location denied · live heading only",
+            navigationMessage = UiText.of(R.string.nav_location_denied),
         )
     }
 
     fun locationWaitingForFix() {
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.WAITING_FOR_FIX,
-            navigationMessage = "Live heading · waiting for location",
+            navigationMessage = UiText.of(R.string.nav_live_waiting),
         )
     }
 
-    fun locationUnavailable(message: String) {
+    fun locationUnavailable(message: String) = locationUnavailable(UiText.Raw(message))
+
+    fun locationUnavailable(message: UiText) {
         mutableState.value = mutableState.value.copy(
             navigationStatus = NavigationStatus.UNAVAILABLE,
             navigationMessage = message,
@@ -186,9 +196,9 @@ class QuestHudStore(
             ),
             navigationStatus = NavigationStatus.LIVE,
             navigationMessage = if (isDemo) {
-                "Live location · ephemeral 240 m waypoint"
+                UiText.of(R.string.nav_live_ephemeral)
             } else {
-                "Navigating to $destination"
+                UiText.of(R.string.nav_navigating, destination)
             },
             activeNavigationQuestIdentity = if (isDemo) null else mutableState.value.activeNavigationQuestIdentity,
         )
@@ -201,7 +211,7 @@ class QuestHudStore(
         val completionFailure = latestCompletionFailure()
         mutableState.value = mutableState.value.copy(
             syncStatus = completionFailure?.let { SyncStatus.ERROR } ?: SyncStatus.CONNECTING,
-            syncMessage = completionFailure?.message ?: "Loading Calendar and Tasks",
+            syncMessage = completionFailure?.message ?: UiText.of(R.string.sync_loading),
         )
         scope.launch {
             try {
@@ -249,11 +259,11 @@ class QuestHudStore(
             } catch (error: CancellationException) {
                 currentCoroutineContext().ensureActive()
                 if (requestedSyncGeneration == syncGeneration) {
-                    authorizationFailed(error.userMessage("Google sync was cancelled"))
+                    authorizationFailed(error.userMessage(R.string.sync_cancelled))
                 }
             } catch (error: Throwable) {
                 if (requestedSyncGeneration == syncGeneration) {
-                    authorizationFailed(error.userMessage("Google sync failed"))
+                    authorizationFailed(error.userMessage(R.string.sync_failed))
                 }
             }
         }
@@ -359,26 +369,26 @@ class QuestHudStore(
         mutableState.value = mutableState.value.copy(rewardQuest = null)
     }
 
-    private fun workspaceSyncMessage(result: WorkspaceQuestSyncResult, isEmpty: Boolean): String {
+    private fun workspaceSyncMessage(result: WorkspaceQuestSyncResult, isEmpty: Boolean): UiText {
         val issues = buildList {
-            result.failedSources.forEach { source -> add("${source.displayName()} unavailable") }
-            result.truncatedSources.forEach { source -> add("${source.displayName()} limited") }
+            result.failedSources.forEach { source -> add(UiText.of(R.string.sync_source_unavailable, source.displayName())) }
+            result.truncatedSources.forEach { source -> add(UiText.of(R.string.sync_source_limited, source.displayName())) }
             if (result.failedTaskListIds.isNotEmpty()) {
                 val count = result.failedTaskListIds.size
-                add("$count task list${if (count == 1) "" else "s"} unavailable")
+                add(UiText.Plural(R.plurals.sync_task_lists_unavailable, count, listOf(count)))
             }
         }
         return when {
-            issues.isNotEmpty() -> "Partial · ${issues.joinToString()}"
-            isEmpty -> "Connected · no upcoming items"
-            else -> "Google Workspace connected"
+            issues.isNotEmpty() -> UiText.of(R.string.sync_partial, UiText.Joined(issues))
+            isEmpty -> UiText.of(R.string.sync_connected_empty)
+            else -> UiText.of(R.string.sync_connected)
         }
     }
 
-    private fun QuestSource.displayName(): String = when (this) {
-        QuestSource.CALENDAR -> "Calendar"
-        QuestSource.TASKS -> "Tasks"
-        QuestSource.LOCAL -> "Local"
+    private fun QuestSource.displayName(): UiText = when (this) {
+        QuestSource.CALENDAR -> UiText.of(R.string.source_calendar)
+        QuestSource.TASKS -> UiText.of(R.string.source_tasks)
+        QuestSource.LOCAL -> UiText.of(R.string.source_local)
     }
 
     private fun reconcileCompletionOverlays(
@@ -401,7 +411,7 @@ class QuestHudStore(
                 is CompletionOverlay.Failed -> quest.copy(
                     completed = false,
                     completionPending = false,
-                    completionError = overlay.message,
+                    completionError = overlay.quest.completionError ?: COMPLETION_FAILED_DETAIL,
                 )
                 null -> quest
             }
@@ -438,13 +448,13 @@ class QuestHudStore(
         val pending = completionOverlays[identity] as? CompletionOverlay.Pending
         if (pending?.attempt != attempt) return
 
-        val message = error.userMessage("Task completion sync failed")
+        val message = error.userMessage(R.string.sync_completion_failed)
         val state = mutableState.value
         val failedQuest = (state.quests.firstOrNull { it.identity == identity } ?: quest)
             .copy(
                 completed = false,
                 completionPending = false,
-                completionError = message,
+                completionError = error.detailOrNull() ?: COMPLETION_FAILED_DETAIL,
             )
         completionOverlays[identity] = CompletionOverlay.Failed(
             quest = failedQuest,
@@ -461,8 +471,11 @@ class QuestHudStore(
         )
     }
 
-    private fun Throwable.userMessage(fallback: String): String =
-        message?.trim()?.takeIf(String::isNotEmpty) ?: fallback
+    private fun Throwable.detailOrNull(): String? = message?.trim()?.takeIf(String::isNotEmpty)
+
+    /** Platform or remote error text is shown as-is; a localized fallback covers a missing message. */
+    private fun Throwable.userMessage(@StringRes fallback: Int): UiText =
+        detailOrNull()?.let(UiText::Raw) ?: UiText.of(fallback)
 
     private sealed interface CompletionOverlay {
         val quest: Quest
@@ -481,8 +494,13 @@ class QuestHudStore(
 
         data class Failed(
             override val quest: Quest,
-            val message: String,
+            val message: UiText,
             override val generation: Long,
         ) : CompletionOverlay
+    }
+
+    private companion object {
+        /** Non-displayed detail kept on a quest when a completion error has no message. */
+        const val COMPLETION_FAILED_DETAIL = "Task completion sync failed"
     }
 }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dex_bridge_title">POLAPOINT XR / DEX 브리지</string>
+    <string name="dex_steps">선택\n검토\n전송</string>
+    <string name="dex_intro">선택한 문단을 여기로 공유하고 출처를 확인한 뒤 Spatial Reader로 바로 보내세요.</string>
+    <string name="dex_privacy">로컬 인텐트  ·  계정 없음  ·  클립 기록 없음</string>
+    <string name="dex_review_title">클립 검토</string>
+    <string name="dex_review_hint">보내기를 누르기 전에는 아무것도 이 화면 밖으로 나가지 않습니다.</string>
+    <string name="dex_source_title">출처 제목</string>
+    <string name="dex_source_url">출처 URL (선택)</string>
+    <string name="dex_http_only">HTTP(S)만 가능</string>
+    <string name="dex_selected_text">선택한 텍스트</string>
+    <string name="dex_send_description">PolaPoint XR로 클립 보내기</string>
+    <string name="dex_send">POLAPOINT XR로 보내기</string>
+    <string name="dex_app_not_installed">이 기기에 PolaPoint XR이 설치되어 있지 않습니다.</string>
+    <string name="dex_send_failed">클립을 보내지 못했습니다.</string>
+    <string name="dex_unable_open_shared">공유된 텍스트를 열 수 없습니다</string>
+    <string name="dex_plain_text_only">일반 텍스트만 열 수 있습니다</string>
+</resources>

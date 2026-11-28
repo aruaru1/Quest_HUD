@@ -1,5 +1,6 @@
 package com.aruaru.questhud.state
 
+import com.aruaru.questhud.R
 import com.aruaru.questhud.data.WorkspaceQuestGateway
 import com.aruaru.questhud.data.WorkspaceQuestSyncResult
 import com.aruaru.questhud.model.Quest
@@ -9,6 +10,7 @@ import com.aruaru.questhud.model.NavigationStatus
 import com.aruaru.questhud.model.SyncStatus
 import com.aruaru.questhud.model.TaskListFilterOption
 import com.aruaru.questhud.model.identity
+import com.aruaru.questhud.ui.UiText
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -86,7 +88,7 @@ class QuestHudStoreTest {
         assertEquals("PATCH failed", failed.completionError)
         assertNull(store.state.value.rewardQuest)
         assertEquals(SyncStatus.ERROR, store.state.value.syncStatus)
-        assertEquals("PATCH failed", store.state.value.syncMessage)
+        assertEquals(UiText.Raw("PATCH failed"), store.state.value.syncMessage)
     }
 
     @Test
@@ -117,7 +119,7 @@ class QuestHudStoreTest {
         assertEquals("remote-task", store.state.value.rewardQuest?.id)
         assertEquals(2, gateway.completionAttempts)
         assertEquals(SyncStatus.CONNECTED, store.state.value.syncStatus)
-        assertEquals("Google Workspace connected", store.state.value.syncMessage)
+        assertEquals(UiText.of(R.string.sync_connected), store.state.value.syncMessage)
     }
 
     @Test
@@ -188,7 +190,7 @@ class QuestHudStoreTest {
         assertEquals(false, failed.completionPending)
         assertEquals("PATCH failed", failed.completionError)
         assertEquals(SyncStatus.ERROR, store.state.value.syncStatus)
-        assertEquals("PATCH failed", store.state.value.syncMessage)
+        assertEquals(UiText.Raw("PATCH failed"), store.state.value.syncMessage)
     }
 
     @Test
@@ -243,7 +245,7 @@ class QuestHudStoreTest {
         fetch.cancel(CancellationException("cancelled"))
 
         assertEquals(SyncStatus.ERROR, store.state.value.syncStatus)
-        assertEquals("cancelled", store.state.value.syncMessage)
+        assertEquals(UiText.Raw("cancelled"), store.state.value.syncMessage)
     }
 
     @Test
@@ -261,7 +263,7 @@ class QuestHudStoreTest {
 
         val failed = store.state.value.quests.single()
         assertEquals("Task completion sync failed", failed.completionError)
-        assertEquals("Task completion sync failed", store.state.value.syncMessage)
+        assertEquals(UiText.of(R.string.sync_completion_failed), store.state.value.syncMessage)
     }
 
     @Test
@@ -294,7 +296,7 @@ class QuestHudStoreTest {
         store.sync("token")
 
         assertEquals(SyncStatus.PARTIAL, store.state.value.syncStatus)
-        assertEquals("Partial · Tasks unavailable", store.state.value.syncMessage)
+        assertEquals(partial(UiText.of(R.string.sync_source_unavailable, UiText.of(R.string.source_tasks))), store.state.value.syncMessage)
         assertEquals(
             setOf("calendar-new", "task-old"),
             store.state.value.quests.map(Quest::id).toSet(),
@@ -330,7 +332,7 @@ class QuestHudStoreTest {
         store.sync("token")
 
         assertEquals(SyncStatus.PARTIAL, store.state.value.syncStatus)
-        assertEquals("Partial · Tasks limited", store.state.value.syncMessage)
+        assertEquals(partial(UiText.of(R.string.sync_source_limited, UiText.of(R.string.source_tasks))), store.state.value.syncMessage)
     }
 
     @Test
@@ -359,7 +361,7 @@ class QuestHudStoreTest {
         store.sync("token")
 
         assertEquals(SyncStatus.PARTIAL, store.state.value.syncStatus)
-        assertEquals("Partial · 1 task list unavailable", store.state.value.syncMessage)
+        assertEquals(partial(UiText.Plural(R.plurals.sync_task_lists_unavailable, 1, listOf(1))), store.state.value.syncMessage)
         assertEquals(
             setOf("work-new", "personal-old"),
             store.state.value.quests.map(Quest::id).toSet(),
@@ -407,7 +409,7 @@ class QuestHudStoreTest {
         assertEquals(330, store.state.value.direction.targetBearingDegrees)
         assertEquals(238, store.state.value.direction.distanceMeters)
         assertEquals("Tokyo Station", store.state.value.direction.destination)
-        assertEquals("Navigating to Tokyo Station", store.state.value.navigationMessage)
+        assertEquals(UiText.of(R.string.nav_navigating, "Tokyo Station"), store.state.value.navigationMessage)
         assertEquals(NavigationStatus.LIVE, store.state.value.navigationStatus)
     }
 
@@ -420,7 +422,7 @@ class QuestHudStoreTest {
         store.updateLiveWaypoint("Demo waypoint", 330, 240, isDemo = true)
 
         assertEquals(NavigationStatus.RESOLVING_TARGET, store.state.value.navigationStatus)
-        assertEquals("Resolving Tokyo Station", store.state.value.navigationMessage)
+        assertEquals(UiText.of(R.string.nav_resolving, "Tokyo Station"), store.state.value.navigationMessage)
         assertEquals(identity, store.state.value.activeNavigationQuestIdentity)
     }
 
@@ -486,3 +488,5 @@ class QuestHudStoreTest {
         remoteListId = listId,
     )
 }
+
+private fun partial(vararg issues: UiText): UiText = UiText.of(R.string.sync_partial, UiText.Joined(issues.toList()))

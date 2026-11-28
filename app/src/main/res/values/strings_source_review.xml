@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Source review: text or capture → explicit local quests -->
+    <string name="source_review_header" translatable="false">SOURCE → QUEST</string>
+    <string name="source_review_cancel">Cancel</string>
+
+    <string name="source_review_recovery_title">Reset the unreadable saved data?</string>
+    <string name="source_review_recovery_text">This replaces the source text and local quest file with empty content. It can\'t be undone. The file may be from a newer version, so check for an app update and try reloading first.</string>
+    <string name="source_review_recovery_confirm">Reset saved file</string>
+
+    <string name="source_review_cleanup_title">Delete completed quests from earlier reviews?</string>
+    <string name="source_review_cleanup_text">Quests added from the current source are kept. Only completed quests from earlier reviews are deleted, and this can\'t be undone.</string>
+    <string name="source_review_cleanup_confirm">Clean up completed quests</string>
+
+    <string name="source_review_new_title">Delete the current source and start over?</string>
+    <string name="source_review_new_text">Only the current source and review are deleted from this device. Quests you added are kept.</string>
+    <string name="source_review_new_confirm">Delete source and start new</string>
+
+    <string name="source_review_delete_all_title">Delete all local data?</string>
+    <string name="source_review_delete_all_text">Deletes the current source, review and every local quest you added from this device. This can\'t be undone. Google data is not affected.</string>
+    <string name="source_review_delete_all_confirm">Delete all</string>
+
+    <string name="source_review_discard_title">Keep this review?</string>
+    <string name="source_review_discard_text">The source and review are saved on this device and kept after the app closes. Deleting the current source can\'t be undone. Quests you added are kept.</string>
+    <string name="source_review_discard_keep">Keep and go to quests</string>
+    <string name="source_review_discard_delete">Delete and leave</string>
+
+    <string name="source_review_edit_source_title">Edit source</string>
+    <string name="source_review_edit_action_title">Edit task</string>
+    <string name="source_review_edit_hint">Editing requires approving again</string>
+    <string name="source_review_edit_apply">Apply edit</string>
+
+    <plurals name="source_review_publish_title">
+        <item quantity="one">Add %d item to quests?</item>
+        <item quantity="other">Add %d items to quests?</item>
+    </plurals>
+    <string name="source_review_publish_target">Target: this app\'s local quests\nNothing is sent to Google. Saved on this device and kept after the app closes.</string>
+    <string name="source_review_publish_confirm">Add to quests</string>
+    <string name="source_review_review_again">Review again</string>
+
+    <string name="source_review_title_published">Reviewed tasks added</string>
+    <string name="source_review_title_input">Make tasks from your own text</string>
+    <string name="source_review_title_review">Check the source and pick tasks</string>
+    <string name="source_review_privacy_line">Mic off · stored on device · kept after closing</string>
+    <string name="source_review_busy">Processing saved data…</string>
+    <string name="source_review_reload">Reload saved data</string>
+    <string name="source_review_reset_unreadable">Reset unreadable saved file</string>
+
+    <string name="source_review_input_label">Notes or conversation text</string>
+    <string name="source_review_input_supporting">%1$d/4000 · kept after closing or relaunching once saved</string>
+    <string name="source_review_retry_save">Save input again</string>
+    <string name="source_review_review_source">Review source</string>
+    <string name="source_review_open_capture">Open voice preview / example</string>
+
+    <string name="source_review_section_source">"1  Source and evidence"</string>
+    <string name="source_review_utterance_label">Source %1$d · %2$s</string>
+    <string name="source_review_utterance_label_edited">Source %1$d · %2$s · edited</string>
+    <string name="source_review_speaker_self">Me</string>
+    <string name="source_review_speaker_unknown">Unassigned speaker</string>
+    <string name="source_review_evidence_selected">✓ Selected evidence</string>
+    <string name="source_review_evidence_select">Use this as evidence</string>
+
+    <string name="source_review_section_candidate">"2  Write a task"</string>
+    <string name="source_review_candidate_hint">Pick one source line as evidence. Nothing is guessed automatically.</string>
+    <string name="source_review_candidate_label">Task title</string>
+    <string name="source_review_add_candidate">Add as review candidate</string>
+    <string name="source_review_evidence">Evidence: %1$s</string>
+
+    <string name="source_review_status_locked_accepted">Local quest · review locked</string>
+    <string name="source_review_status_locked_dismissed">Excluded · not added</string>
+    <string name="source_review_status_suggested">Needs a decision</string>
+    <string name="source_review_status_accepted">Selected as local quest</string>
+    <string name="source_review_status_dismissed">Excluded</string>
+    <string name="source_review_accept">Select</string>
+    <string name="source_review_dismiss">Exclude</string>
+    <string name="source_review_edit">Edit</string>
+
+    <plurals name="source_review_published">
+        <item quantity="one">%d added · an added review can\'t be edited.</item>
+        <item quantity="other">%d added · an added review can\'t be edited.</item>
+    </plurals>
+    <string name="source_review_view_in_quests">View in quests</string>
+    <string name="source_review_confirm_selected">Confirm selected tasks</string>
+    <string name="source_review_followup_note">Creating Google Tasks or Calendar items and translation are planned for later.</string>
+
+    <string name="source_review_retention_count">%1$d/1,000 local quests saved</string>
+    <string name="source_review_cleanup_button">Clean up completed quests from earlier reviews</string>
+    <string name="source_review_retention_note">One current source/review and your local quests are kept on this device. No automatic backup. They are deleted if the app is uninstalled or its data is cleared.</string>
+    <string name="source_review_delete_all_button">Delete all local data</string>
+    <string name="source_review_back">Back to quests</string>
+
+    <!-- Workspace messages -->
+    <string name="source_review_error_read_failed">Couldn\'t read the saved data. The existing file is preserved. Reload or check for an app update.</string>
+    <string name="source_review_error_input_too_long">Source text can be up to 4,000 characters. Paste it in parts.</string>
+    <string name="source_review_error_reset_failed">Couldn\'t reset saved data. Reload the existing file or check device storage.</string>
+    <string name="source_review_error_review_in_progress">Finish the current review first.</string>
+    <string name="source_review_error_capture_too_long">Source review supports up to 50 utterances and 4,000 characters per utterance. Split long conversations. The source stays on the current voice screen.</string>
+    <string name="source_review_error_changed">The content changed. Please confirm again.</string>
+    <string name="source_review_error_quest_limit">Up to 1,000 local quests can be kept. Clean up saved items and try again.</string>
+    <string name="source_review_error_check_input">Please check your input.</string>
+    <string name="source_review_error_check_review">Please check the review again.</string>
+    <string name="source_review_error_commit_unknown">Couldn\'t confirm the save result. Saving is blocked to avoid overwriting. Choose Reload saved data.</string>
+    <string name="source_review_error_write_failed">Couldn\'t save on this device. Previously saved content is kept. Check storage and try again.</string>
+    <string name="source_review_error_published_locked">An added review can\'t be edited. Start a new input.</string>
+</resources>

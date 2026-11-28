@@ -2,6 +2,8 @@
 <resources>
     <!-- Product name: the same in every language. -->
     <string name="app_name" translatable="false">PolaPoint XR DeX</string>
+    <string name="app_name_with_version" translatable="false">PolaPoint XR DeX v%1$s</string>
+    <string name="app_name_with_version_debug" translatable="false">PolaPoint XR DeX v%1$s (debug)</string>
 
     <string name="dex_bridge_title">POLAPOINT XR / DEX BRIDGE</string>
     <string name="dex_steps">SELECT\nREVIEW\nSEND</string>

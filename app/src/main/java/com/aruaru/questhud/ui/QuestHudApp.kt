@@ -113,6 +113,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
 import androidx.xr.compose.subspace.SubspaceComposable
+import com.aruaru.questhud.BuildConfig
 import com.aruaru.questhud.R
 import com.aruaru.questhud.data.LOCAL_QUEST_LABEL
 import com.aruaru.questhud.data.demoQuestTitleRes
@@ -295,6 +296,13 @@ private fun SpatialQuestHud(
                         )
                     }
                 }
+                SpatialPanel(SubspaceModifier.width(150.dp * scale).height(72.dp * scale)) {
+                    HudScaled(scale) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                            HudVersionTag()
+                        }
+                    }
+                }
             }
             val railPanel: @Composable @SubspaceComposable () -> Unit = {
                 SpatialPanel(SubspaceModifier.width(railWidth * scale).height(railHeight * scale)) {
@@ -462,6 +470,7 @@ private fun FlatQuestHud(
                 onToggle = { menuOpen = !menuOpen },
                 modifier = Modifier.align(Alignment.TopEnd).size(menuButtonSize),
             )
+            HudVersionTag(Modifier.align(Alignment.TopEnd).padding(top = menuButtonSize + 4.dp))
             // On narrow screens one side panel is shown at a time.
             if (!compactLayout || !menuOpen) QuestRail(
                 today = split.railToday,
@@ -549,6 +558,25 @@ private fun HudScaled(scale: Float, content: @Composable () -> Unit) {
     )
 }
 
+/** Product name and version, e.g. "PolaPoint XR v0.2.0"; debug builds say so. */
+@Composable
+private fun appNameWithVersion(): String = stringResource(
+    if (BuildConfig.DEBUG) R.string.app_name_with_version_debug else R.string.app_name_with_version,
+    BuildConfig.VERSION_NAME,
+)
+
+/** A small, low-contrast name and version label for the HUD's top row. */
+@Composable
+private fun HudVersionTag(modifier: Modifier = Modifier) {
+    Text(
+        appNameWithVersion(),
+        color = Muted.copy(alpha = 0.7f),
+        fontSize = 9.sp,
+        maxLines = 1,
+        modifier = modifier.testTag("hud_app_version"),
+    )
+}
+
 @Composable
 private fun HudMenuButton(
     open: Boolean,
@@ -614,6 +642,15 @@ private fun HudSettingsPanel(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Text(
+            appNameWithVersion(),
+            color = Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("hud_settings_app_version"),
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.hud_settings_title),

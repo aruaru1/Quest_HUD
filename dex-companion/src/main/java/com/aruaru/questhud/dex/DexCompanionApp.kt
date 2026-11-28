@@ -35,6 +35,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -91,6 +92,15 @@ private fun IntroPanel(modifier: Modifier = Modifier) {
     ) {
         Column {
             Text(stringResource(R.string.dex_bridge_title), color = Mint, fontSize = 11.sp, letterSpacing = 2.4.sp)
+            Text(
+                stringResource(
+                    if (BuildConfig.DEBUG) R.string.app_name_with_version_debug else R.string.app_name_with_version,
+                    BuildConfig.VERSION_NAME,
+                ),
+                color = Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 6.dp).testTag("dex_app_version"),
+            )
             Text(
                 stringResource(R.string.dex_steps),
                 color = Color.White,

@@ -2,6 +2,8 @@
 <resources>
     <!-- Product name: the same in every language. -->
     <string name="app_name" translatable="false">PolaPoint XR</string>
+    <string name="app_name_with_version" translatable="false">PolaPoint XR v%1$s</string>
+    <string name="app_name_with_version_debug" translatable="false">PolaPoint XR v%1$s (debug)</string>
 
     <!-- HUD menu and settings -->
     <string name="hud_menu_open">Open HUD settings</string>

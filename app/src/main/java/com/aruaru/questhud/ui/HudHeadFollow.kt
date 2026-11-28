@@ -138,9 +138,9 @@ fun HeadYawEffect(
 /**
  * Hosts the spatial HUD.
  *
- * [HudFollowMode.DEVICE_LOCK] (default) uses a plain [Subspace]: the app never moves the HUD, so
- * the device's own display lock can hold it to the view inside the compositor, which has no
- * app frame latency. [HudFollowMode.APP_FOLLOW] uses [FollowingSubspace] on the head pose. In
+ * [HudFollowMode.DEVICE_LOCK] (default) normally runs in Home Space as a 2D window (see
+ * [XrSpaceModeEffect]), where the device's own display lock can pin it; if the app is in Full
+ * Space anyway, a plain [Subspace] keeps the HUD still. [HudFollowMode.APP_FOLLOW] uses [FollowingSubspace] on the head pose. In
  * Jetpack Compose XR 1.0.0-alpha16 the head target rejects [FollowBehavior.Tight] and
  * ExponentialDecay is a library-restricted API, so the shortest public choice remains
  * [FollowBehavior.Soft] with [FollowBehavior.MIN_SOFT_DURATION_MS] (100 ms). App-side following
@@ -150,11 +150,11 @@ fun HeadYawEffect(
 @Composable
 fun HudSubspace(
     followMode: HudFollowMode,
-    tracking: HeadTrackingController,
+    tracking: HeadTrackingController?,
     content: @Composable SpatialBoxScope.() -> Unit,
 ) {
-    val session = tracking.session
-    if (followMode == HudFollowMode.APP_FOLLOW && tracking.status == HeadTrackingStatus.ACTIVE && session != null) {
+    val session = tracking?.session
+    if (followMode == HudFollowMode.APP_FOLLOW && tracking?.status == HeadTrackingStatus.ACTIVE && session != null) {
         val target = remember(session) { FollowTarget.ArDevice(session) }
         val behavior = remember { FollowBehavior.Soft(FollowBehavior.MIN_SOFT_DURATION_MS) }
         FollowingSubspace(target = target, behavior = behavior) { content() }

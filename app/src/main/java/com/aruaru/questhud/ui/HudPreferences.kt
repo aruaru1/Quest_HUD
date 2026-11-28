@@ -46,6 +46,51 @@ object HudScale {
     }
 }
 
+/**
+ * Largest HUD scale (tenths) that still fits the view when the app positions the HUD itself.
+ *
+ * App follow centers the spatial panel on the view. The visible extent at the panel's distance is
+ * taken as [visibleWidthDp] × [visibleHeightDp]; the panel (and the gear in its corner) fits
+ * while panelSize × scale stays inside it. The defaults model the 1.0× panel as the size that was
+ * confirmed in view on the glasses (1.4× pushed the gear out of view).
+ */
+fun maxFittingScaleTenths(
+    panelWidthDp: Float = SpatialHudGeometry.PANEL_WIDTH_DP,
+    panelHeightDp: Float = SpatialHudGeometry.PANEL_HEIGHT_DP,
+    visibleWidthDp: Float = SpatialHudGeometry.VISIBLE_WIDTH_DP,
+    visibleHeightDp: Float = SpatialHudGeometry.VISIBLE_HEIGHT_DP,
+): Int {
+    if (panelWidthDp <= 0f || panelHeightDp <= 0f) return HudScale.MIN_TENTHS
+    val fit = minOf(visibleWidthDp / panelWidthDp, visibleHeightDp / panelHeightDp)
+    // Round down to the next tenth (with a little tolerance for float error).
+    return HudScale.clampTenths(kotlin.math.floor(fit * 10f + 1e-3f).toInt())
+}
+
+/** Layout size of the spatial HUD panel and the assumed visible extent at its distance (dp). */
+object SpatialHudGeometry {
+    const val PANEL_WIDTH_DP = 1240f
+    const val PANEL_HEIGHT_DP = 760f
+    const val VISIBLE_WIDTH_DP = 1300f
+    const val VISIBLE_HEIGHT_DP = 800f
+}
+
+/**
+ * Scale actually used for drawing. The saved value is kept as chosen; only App follow in Full
+ * Space (where the app places the HUD in front of the user) is limited to what fits the view.
+ */
+fun effectiveHudScaleTenths(settings: HudSettings, inFullSpace: Boolean): Int {
+    val saved = HudScale.clampTenths(settings.scaleTenths)
+    return if (settings.followMode == HudFollowMode.APP_FOLLOW && inFullSpace) {
+        minOf(saved, maxFittingScaleTenths())
+    } else {
+        saved
+    }
+}
+
+/** Escape hatch (long press on the gear): normal size and device lock, other choices kept. */
+fun resetHudView(settings: HudSettings): HudSettings =
+    settings.copy(scaleTenths = HudScale.DEFAULT_TENTHS, followMode = HudFollowMode.DEVICE_LOCK)
+
 /** Restores settings from raw stored values, falling back to defaults for anything unknown. */
 fun decodeHudSettings(
     scaleTenths: Int?,

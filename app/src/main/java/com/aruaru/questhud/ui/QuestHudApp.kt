@@ -1,5 +1,6 @@
 package com.aruaru.questhud.ui
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -11,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -38,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -64,12 +68,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.spatial.Subspace
 import androidx.xr.compose.subspace.SpatialPanel
@@ -143,6 +149,9 @@ private const val COMPASS_HALF_SPAN = 60
 /** Layout size (dp, before HUD scale) of the single spatial HUD panel. */
 private val SPATIAL_HUD_WIDTH = 1240.dp
 private val SPATIAL_HUD_HEIGHT = 760.dp
+/** Fixed size of the settings panel; it does not follow the HUD scale. */
+private val SETTINGS_PANEL_WIDTH = 380.dp
+private val SETTINGS_PANEL_HEIGHT = 560.dp
 /** Stand-in direction inside the main HUD state; the live value travels separately. */
 private val DETACHED_DIRECTION = DirectionHud()
 private val compassSkinBitmapLoader = CompassSkinBitmapLoader()
@@ -182,8 +191,30 @@ fun QuestHudApp(
     val appContext = LocalContext.current.applicationContext
     val hudPreferences = remember(appContext) { HudPreferences(appContext) }
     val hudSettings by hudPreferences.settings.collectAsState()
+    // On an XR device (session present) head tracking, the follow mode and north alignment
+    // apply in both spaces: Home Space shows the flat HUD as a window, Full Space the panel.
+    val xrSession = LocalSession.current
+    val tracking = rememberHeadTracking()
+    HeadYawEffect(
+        tracking = tracking,
+        onHeadYaw = { yaw -> headingRouter?.onHeadYaw(yaw) },
+        onHeadUnavailable = { headingRouter?.onHeadUnavailable() },
+    )
+    XrSpaceModeEffect(xrSession, hudSettings.followMode)
+    val xrControls = if (xrSession != null) {
+        XrHudControls(tracking, onRecalibrateNorth = { headingRouter?.recalibrate() })
+    } else {
+        null
+    }
+    // Hoisted above the flat/spatial switch so the settings menu (and the north prompt) stay
+    // open across a Home Space <-> Full Space switch caused by changing the follow mode.
+    val overlays = HudOverlays(
+        menuOpen = rememberSaveable { mutableStateOf(false) },
+        recalibratePromptOpen = rememberSaveable { mutableStateOf(false) },
+    )
     androidx.compose.material3.MaterialTheme {
         val spatialContentEnabled = LocalSpatialCapabilities.current.isContent3dEnabled
+        val effectiveScaleTenths = effectiveHudScaleTenths(hudSettings, inFullSpace = spatialContentEnabled)
         modeStateHolder.SaveableStateProvider(experienceState.mode.name) {
             if (experienceState.mode == ExperienceMode.READER) {
             ReaderExperience(
@@ -227,7 +258,9 @@ fun QuestHudApp(
                         hudSettings,
                         hudPreferences::update,
                         direction,
-                        headingRouter,
+                        xrControls,
+                        overlays,
+                        effectiveScaleTenths,
                     )
                 } else {
                     FlatQuestHud(
@@ -248,6 +281,9 @@ fun QuestHudApp(
                         hudSettings,
                         hudPreferences::update,
                         direction,
+                        overlays,
+                        effectiveScaleTenths,
+                        xr = xrControls,
                     )
                 }
                 RewardOverlay(state.rewardQuest, onRewardConsumed)
@@ -280,17 +316,12 @@ private fun SpatialQuestHud(
     hudSettings: HudSettings,
     onUpdateHudSettings: ((HudSettings) -> HudSettings) -> Unit,
     direction: State<DirectionHud>,
-    headingRouter: HeadingRouter?,
+    controls: XrHudControls?,
+    overlays: HudOverlays,
+    effectiveScaleTenths: Int,
 ) {
-    val tracking = rememberHeadTracking()
-    HeadYawEffect(
-        tracking = tracking,
-        onHeadYaw = { yaw -> headingRouter?.onHeadYaw(yaw) },
-        onHeadUnavailable = { headingRouter?.onHeadUnavailable() },
-    )
-    val controls = SpatialHudControls(tracking, onRecalibrateNorth = { headingRouter?.recalibrate() })
-    val scale = hudSettings.scale
-    HudSubspace(hudSettings.followMode, tracking) {
+    val scale = effectiveScaleTenths / 10f
+    HudSubspace(hudSettings.followMode, controls?.tracking) {
         SpatialPanel(SubspaceModifier.width(SPATIAL_HUD_WIDTH * scale).height(SPATIAL_HUD_HEIGHT * scale)) {
             FlatQuestHud(
                 state,
@@ -310,16 +341,25 @@ private fun SpatialQuestHud(
                 hudSettings,
                 onUpdateHudSettings,
                 direction,
-                spatial = controls,
+                overlays,
+                effectiveScaleTenths,
+                xr = controls,
+                inSpace = true,
             )
         }
     }
 }
 
-/** Head tracking state and actions that only the spatial HUD's settings show. */
-private class SpatialHudControls(
+/** Head tracking state and actions that only an XR device's HUD settings show. */
+private class XrHudControls(
     val tracking: HeadTrackingController,
     val onRecalibrateNorth: () -> Unit,
+)
+
+/** Overlay visibility that must survive the flat <-> spatial HUD switch. */
+private class HudOverlays(
+    val menuOpen: MutableState<Boolean>,
+    val recalibratePromptOpen: MutableState<Boolean>,
 )
 
 @Composable
@@ -341,7 +381,10 @@ private fun FlatQuestHud(
     hudSettings: HudSettings,
     onUpdateHudSettings: ((HudSettings) -> HudSettings) -> Unit,
     direction: State<DirectionHud>,
-    spatial: SpatialHudControls? = null,
+    overlays: HudOverlays,
+    effectiveScaleTenths: Int,
+    xr: XrHudControls? = null,
+    inSpace: Boolean = false,
 ) {
     val taskListOptions = state.taskLists
     var selectedTaskListId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -355,123 +398,154 @@ private fun FlatQuestHud(
         LocalDate.now().toEpochDay(),
     )
     var railExpanded by rememberSaveable { mutableStateOf(false) }
-    var menuOpen by rememberSaveable { mutableStateOf(false) }
-    // Scaling the density keeps the responsive breakpoints below meaningful at every HUD size.
-    HudScaled(hudSettings.scale) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    // In space the panel stays see-through; only the HUD elements are drawn.
-                    if (spatial == null) Modifier.background(Brush.radialGradient(listOf(Color(0xFF18362D), Ink)))
-                    else Modifier,
-                )
-                .padding(18.dp),
-        ) {
-            val compactLayout = maxWidth < 720.dp
-            val collapsedWidth = minOf(214.dp, (maxWidth - 12.dp) / 2)
-            val expandedWidth = minOf(350.dp, maxWidth)
-            val footerHeight = if (maxHeight < 500.dp || maxWidth < 390.dp) 96.dp else 152.dp
-            val availablePanelHeight = (maxHeight - 84.dp - footerHeight).coerceAtLeast(96.dp)
-            val collapsedHeight = minOf(300.dp, availablePanelHeight)
-            val expandedHeight = minOf(500.dp, availablePanelHeight)
-            val menuButtonSize = 52.dp
-            val railTargetWidth = if (railExpanded) expandedWidth else collapsedWidth
-            val animatedRailWidth by animateDpAsState(railTargetWidth, label = "quest rail width")
-            // In space, skip the per-frame width animation: it would redraw the whole HUD panel.
-            val railWidth = if (spatial == null) animatedRailWidth else railTargetWidth
-            val railAlignment = if (hudSettings.railSide == HudSide.LEFT) Alignment.TopStart else Alignment.TopEnd
-            val sideAlignment = if (hudSettings.railSide == HudSide.LEFT) Alignment.TopEnd else Alignment.TopStart
-            CompassRibbon(
-                direction,
-                compassSkinPath,
-                compassSkinRevision,
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(horizontal = menuButtonSize + 8.dp)
-                    .fillMaxWidth(if (compactLayout) 1f else 0.72f)
-                    .height(78.dp),
-            )
-            HudMenuButton(
-                open = menuOpen,
-                alert = localStorageMessage != null,
-                onToggle = { menuOpen = !menuOpen },
-                modifier = Modifier.align(Alignment.TopEnd).size(menuButtonSize),
-            )
-            HudVersionTag(Modifier.align(Alignment.TopEnd).padding(top = menuButtonSize + 4.dp))
-            // On narrow screens one side panel is shown at a time.
-            if (!compactLayout || !menuOpen) QuestRail(
-                today = split.railToday,
-                next = split.railNext,
-                onComplete = onComplete,
-                onNavigate = onNavigate,
-                activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
-                side = hudSettings.railSide,
-                expanded = railExpanded,
-                onExpandedChange = { railExpanded = it },
+    var menuOpen by overlays.menuOpen
+    var recalibratePromptOpen by overlays.recalibratePromptOpen
+    val context = LocalContext.current
+    val resetDoneMessage = stringResource(R.string.hud_reset_view_done)
+    val resetView = {
+        onUpdateHudSettings(::resetHudView)
+        Toast.makeText(context, resetDoneMessage, Toast.LENGTH_SHORT).show()
+    }
+    // The settings panel and the north prompt are drawn OUTSIDE the scaled HUD: they keep one
+    // comfortable size at every HUD scale and open centered, which is where the user looks
+    // (App follow centers the panel on the view; the window/panel otherwise opens in front).
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val overlayMaxWidth = maxWidth
+        val overlayMaxHeight = maxHeight
+        // Scaling the density keeps the responsive breakpoints below meaningful at every HUD size.
+        HudScaled(effectiveScaleTenths / 10f) {
+            BoxWithConstraints(
                 modifier = Modifier
-                    .align(railAlignment)
-                    .padding(top = 84.dp)
-                    .width(railWidth)
-                    .height(if (railExpanded) expandedHeight else collapsedHeight),
-            )
-            if (menuOpen) {
-                HudSettingsPanel(
-                    settings = hudSettings,
-                    onUpdate = onUpdateHudSettings,
-                    spatial = spatial,
-                    onClose = { menuOpen = false },
+                    .fillMaxSize()
+                    .then(
+                        // On XR glasses (panel or Home Space window) the background stays see-through;
+                        // only the HUD elements are drawn. Black reads as clear on additive displays.
+                        if (xr == null) Modifier.background(Brush.radialGradient(listOf(Color(0xFF18362D), Ink)))
+                        else Modifier,
+                    )
+                    .padding(18.dp),
+            ) {
+                val compactLayout = maxWidth < 720.dp
+                val collapsedWidth = minOf(214.dp, (maxWidth - 12.dp) / 2)
+                val expandedWidth = minOf(350.dp, maxWidth)
+                val footerHeight = if (maxHeight < 500.dp || maxWidth < 390.dp) 96.dp else 152.dp
+                val availablePanelHeight = (maxHeight - 84.dp - footerHeight).coerceAtLeast(96.dp)
+                val collapsedHeight = minOf(300.dp, availablePanelHeight)
+                val expandedHeight = minOf(500.dp, availablePanelHeight)
+                val menuButtonSize = 52.dp
+                val railTargetWidth = if (railExpanded) expandedWidth else collapsedWidth
+                val animatedRailWidth by animateDpAsState(railTargetWidth, label = "quest rail width")
+                // In space, skip the per-frame width animation: it would redraw the whole HUD panel.
+                val railWidth = if (!inSpace) animatedRailWidth else railTargetWidth
+                val railAlignment = if (hudSettings.railSide == HudSide.LEFT) Alignment.TopStart else Alignment.TopEnd
+                val sideAlignment = if (hudSettings.railSide == HudSide.LEFT) Alignment.TopEnd else Alignment.TopStart
+                CompassRibbon(
+                    direction,
+                    compassSkinPath,
+                    compassSkinRevision,
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = menuButtonSize + 8.dp)
+                        .fillMaxWidth(if (compactLayout) 1f else 0.72f)
+                        .height(78.dp),
+                    onLongPress = xr?.let { { recalibratePromptOpen = true } },
+                )
+                HudMenuButton(
+                    open = menuOpen,
+                    alert = localStorageMessage != null,
+                    onToggle = { menuOpen = !menuOpen },
+                    onLongPress = resetView,
+                    modifier = Modifier.align(Alignment.TopEnd).size(menuButtonSize),
+                )
+                HudVersionTag(Modifier.align(Alignment.TopEnd).padding(top = menuButtonSize + 4.dp))
+                // On narrow screens the settings panel covers the rail.
+                if (!compactLayout || !menuOpen) QuestRail(
+                    today = split.railToday,
+                    next = split.railNext,
+                    onComplete = onComplete,
+                    onNavigate = onNavigate,
+                    activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
+                    side = hudSettings.railSide,
+                    expanded = railExpanded,
+                    onExpandedChange = { railExpanded = it },
                     modifier = Modifier
-                        .align(sideAlignment)
+                        .align(railAlignment)
                         .padding(top = 84.dp)
-                        .width(if (compactLayout) maxWidth else minOf(380.dp, maxWidth - expandedWidth - 12.dp))
-                        .height(availablePanelHeight),
-                ) {
-                    IntegrationControls(
-                        state,
-                        onConnectGoogle,
-                        onEnableLocation,
-                        onCancelNavigation,
-                        onOpenReader,
-                        onOpenConversation,
-                        taskListFilterLabel(taskListOptions, selectedTaskListId),
-                        taskListOptions.size > 1,
-                        {
-                            selectedTaskListId = nextTaskListFilter(selectedTaskListId, taskListOptions)
-                        },
-                        compassSkinMessage,
-                        compassSkinPath != null,
-                        onChooseCompassSkin,
-                        onResetCompassSkin,
-                        localStorageMessage,
+                        .width(railWidth)
+                        .height(if (railExpanded) expandedHeight else collapsedHeight),
+                )
+                if (!menuOpen && (!compactLayout || !railExpanded)) {
+                    SchedulePanel(
+                        events = split.scheduleToday,
+                        upcomingCount = split.upcomingCalendarCount,
+                        activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
+                        onNavigate = onNavigate,
+                        modifier = Modifier
+                            .align(sideAlignment)
+                            .padding(top = 84.dp)
+                            .width(collapsedWidth)
+                            .height(collapsedHeight),
                     )
                 }
-            } else if (!compactLayout || !railExpanded) {
-                SchedulePanel(
-                    events = split.scheduleToday,
-                    upcomingCount = split.upcomingCalendarCount,
-                    activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
-                    onNavigate = onNavigate,
+                val miniMapLeft = hudSettings.minimapCorner == HudSide.LEFT
+                MiniMap(
+                    directionState = direction,
                     modifier = Modifier
-                        .align(sideAlignment)
-                        .padding(top = 84.dp)
-                        .width(collapsedWidth)
-                        .height(collapsedHeight),
+                        .align(if (miniMapLeft) Alignment.BottomStart else Alignment.BottomEnd)
+                        .size(if (footerHeight == 96.dp) 80.dp else 136.dp),
+                )
+                Button(
+                    onClick = onOpenConversation,
+                    modifier = Modifier.align(if (miniMapLeft) Alignment.BottomEnd else Alignment.BottomStart)
+                        .width(minOf(210.dp, (maxWidth - 96.dp).coerceAtLeast(120.dp))).testTag("open_source_review"),
+                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
+                ) { Text(localStorageMessage ?: stringResource(R.string.hud_create_tasks_from_source), fontSize = 12.sp) }
+            }
+        }
+        if (menuOpen) {
+            HudSettingsPanel(
+                settings = hudSettings,
+                effectiveScaleTenths = effectiveScaleTenths,
+                onUpdate = onUpdateHudSettings,
+                xr = xr,
+                onClose = { menuOpen = false },
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .width(minOf(SETTINGS_PANEL_WIDTH, overlayMaxWidth - 24.dp))
+                    .height(minOf(SETTINGS_PANEL_HEIGHT, overlayMaxHeight - 24.dp)),
+            ) {
+                IntegrationControls(
+                    state,
+                    onConnectGoogle,
+                    onEnableLocation,
+                    onCancelNavigation,
+                    onOpenReader,
+                    onOpenConversation,
+                    taskListFilterLabel(taskListOptions, selectedTaskListId),
+                    taskListOptions.size > 1,
+                    {
+                        selectedTaskListId = nextTaskListFilter(selectedTaskListId, taskListOptions)
+                    },
+                    compassSkinMessage,
+                    compassSkinPath != null,
+                    onChooseCompassSkin,
+                    onResetCompassSkin,
+                    localStorageMessage,
                 )
             }
-            val miniMapLeft = hudSettings.minimapCorner == HudSide.LEFT
-            MiniMap(
-                directionState = direction,
+        }
+        if (recalibratePromptOpen && xr != null) {
+            RecalibrateNorthPrompt(
+                headTracked = direction.value.headTracked,
+                onConfirm = {
+                    recalibratePromptOpen = false
+                    xr.onRecalibrateNorth()
+                },
+                onDismiss = { recalibratePromptOpen = false },
                 modifier = Modifier
-                    .align(if (miniMapLeft) Alignment.BottomStart else Alignment.BottomEnd)
-                    .size(if (footerHeight == 96.dp) 80.dp else 136.dp),
+                    .align(Alignment.Center)
+                    .width(minOf(320.dp, overlayMaxWidth - 24.dp)),
             )
-            Button(
-                onClick = onOpenConversation,
-                modifier = Modifier.align(if (miniMapLeft) Alignment.BottomEnd else Alignment.BottomStart)
-                    .width(minOf(210.dp, (maxWidth - 96.dp).coerceAtLeast(120.dp))).testTag("open_source_review"),
-                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
-            ) { Text(localStorageMessage ?: stringResource(R.string.hud_create_tasks_from_source), fontSize = 12.sp) }
         }
     }
 }
@@ -510,9 +584,11 @@ private fun HudMenuButton(
     open: Boolean,
     alert: Boolean,
     onToggle: () -> Unit,
+    onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val description = stringResource(if (open) R.string.hud_menu_close else R.string.hud_menu_open)
+    val resetLabel = stringResource(R.string.hud_reset_view_action)
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
@@ -521,7 +597,12 @@ private fun HudMenuButton(
             .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
             .testTag("hud_menu_button")
             .semantics { contentDescription = description }
-            .clickable(role = Role.Button, onClick = onToggle),
+            .combinedClickable(
+                role = Role.Button,
+                onLongClickLabel = resetLabel,
+                onLongClick = onLongPress,
+                onClick = onToggle,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         val gearColor = if (open) Ink else Mint
@@ -556,8 +637,9 @@ private fun HudMenuButton(
 @Composable
 private fun HudSettingsPanel(
     settings: HudSettings,
+    effectiveScaleTenths: Int,
     onUpdate: ((HudSettings) -> HudSettings) -> Unit,
-    spatial: SpatialHudControls?,
+    xr: XrHudControls?,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     integrationControls: @Composable () -> Unit,
@@ -619,6 +701,15 @@ private fun HudSettingsPanel(
                     modifier = Modifier.testTag("hud_scale_increase").semantics { contentDescription = larger },
                 ) { Text("+", color = Color.White, fontSize = 16.sp) }
             }
+            if (effectiveScaleTenths != settings.scaleTenths) {
+                Text(
+                    stringResource(R.string.hud_scale_effective, HudScale.label(effectiveScaleTenths)),
+                    color = Gold,
+                    fontSize = 10.sp,
+                    modifier = Modifier.testTag("hud_scale_effective"),
+                )
+            }
+            Text(stringResource(R.string.hud_reset_view_tip), color = Muted, fontSize = 10.sp)
             SettingLabel(stringResource(R.string.hud_rail_side_label))
             SideChoice(
                 selected = settings.railSide,
@@ -635,8 +726,8 @@ private fun HudSettingsPanel(
                 tagPrefix = "hud_minimap_corner",
                 onSelect = { side -> onUpdate { it.copy(minimapCorner = side) } },
             )
-            spatial?.let { controls ->
-                SpatialSettings(settings, onUpdate, controls)
+            xr?.let { controls ->
+                XrSettings(settings, onUpdate, controls)
             }
             SettingLabel(stringResource(R.string.hud_language_label))
             LanguageChoice()
@@ -648,10 +739,10 @@ private fun HudSettingsPanel(
 }
 
 @Composable
-private fun SpatialSettings(
+private fun XrSettings(
     settings: HudSettings,
     onUpdate: ((HudSettings) -> HudSettings) -> Unit,
-    controls: SpatialHudControls,
+    controls: XrHudControls,
 ) {
     val trackingStatus = controls.tracking.status
     val trackingActive = trackingStatus == HeadTrackingStatus.ACTIVE
@@ -713,6 +804,56 @@ private fun SpatialSettings(
             modifier = Modifier.fillMaxWidth().testTag("hud_recalibrate_north"),
         ) { Text(stringResource(R.string.hud_recalibrate_north), color = Gold, fontSize = 11.sp) }
         Text(stringResource(R.string.hud_recalibrate_north_hint), color = Muted, fontSize = 10.sp)
+        Text(
+            stringResource(R.string.hud_recalibrate_long_press_tip),
+            color = Muted,
+            fontSize = 10.sp,
+            modifier = Modifier.testTag("hud_recalibrate_long_press_tip"),
+        )
+    }
+}
+
+/** Small in-HUD confirmation opened by a long press on the compass bar. */
+@Composable
+private fun RecalibrateNorthPrompt(
+    headTracked: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = modifier
+            .background(Panel, shape)
+            .border(1.dp, Gold.copy(alpha = 0.5f), shape)
+            .testTag("hud_recalibrate_prompt")
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(R.string.hud_recalibrate_prompt_title),
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            stringResource(
+                if (headTracked) R.string.hud_recalibrate_north_hint else R.string.hud_recalibrate_prompt_sensor_note,
+            ),
+            color = Muted,
+            fontSize = 10.sp,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f).testTag("hud_recalibrate_prompt_cancel"),
+            ) { Text(stringResource(R.string.hud_recalibrate_prompt_cancel), color = Color.White, fontSize = 11.sp) }
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink),
+                modifier = Modifier.weight(1f).testTag("hud_recalibrate_prompt_confirm"),
+            ) { Text(stringResource(R.string.hud_recalibrate_prompt_confirm), fontSize = 11.sp) }
+        }
     }
 }
 
@@ -1020,8 +1161,10 @@ private fun CompassRibbon(
     skinPath: String?,
     skinRevision: Long,
     modifier: Modifier = Modifier,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val direction = directionState.value
+    val longPressLabel = stringResource(R.string.hud_compass_long_press_action)
     var renderWidth by remember { mutableIntStateOf(0) }
     var renderHeight by remember { mutableIntStateOf(0) }
     var loadedSkin by remember { mutableStateOf<CompassSkinBitmapLoadResult.Loaded?>(null) }
@@ -1050,6 +1193,21 @@ private fun CompassRibbon(
                 renderWidth = size.width
                 renderHeight = size.height
             }
+            .then(
+                if (onLongPress == null) {
+                    Modifier
+                } else {
+                    Modifier
+                        .testTag("hud_compass_ribbon")
+                        .pointerInput(onLongPress) { detectTapGestures(onLongPress = { onLongPress() }) }
+                        .semantics {
+                            onLongClick(label = longPressLabel) {
+                                onLongPress()
+                                true
+                            }
+                        }
+                },
+            )
             .clip(RoundedCornerShape(10.dp))
             .background(Ribbon)
             .border(1.dp, Color.White.copy(alpha = 0.055f), RoundedCornerShape(10.dp)),

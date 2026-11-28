@@ -17,8 +17,8 @@
     <string name="hud_follow_mode_label">HUD 위치</string>
     <string name="hud_follow_mode_device_lock">끄기 – 기기 고정 사용 (기본)</string>
     <string name="hud_follow_mode_app_follow">앱 따라오기 (부드럽게)</string>
-    <string name="hud_follow_mode_device_lock_hint">앱은 HUD를 움직이지 않습니다. 안경의 화면 고정 버튼을 쓰면 지연 없이 시야에 고정됩니다.</string>
-    <string name="hud_follow_mode_app_follow_hint">앱이 머리 움직임을 따라 HUD를 옮깁니다. 빠르게 돌면 조금 늦게 따라올 수 있습니다.</string>
+    <string name="hud_follow_mode_device_lock_hint">HUD가 일반 창으로 실행됩니다. 안경의 화면 고정 버튼을 쓰면 지연 없이 시야에 고정됩니다.</string>
+    <string name="hud_follow_mode_app_follow_hint">앱이 전체 공간으로 전환해 머리 움직임을 따라 HUD를 옮깁니다. 빠르게 돌면 조금 늦게 따라올 수 있습니다.</string>
     <string name="hud_follow_mode_needs_tracking">앱 따라오기에는 머리 추적이 필요합니다 · 지금은 HUD가 고정됩니다</string>
     <string name="hud_head_tracking_label">머리 추적</string>
     <string name="hud_head_tracking_rationale">머리 추적을 쓰면 나침반이 머리 방향대로 돌고, 앱 따라오기가 HUD를 옮길 수 있습니다.</string>
@@ -29,6 +29,16 @@
     <string name="hud_head_tracking_retry">머리 추적 허용</string>
     <string name="hud_recalibrate_north">북쪽 다시 맞추기</string>
     <string name="hud_recalibrate_north_hint">기기의 나침반 센서로 북쪽을 다시 맞춥니다.</string>
+    <string name="hud_recalibrate_long_press_tip">팁: 나침반 막대를 길게 누르면 북쪽을 다시 맞춥니다.</string>
+    <string name="hud_recalibrate_prompt_title">북쪽을 다시 맞출까요?</string>
+    <string name="hud_recalibrate_prompt_confirm">맞추기</string>
+    <string name="hud_recalibrate_prompt_cancel">취소</string>
+    <string name="hud_recalibrate_prompt_sensor_note">지금은 나침반이 기기 센서를 쓰고 있어 이미 센서에 맞춰져 있습니다.</string>
+    <string name="hud_compass_long_press_action">북쪽 다시 맞추기</string>
+    <string name="hud_scale_effective">앱 따라오기에서는 시야에 맞도록 %1$s로 표시합니다.</string>
+    <string name="hud_reset_view_tip">HUD가 안 보이면 톱니 버튼을 길게 눌러 크기와 위치를 초기화하세요.</string>
+    <string name="hud_reset_view_action">HUD 크기와 위치 초기화</string>
+    <string name="hud_reset_view_done">HUD 초기화: 크기 1.0×, 기기 고정</string>
     <string name="hud_settings_connections">연결 및 도구</string>
 
     <!-- App language (per-app locale) -->

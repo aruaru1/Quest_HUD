@@ -92,13 +92,14 @@ class QuestHudStore(
         )
     }
 
-    fun updateLiveHeading(degrees: Int) {
+    fun updateLiveHeading(degrees: Int, fromHead: Boolean = false) {
         val normalized = normalizeDegrees(degrees)
         mutableState.value = mutableState.value.copy(
             direction = mutableState.value.direction.copy(
                 heading = headingLabel(normalized),
                 degrees = normalized,
                 liveHeading = true,
+                headTracked = fromHead,
             ),
             navigationMessage = when (mutableState.value.navigationStatus) {
                 NavigationStatus.LIVE -> mutableState.value.navigationMessage

@@ -171,6 +171,8 @@ data class DirectionHud(
     val distanceMeters: Int = 240,
     val destination: String = DirectionHudDefaults.DEMO_STUDIO,
     val liveHeading: Boolean = false,
+    /** True when [degrees] comes from the glasses' head pose rather than the rotation sensor. */
+    val headTracked: Boolean = false,
 )
 
 enum class NavigationStatus {

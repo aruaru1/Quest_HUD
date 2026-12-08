@@ -2,6 +2,7 @@ package com.aruaru.questhud.ui
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -9,9 +10,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.xr.arcore.ArDevice
+import androidx.xr.arcore.TrackingState
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.spatial.ExperimentalFollowingSubspaceApi
 import androidx.xr.compose.spatial.FollowingSubspace
@@ -23,40 +27,38 @@ import androidx.xr.runtime.Config
 import androidx.xr.runtime.DeviceTrackingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionConfigureSuccess
+import com.aruaru.questhud.navigation.headYawDegrees
 
-/** Mirrors androidx.xr.runtime.manifest.HEAD_TRACKING; required for DeviceTrackingMode.SPATIAL. */
+/** Mirrors androidx.xr.runtime.manifest.HEAD_TRACKING; required for device (head) tracking. */
 internal const val HEAD_TRACKING_PERMISSION = "android.permission.HEAD_TRACKING"
 
-enum class HeadFollowStatus {
+/** About 30 updates per second is smooth for a compass and keeps recomposition cheap. */
+private const val HEAD_YAW_MIN_INTERVAL_MS = 33L
+
+enum class HeadTrackingStatus {
     /** Waiting for the permission answer or the session configuration. */
     PENDING,
-    /** The HUD follows head rotation. */
-    FOLLOWING,
-    /** Permission denied: the HUD stays fixed in the world where it was opened. */
+    /** Head pose is available: the compass turns with the head and App follow can work. */
+    ACTIVE,
+    /** Permission denied: compass falls back to the rotation-vector sensor, no App follow. */
     PERMISSION_DENIED,
-    /** The XR runtime refused device tracking: world-fixed fallback. */
+    /** The XR runtime refused device tracking. */
     UNAVAILABLE,
 }
 
-class HeadFollowController internal constructor(
-    val status: HeadFollowStatus,
+class HeadTrackingController internal constructor(
+    val status: HeadTrackingStatus,
+    val session: Session?,
     val retry: () -> Unit,
 )
 
 /**
- * Hosts spatial HUD content in a head-following subspace when device tracking can be enabled,
- * otherwise in the regular world-fixed [Subspace].
- *
- * Jetpack Compose XR 1.0.0-alpha16 offers [FollowingSubspace] with [FollowTarget.ArDevice].
- * It renders nothing when device tracking is disabled and rejects [FollowBehavior.Tight] for
- * the device target, so we enable [DeviceTrackingMode.SPATIAL] first (needs HEAD_TRACKING) and
- * use the shortest allowed soft follow, [FollowBehavior.MIN_SOFT_DURATION_MS] (100 ms).
+ * Enables head (device) tracking for the spatial HUD. The permission is requested once
+ * automatically because both the compass heading and App follow need head pose; after a
+ * denial the settings panel offers [HeadTrackingController.retry].
  */
-@OptIn(ExperimentalFollowingSubspaceApi::class)
 @Composable
-fun HeadFollowingHudSubspace(
-    content: @Composable SpatialBoxScope.(HeadFollowController) -> Unit,
-) {
+fun rememberHeadTracking(): HeadTrackingController {
     val context = LocalContext.current
     val session: Session? = LocalSession.current
     var permissionGranted by remember { mutableStateOf(hasHeadTrackingPermission(context)) }
@@ -66,8 +68,8 @@ fun HeadFollowingHudSubspace(
         permissionGranted = granted
         permissionAsked = true
     }
-    LaunchedEffect(Unit) {
-        if (!permissionGranted && !permissionAsked) {
+    LaunchedEffect(session) {
+        if (session != null && !permissionGranted && !permissionAsked) {
             permissionAsked = true
             launcher.launch(HEAD_TRACKING_PERMISSION)
         }
@@ -76,23 +78,88 @@ fun HeadFollowingHudSubspace(
         trackingResult = if (session != null && permissionGranted) enableDeviceTracking(session) else null
     }
     val status = when {
-        session == null -> HeadFollowStatus.UNAVAILABLE
-        trackingResult == true -> HeadFollowStatus.FOLLOWING
-        trackingResult == false -> HeadFollowStatus.UNAVAILABLE
-        permissionGranted || !permissionAsked -> HeadFollowStatus.PENDING
-        else -> HeadFollowStatus.PERMISSION_DENIED
+        session == null -> HeadTrackingStatus.UNAVAILABLE
+        trackingResult == true -> HeadTrackingStatus.ACTIVE
+        trackingResult == false -> HeadTrackingStatus.UNAVAILABLE
+        permissionGranted || !permissionAsked -> HeadTrackingStatus.PENDING
+        else -> HeadTrackingStatus.PERMISSION_DENIED
     }
-    val controller = HeadFollowController(status) {
+    return HeadTrackingController(status, session) {
         if (!permissionGranted) launcher.launch(HEAD_TRACKING_PERMISSION)
         else if (session != null) trackingResult = enableDeviceTracking(session)
     }
-    if (status == HeadFollowStatus.FOLLOWING && session != null) {
-        FollowingSubspace(
-            target = FollowTarget.ArDevice(session),
-            behavior = FollowBehavior.Soft(FollowBehavior.MIN_SOFT_DURATION_MS),
-        ) { content(controller) }
+}
+
+/**
+ * Streams the head's clockwise yaw (degrees) from the glasses' own tracking, throttled to about
+ * 30 Hz. Reports [onHeadUnavailable] when tracking is lost or this effect leaves composition.
+ */
+@Composable
+fun HeadYawEffect(
+    tracking: HeadTrackingController,
+    onHeadYaw: (Double) -> Unit,
+    onHeadUnavailable: () -> Unit,
+) {
+    val currentOnYaw by rememberUpdatedState(onHeadYaw)
+    val currentOnUnavailable by rememberUpdatedState(onHeadUnavailable)
+    val session = tracking.session
+    val active = tracking.status == HeadTrackingStatus.ACTIVE
+    LaunchedEffect(session, active) {
+        if (session == null || !active) {
+            currentOnUnavailable()
+            return@LaunchedEffect
+        }
+        val device = runCatching { ArDevice.getInstance(session) }.getOrNull()
+        if (device == null) {
+            currentOnUnavailable()
+            return@LaunchedEffect
+        }
+        var lastEmitMs = 0L
+        try {
+            device.state.collect { state ->
+                if (state.trackingState != TrackingState.TRACKING) {
+                    currentOnUnavailable()
+                    return@collect
+                }
+                val now = SystemClock.uptimeMillis()
+                if (now - lastEmitMs < HEAD_YAW_MIN_INTERVAL_MS) return@collect
+                val rotation = state.devicePose.rotation
+                headYawDegrees(rotation.x, rotation.y, rotation.z, rotation.w)?.let { yaw ->
+                    lastEmitMs = now
+                    currentOnYaw(yaw)
+                }
+            }
+        } finally {
+            currentOnUnavailable()
+        }
+    }
+}
+
+/**
+ * Hosts the spatial HUD.
+ *
+ * [HudFollowMode.DEVICE_LOCK] (default) normally runs in Home Space as a 2D window (see
+ * [XrSpaceModeEffect]), where the device's own display lock can pin it; if the app is in Full
+ * Space anyway, a plain [Subspace] keeps the HUD still. [HudFollowMode.APP_FOLLOW] uses [FollowingSubspace] on the head pose. In
+ * Jetpack Compose XR 1.0.0-alpha16 the head target rejects [FollowBehavior.Tight] and
+ * ExponentialDecay is a library-restricted API, so the shortest public choice remains
+ * [FollowBehavior.Soft] with [FollowBehavior.MIN_SOFT_DURATION_MS] (100 ms). App-side following
+ * always lags the compositor by at least a frame, which is why device lock is the default.
+ */
+@OptIn(ExperimentalFollowingSubspaceApi::class)
+@Composable
+fun HudSubspace(
+    followMode: HudFollowMode,
+    tracking: HeadTrackingController?,
+    content: @Composable SpatialBoxScope.() -> Unit,
+) {
+    val session = tracking?.session
+    if (followMode == HudFollowMode.APP_FOLLOW && tracking?.status == HeadTrackingStatus.ACTIVE && session != null) {
+        val target = remember(session) { FollowTarget.ArDevice(session) }
+        val behavior = remember { FollowBehavior.Soft(FollowBehavior.MIN_SOFT_DURATION_MS) }
+        FollowingSubspace(target = target, behavior = behavior) { content() }
     } else {
-        Subspace { content(controller) }
+        Subspace { content() }
     }
 }
 

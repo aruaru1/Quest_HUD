@@ -19,12 +19,31 @@
     <string name="hud_minimap_corner_label">MINIMAP CORNER</string>
     <string name="hud_corner_bottom_left">Bottom left</string>
     <string name="hud_corner_bottom_right">Bottom right</string>
-    <string name="hud_head_follow_label">HEAD FOLLOW</string>
-    <string name="hud_head_follow_on">On · the HUD follows your head</string>
-    <string name="hud_head_follow_pending">Starting…</string>
-    <string name="hud_head_follow_denied">Off · head tracking permission was denied</string>
-    <string name="hud_head_follow_unavailable">Off · head tracking is not available</string>
-    <string name="hud_head_follow_retry">Try head follow again</string>
+    <string name="hud_follow_mode_label">HUD POSITION</string>
+    <string name="hud_follow_mode_device_lock">Off – use device lock (default)</string>
+    <string name="hud_follow_mode_app_follow">App follow (smooth)</string>
+    <string name="hud_follow_mode_device_lock_hint">The HUD runs as a normal window. Use your glasses\' screen lock button to keep it in view with no lag.</string>
+    <string name="hud_follow_mode_app_follow_hint">The app switches to full space and moves the HUD after your head. It can trail slightly behind fast turns.</string>
+    <string name="hud_follow_mode_needs_tracking">App follow needs head tracking · the HUD stays still for now</string>
+    <string name="hud_head_tracking_label">HEAD TRACKING</string>
+    <string name="hud_head_tracking_rationale">Head tracking turns the compass with your head and lets App follow move the HUD.</string>
+    <string name="hud_head_tracking_on">On · compass follows your head</string>
+    <string name="hud_head_tracking_pending">Starting…</string>
+    <string name="hud_head_tracking_denied">Off · permission was denied · compass uses the device sensor</string>
+    <string name="hud_head_tracking_unavailable">Off · not available · compass uses the device sensor</string>
+    <string name="hud_head_tracking_retry">Allow head tracking</string>
+    <string name="hud_recalibrate_north">Recalibrate north</string>
+    <string name="hud_recalibrate_north_hint">Re-aligns the compass with the device\'s compass sensor.</string>
+    <string name="hud_recalibrate_long_press_tip">Tip: long-press the compass bar to recalibrate north.</string>
+    <string name="hud_recalibrate_prompt_title">Recalibrate north?</string>
+    <string name="hud_recalibrate_prompt_confirm">Recalibrate</string>
+    <string name="hud_recalibrate_prompt_cancel">Cancel</string>
+    <string name="hud_recalibrate_prompt_sensor_note">The compass uses the device sensor right now, so it is already aligned to it.</string>
+    <string name="hud_compass_long_press_action">Recalibrate north</string>
+    <string name="hud_scale_effective">Shown at %1$s so the HUD fits your view in App follow.</string>
+    <string name="hud_reset_view_tip">Lost the HUD? Long-press the gear button to reset size and position.</string>
+    <string name="hud_reset_view_action">Reset HUD size and position</string>
+    <string name="hud_reset_view_done">HUD reset: size 1.0×, device lock</string>
     <string name="hud_settings_connections">CONNECTIONS &amp; TOOLS</string>
 
     <!-- App language (per-app locale) -->
@@ -107,6 +126,7 @@
     <!-- Compass -->
     <string name="compass_skin_description">Custom compass skin</string>
     <string name="compass_live_sensor">LIVE SENSOR</string>
+    <string name="compass_head_tracked">HEAD TRACKED</string>
     <string name="compass_demo_heading">DEMO HEADING</string>
     <string name="nav_demo_waypoint">Demo waypoint</string>
     <string name="nav_demo_studio">Studio</string>

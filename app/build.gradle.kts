@@ -64,7 +64,6 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
@@ -74,12 +73,9 @@ dependencies {
     implementation("androidx.xr.runtime:runtime:1.0.0-beta01")
     implementation("androidx.xr.scenecore:scenecore:1.0.0-beta01")
     implementation("androidx.xr.compose:compose:1.0.0-alpha16")
-    implementation("androidx.xr.compose.material3:material3:1.0.0-alpha17")
-    compileOnly("com.android.extensions.xr:extensions-xr:1.3.0")
 
     implementation("com.google.android.gms:play-services-auth:21.3.0")
 
-    debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

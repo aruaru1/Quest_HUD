@@ -25,6 +25,7 @@ import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.ExperimentalSurfaceEntityPixelDimensionsApi
 import androidx.xr.scenecore.Scene
 import androidx.xr.scenecore.SurfaceEntity
+import androidx.xr.scenecore.scene
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -32,7 +33,6 @@ import kotlin.math.sin
 
 @Composable
 @OptIn(ExperimentalSurfaceEntityPixelDimensionsApi::class)
-@SuppressLint("RestrictedApi")
 fun TransparentSpatialReader(
     state: ReaderState,
     paragraphs: List<String> = sampleParagraphs,
@@ -44,32 +44,28 @@ fun TransparentSpatialReader(
 
     DisposableEffect(session, paragraphs) {
         val scene = session.sceneOrNull()
-        val created = if (scene == null) {
-            emptyList()
-        } else {
-            runCatching {
-                paragraphs.mapIndexed { index, paragraph ->
-                    SurfaceEntity.create(
-                        session = session,
-                        pose = Pose(Vector3(0f, 0f, -1.5f)),
-                        shape = SurfaceEntity.Shape.Quad(FloatSize2d(1.55f, 0.3f)),
-                        stereoMode = SurfaceEntity.StereoMode.MONO,
-                        mediaBlendingMode = SurfaceEntity.MediaBlendingMode.TRANSPARENT,
-                        superSampling = SurfaceEntity.SuperSampling.PENTAGON,
-                        surfaceProtection = SurfaceEntity.SurfaceProtection.NONE,
-                        parent = scene.activitySpace,
-                    ).also { entity ->
-                        entity.setSurfacePixelDimensions(IntSize2d(1400, 300))
-                        drawParagraph(entity, paragraph, index == paragraphs.lastIndex / 2)
-                    }
+        val created = mutableListOf<SurfaceEntity>()
+        if (scene != null) {
+            try {
+                paragraphs.forEachIndexed { index, paragraph ->
+                    val entity = createTransparentSurface(session, scene)
+                    created += entity
+                    entity.setSurfacePixelDimensions(IntSize2d(1400, 300))
+                    drawParagraph(entity, paragraph, index == paragraphs.lastIndex / 2)
                 }
-            }.getOrDefault(emptyList())
+            } catch (error: Exception) {
+                // Partial creation: take what was already made out of the scene, not half a reader.
+                created.detachAll()
+                created.clear()
+            }
         }
-        entities = created
+        entities = created.toList()
 
         onDispose {
             entities = emptyList()
-            created.forEach { it.parent = null }
+            // SceneCore 1.0.0-beta01 deprecates and restricts Entity.dispose(): entities are
+            // reclaimed automatically once detached, so `parent = null` is the public release path.
+            created.detachAll()
         }
     }
 
@@ -125,7 +121,28 @@ private fun drawParagraph(entity: SurfaceEntity, text: String, emphasized: Boole
     }
 }
 
-private fun Session.sceneOrNull(): Scene? = sessionConnectors.filterIsInstance<Scene>().firstOrNull()
+private fun Session.sceneOrNull(): Scene? = runCatching { scene }.getOrNull()
+
+private fun List<SurfaceEntity>.detachAll() {
+    forEach { entity -> runCatching { entity.parent = null } }
+}
+
+/**
+ * Transparent blending is what lets text float over the passthrough view. In SceneCore
+ * 1.0.0-beta01 the create overload that takes a blending mode, and TRANSPARENT itself, are
+ * still library-restricted, so the suppression is scoped to this one call.
+ */
+@SuppressLint("RestrictedApi")
+private fun createTransparentSurface(session: Session, scene: Scene): SurfaceEntity = SurfaceEntity.create(
+    session = session,
+    pose = Pose(Vector3(0f, 0f, -1.5f)),
+    shape = SurfaceEntity.Shape.Quad(FloatSize2d(1.55f, 0.3f)),
+    stereoMode = SurfaceEntity.StereoMode.MONO,
+    mediaBlendingMode = SurfaceEntity.MediaBlendingMode.TRANSPARENT,
+    superSampling = SurfaceEntity.SuperSampling.PENTAGON,
+    surfaceProtection = SurfaceEntity.SurfaceProtection.NONE,
+    parent = scene.activitySpace,
+)
 
 private data class SpatialTransform(
     val position: Vector3,

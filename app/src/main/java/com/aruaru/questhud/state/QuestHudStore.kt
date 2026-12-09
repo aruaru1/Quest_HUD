@@ -101,10 +101,12 @@ class QuestHudStore(
                 liveHeading = true,
                 headTracked = fromHead,
             ),
-            navigationMessage = when (mutableState.value.navigationStatus) {
-                NavigationStatus.LIVE -> mutableState.value.navigationMessage
-                NavigationStatus.WAITING_FOR_FIX -> UiText.of(R.string.nav_live_waiting)
-                else -> UiText.of(R.string.nav_live_demo)
+            // Heading ticks (up to ~30 Hz) only refresh the demo hint. Every other status owns its
+            // message (permission denied, resolving, unavailable…) and keeps it until it changes.
+            navigationMessage = if (mutableState.value.navigationStatus == NavigationStatus.DEMO) {
+                UiText.of(R.string.nav_live_demo)
+            } else {
+                mutableState.value.navigationMessage
             },
         )
     }

@@ -73,6 +73,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.xr.compose.platform.LocalSession
@@ -138,6 +140,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.delay
 import com.aruaru.questhud.navigation.HeadingRouter
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.roundToInt
 
 private val Ink = Color(0xFF071310)
 private val Panel = Color(0xE6162A24)
@@ -793,7 +796,16 @@ private fun XrSettings(
         fontSize = 11.sp,
         modifier = Modifier.testTag("hud_head_tracking_status"),
     )
-    if (trackingStatus == HeadTrackingStatus.PERMISSION_DENIED || trackingStatus == HeadTrackingStatus.UNAVAILABLE) {
+    if (controls.tracking.permissionPermanentlyDenied) {
+        // The system will not show the permission dialog again: only app settings can grant it.
+        Text(stringResource(R.string.hud_head_tracking_settings_hint), color = Muted, fontSize = 10.sp)
+        OutlinedButton(
+            onClick = controls.tracking.openAppSettings,
+            modifier = Modifier.fillMaxWidth().testTag("hud_head_tracking_open_settings"),
+        ) {
+            Text(stringResource(R.string.hud_head_tracking_open_settings), color = Gold, fontSize = 11.sp)
+        }
+    } else if (trackingStatus == HeadTrackingStatus.PERMISSION_DENIED || trackingStatus == HeadTrackingStatus.UNAVAILABLE) {
         OutlinedButton(onClick = controls.tracking.retry, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.hud_head_tracking_retry), color = Gold, fontSize = 11.sp)
         }
@@ -1338,11 +1350,13 @@ private fun MiniMap(directionState: State<DirectionHud>, modifier: Modifier = Mo
     val rangeMeters = if (closeRange) 100 else 250
     val relative = relativeBearingDegrees(direction.degrees, direction.targetBearingDegrees)
     val frame = RoundedCornerShape(20.dp)
+    var mapSize by remember { mutableStateOf(IntSize.Zero) }
     Box(
         modifier = modifier
             .clip(frame)
             .background(Color(0x94101D19))
             .border(2.dp, Color.White.copy(alpha = 0.34f), frame)
+            .onSizeChanged { mapSize = it }
             .testTag("hud_minimap")
             .clickable { closeRange = !closeRange },
         contentAlignment = Alignment.Center,
@@ -1358,19 +1372,6 @@ private fun MiniMap(directionState: State<DirectionHud>, modifier: Modifier = Mo
                 drawLine(Muted.copy(alpha = alpha), Offset(x, 0f), Offset(x, size.height), 1f)
                 drawLine(Muted.copy(alpha = alpha), Offset(0f, y), Offset(size.width, y), 1f)
             }
-
-            val route = Path().apply {
-                moveTo(center.x, center.y + half * 0.46f)
-                cubicTo(
-                    center.x - half * 0.12f,
-                    center.y + half * 0.18f,
-                    center.x + half * 0.22f,
-                    center.y - half * 0.02f,
-                    center.x + half * 0.08f,
-                    center.y - half * 0.36f,
-                )
-            }
-            drawPath(route, Mint.copy(alpha = 0.55f), style = Stroke(4f, cap = StrokeCap.Round))
 
             val point = squareMiniMapMarker(
                 relativeDegrees = relative,
@@ -1393,9 +1394,21 @@ private fun MiniMap(directionState: State<DirectionHud>, modifier: Modifier = Mo
             }
             drawPath(player, Mint)
         }
+        // Heading-up map: the player arrow always points up, so "N" moves round the frame to
+        // where north is. Placement-phase offset: heading ticks do not recompose the label.
         Text(
             "N",
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .offset {
+                    val point = miniMapNorthPoint(
+                        headingDegrees = directionState.value.degrees,
+                        halfSize = minOf(mapSize.width, mapSize.height) / 2f,
+                        insetPx = 16.dp.toPx(),
+                    )
+                    IntOffset(point.x.roundToInt(), point.y.roundToInt())
+                }
+                .testTag("hud_minimap_north"),
             color = Color.White,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,

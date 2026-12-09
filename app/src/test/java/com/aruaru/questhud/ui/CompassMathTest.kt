@@ -50,4 +50,30 @@ class CompassMathTest {
         val corner = squareMiniMapMarker(45, distanceMeters = 200, rangeMeters = 250, halfSize = half, marginPx = margin)
         assertTrue(kotlin.math.hypot(corner.x, corner.y) > half * 0.8f)
     }
+
+    @Test
+    fun headingUpMiniMapPutsNorthWhereNorthIs() {
+        val half = 50f
+        val inset = 10f
+        fun north(heading: Int) = miniMapNorthPoint(heading, half, inset)
+        assertPoint(0f, -40f, north(0)) // facing north: N at the top
+        assertPoint(-40f, 0f, north(90)) // facing east: N on the left
+        assertPoint(0f, 40f, north(180)) // facing south: N at the bottom
+        assertPoint(40f, 0f, north(270)) // facing west: N on the right
+        assertPoint(-40f, -40f, north(45)) // facing north-east: top-left corner
+    }
+
+    @Test
+    fun squareEdgePointStaysOnTheInsetSquare() {
+        for (degrees in -180..180 step 7) {
+            val point = squareEdgePoint(degrees, halfSize = 50f, insetPx = 10f)
+            val edge = maxOf(kotlin.math.abs(point.x), kotlin.math.abs(point.y))
+            assertEquals(40f, edge, 1e-3f)
+        }
+    }
+
+    private fun assertPoint(x: Float, y: Float, actual: MiniMapPoint) {
+        assertEquals(x, actual.x, 1e-3f)
+        assertEquals(y, actual.y, 1e-3f)
+    }
 }

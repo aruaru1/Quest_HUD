@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -25,6 +26,7 @@ import kotlin.math.roundToInt
 class AndroidNavigationTracker(
     context: Context,
     private val onHeading: (Int) -> Unit,
+    private val onDeclination: (Double) -> Unit,
     private val onWaypoint: (label: String, bearingDegrees: Int, distanceMeters: Int, isDemo: Boolean) -> Unit,
     private val onHeadingUnavailable: () -> Unit,
     private val onLocationUnavailable: (UiText) -> Unit,
@@ -121,7 +123,10 @@ class AndroidNavigationTracker(
             else -> rotationMatrix
         }
         SensorManager.getOrientation(matrix, orientation)
-        val heading = normalizeDegrees(Math.toDegrees(orientation[0].toDouble()).roundToInt())
+        val azimuth = Math.toDegrees(orientation[0].toDouble())
+        // A non-finite sample is skipped; the last good heading stays on screen.
+        if (!azimuth.isFinite()) return
+        val heading = normalizeDegrees(azimuth.roundToInt())
         val previous = lastHeading
         if (previous == null || angularDistance(previous, heading) >= 1) {
             lastHeading = heading
@@ -134,6 +139,15 @@ class AndroidNavigationTracker(
     override fun onLocationChanged(location: Location) {
         val current = GeoPoint(location.latitude, location.longitude)
         currentPoint = current
+        // The rotation-vector sensor measures magnetic north; target bearings are true north.
+        runCatching {
+            GeomagneticField(
+                location.latitude.toFloat(),
+                location.longitude.toFloat(),
+                if (location.hasAltitude()) location.altitude.toFloat() else 0f,
+                System.currentTimeMillis(),
+            ).declination.toDouble()
+        }.getOrNull()?.takeIf { it.isFinite() }?.let(onDeclination)
         if (waypoint.point == null) {
             waypoint = waypoint.copy(
                 point = destinationPoint(

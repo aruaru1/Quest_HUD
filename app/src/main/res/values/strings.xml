@@ -32,6 +32,8 @@
     <string name="hud_head_tracking_denied">Off · permission was denied · compass uses the device sensor</string>
     <string name="hud_head_tracking_unavailable">Off · not available · compass uses the device sensor</string>
     <string name="hud_head_tracking_retry">Allow head tracking</string>
+    <string name="hud_head_tracking_open_settings">Open app settings</string>
+    <string name="hud_head_tracking_settings_hint">Head tracking is blocked. Turn it on in app settings › Permissions.</string>
     <string name="hud_recalibrate_north">Recalibrate north</string>
     <string name="hud_recalibrate_north_hint">Re-aligns the compass with the device\'s compass sensor.</string>
     <string name="hud_recalibrate_long_press_tip">Tip: long-press the compass bar to recalibrate north.</string>

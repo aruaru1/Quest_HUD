@@ -473,6 +473,48 @@ class QuestHudStoreTest {
         }
     }
 
+    @Test
+    fun headingTicksKeepLocationStatusMessages() {
+        val store = QuestHudStore(scope, FakeGateway())
+
+        store.locationPermissionDenied()
+        store.updateLiveHeading(90)
+        assertEquals(NavigationStatus.DENIED, store.state.value.navigationStatus)
+        assertEquals(UiText.of(R.string.nav_location_denied), store.state.value.navigationMessage)
+
+        store.locationPermissionRequested()
+        store.updateLiveHeading(91, fromHead = true)
+        assertEquals(UiText.of(R.string.nav_waiting_permission), store.state.value.navigationMessage)
+
+        store.targetResolutionStarted(taskIdentity("remote-task", "work"), "Station")
+        store.updateLiveHeading(92)
+        assertEquals(UiText.of(R.string.nav_resolving, "Station"), store.state.value.navigationMessage)
+
+        store.targetResolutionFailed(UiText.of(R.string.nav_location_unavailable))
+        store.updateLiveHeading(93)
+        assertEquals(UiText.of(R.string.nav_location_unavailable), store.state.value.navigationMessage)
+
+        store.headingUnavailable()
+        store.updateLiveHeading(94)
+        assertEquals(UiText.of(R.string.nav_heading_unavailable), store.state.value.navigationMessage)
+
+        store.locationWaitingForFix()
+        store.updateLiveHeading(95)
+        assertEquals(UiText.of(R.string.nav_live_waiting), store.state.value.navigationMessage)
+        assertEquals(95, store.state.value.direction.degrees)
+    }
+
+    @Test
+    fun headingTickInDemoShowsLiveDemoMessage() {
+        val store = QuestHudStore(scope, FakeGateway())
+        assertEquals(NavigationStatus.DEMO, store.state.value.navigationStatus)
+
+        store.updateLiveHeading(45)
+
+        assertEquals(UiText.of(R.string.nav_live_demo), store.state.value.navigationMessage)
+        assertTrue(store.state.value.direction.liveHeading)
+    }
+
     private fun task(id: String, listId: String) = Quest(
         id = id,
         title = id,

@@ -14,7 +14,8 @@ import kotlin.math.sqrt
  */
 fun headYawDegrees(x: Float, y: Float, z: Float, w: Float): Double? {
     val norm = sqrt(x * x + y * y + z * z + w * w)
-    if (norm < 1e-6f) return null
+    // NaN fails every comparison, so check finiteness explicitly: a bad pose must not reach roundToInt.
+    if (!norm.isFinite() || norm < 1e-6f) return null
     val qx = x / norm
     val qy = y / norm
     val qz = z / norm
@@ -22,7 +23,8 @@ fun headYawDegrees(x: Float, y: Float, z: Float, w: Float): Double? {
     // Forward = rotate (0, 0, −1). Clockwise yaw = atan2(forward.x, −forward.z).
     val forwardX = -2f * (qx * qz + qw * qy)
     val forwardMinusZ = 1f - 2f * (qx * qx + qy * qy)
-    if (sqrt(forwardX * forwardX + forwardMinusZ * forwardMinusZ) < MIN_HORIZONTAL_FORWARD) return null
+    val horizontal = sqrt(forwardX * forwardX + forwardMinusZ * forwardMinusZ)
+    if (!horizontal.isFinite() || horizontal < MIN_HORIZONTAL_FORWARD) return null
     return wrapDegrees(Math.toDegrees(atan2(forwardX.toDouble(), forwardMinusZ.toDouble())))
 }
 
@@ -36,6 +38,13 @@ fun wrapDegrees(degrees: Double): Double {
 fun northOffsetDegrees(sensorHeadingDegrees: Int, headYawDegrees: Double): Double =
     wrapDegrees(sensorHeadingDegrees - headYawDegrees)
 
+/**
+ * True-north heading from a magnetic one. [declinationDegrees] is east-positive, as
+ * android.hardware.GeomagneticField reports it: true = magnetic + declination.
+ */
+fun applyDeclination(magneticHeadingDegrees: Double, declinationDegrees: Double): Double =
+    wrapDegrees(magneticHeadingDegrees + declinationDegrees)
+
 /** Compass heading in whole degrees [0, 359] from the calibrated offset and head yaw. */
 fun headHeadingDegrees(northOffsetDegrees: Double, headYawDegrees: Double): Int =
     wrapDegrees(northOffsetDegrees + headYawDegrees).roundToInt() % 360
@@ -48,6 +57,10 @@ private const val MIN_HORIZONTAL_FORWARD = 0.05f
  * rotation-vector sensor may sit in a tethered compute unit that does not turn with the head,
  * so it is only used for that calibration and as a fallback when head pose is unavailable.
  *
+ * The offset is kept relative to magnetic north (what the sensor measures); [setDeclination]
+ * turns every published heading to true north, so it matches target bearings from GPS. A
+ * declination that arrives after calibration (location usually comes later) applies at once.
+ *
  * Not thread-safe: call from one thread (the main thread in the app).
  */
 class HeadingRouter(private val publish: (degrees: Int, fromHead: Boolean) -> Unit) {
@@ -56,6 +69,7 @@ class HeadingRouter(private val publish: (degrees: Int, fromHead: Boolean) -> Un
     private var lastSensorHeading: Int? = null
     private var lastHeadYaw: Double? = null
     private var lastPublished: Pair<Int, Boolean>? = null
+    private var declination = 0.0
 
     /** True while head yaw drives the compass. */
     var headActive: Boolean = false
@@ -68,15 +82,29 @@ class HeadingRouter(private val publish: (degrees: Int, fromHead: Boolean) -> Un
             // First sensor reading after head tracking started without one: align to north now.
             if (!calibratedFromSensor) lastHeadYaw?.let { calibrate(it) }
         } else {
-            emit(heading, fromHead = false)
+            emitSensor(heading)
         }
     }
 
     fun onHeadYaw(yawDegrees: Double) {
+        // Skip a non-finite sample and keep the last good heading and offset.
+        if (!yawDegrees.isFinite()) return
         headActive = true
         lastHeadYaw = yawDegrees
         if (northOffset == null || !calibratedFromSensor) calibrate(yawDegrees)
-        emit(headHeadingDegrees(northOffset ?: 0.0, yawDegrees), fromHead = true)
+        emitHead(yawDegrees)
+    }
+
+    /** Magnetic declination (east-positive) at the user's location; 0 until one is known. */
+    fun setDeclination(degrees: Double) {
+        if (!degrees.isFinite() || degrees == declination) return
+        declination = degrees
+        val yaw = lastHeadYaw
+        if (headActive && yaw != null) {
+            emitHead(yaw)
+        } else {
+            lastSensorHeading?.let(::emitSensor)
+        }
     }
 
     /** Head pose stopped (permission revoked, tracking lost, HUD left): fall back to the sensor. */
@@ -84,7 +112,7 @@ class HeadingRouter(private val publish: (degrees: Int, fromHead: Boolean) -> Un
         if (!headActive) return
         headActive = false
         lastHeadYaw = null
-        lastSensorHeading?.let { emit(it, fromHead = false) }
+        lastSensorHeading?.let(::emitSensor)
     }
 
     /** Re-aligns north from the latest sensor reading at the next (or current) head yaw. */
@@ -92,7 +120,7 @@ class HeadingRouter(private val publish: (degrees: Int, fromHead: Boolean) -> Un
         calibratedFromSensor = false
         lastHeadYaw?.let { yaw ->
             calibrate(yaw)
-            emit(headHeadingDegrees(northOffset ?: 0.0, yaw), fromHead = true)
+            emitHead(yaw)
         }
     }
 
@@ -105,6 +133,14 @@ class HeadingRouter(private val publish: (degrees: Int, fromHead: Boolean) -> Un
             // No sensor reading yet: the direction faced now reads as 0° until a sensor aligns it.
             northOffset = wrapDegrees(-yawDegrees)
         }
+    }
+
+    private fun emitHead(yawDegrees: Double) {
+        emit(headHeadingDegrees(northOffset ?: 0.0, yawDegrees + declination), fromHead = true)
+    }
+
+    private fun emitSensor(magneticDegrees: Int) {
+        emit(applyDeclination(magneticDegrees.toDouble(), declination).roundToInt() % 360, fromHead = false)
     }
 
     private fun emit(degrees: Int, fromHead: Boolean) {

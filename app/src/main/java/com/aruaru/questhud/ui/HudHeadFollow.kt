@@ -1,8 +1,13 @@
 package com.aruaru.questhud.ui
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -14,6 +19,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.xr.arcore.ArDevice
 import androidx.xr.arcore.TrackingState
 import androidx.xr.compose.platform.LocalSession
@@ -50,12 +57,17 @@ class HeadTrackingController internal constructor(
     val status: HeadTrackingStatus,
     val session: Session?,
     val retry: () -> Unit,
+    /** The system no longer shows the permission dialog; only app settings can grant it. */
+    val permissionPermanentlyDenied: Boolean = false,
+    val openAppSettings: () -> Unit = {},
 )
 
 /**
  * Enables head (device) tracking for the spatial HUD. The permission is requested once
  * automatically because both the compass heading and App follow need head pose; after a
- * denial the settings panel offers [HeadTrackingController.retry].
+ * denial the settings panel offers [HeadTrackingController.retry], or, once the system stops
+ * showing the dialog, [HeadTrackingController.openAppSettings]. The grant is re-read on every
+ * resume, so enabling it in Android settings takes effect when the user comes back.
  */
 @Composable
 fun rememberHeadTracking(): HeadTrackingController {
@@ -64,9 +76,18 @@ fun rememberHeadTracking(): HeadTrackingController {
     var permissionGranted by remember { mutableStateOf(hasHeadTrackingPermission(context)) }
     var permissionAsked by rememberSaveable { mutableStateOf(false) }
     var trackingResult by remember { mutableStateOf<Boolean?>(null) }
+    var permanentlyDenied by remember { mutableStateOf(false) }
+    val activity = remember(context) { context.findActivity() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionGranted = granted
         permissionAsked = true
+        permanentlyDenied = isPermanentlyDenied(activity, granted, asked = true)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        // Android settings can grant or revoke the permission without an activity result.
+        val granted = hasHeadTrackingPermission(context)
+        permissionGranted = granted
+        permanentlyDenied = isPermanentlyDenied(activity, granted, permissionAsked)
     }
     LaunchedEffect(session) {
         if (session != null && !permissionGranted && !permissionAsked) {
@@ -84,10 +105,39 @@ fun rememberHeadTracking(): HeadTrackingController {
         permissionGranted || !permissionAsked -> HeadTrackingStatus.PENDING
         else -> HeadTrackingStatus.PERMISSION_DENIED
     }
-    return HeadTrackingController(status, session) {
-        if (!permissionGranted) launcher.launch(HEAD_TRACKING_PERMISSION)
-        else if (session != null) trackingResult = enableDeviceTracking(session)
-    }
+    return HeadTrackingController(
+        status = status,
+        session = session,
+        retry = {
+            if (!permissionGranted) launcher.launch(HEAD_TRACKING_PERMISSION)
+            else if (session != null) trackingResult = enableDeviceTracking(session)
+        },
+        permissionPermanentlyDenied = status == HeadTrackingStatus.PERMISSION_DENIED && permanentlyDenied,
+        openAppSettings = { openAppDetailsSettings(context) },
+    )
+}
+
+/**
+ * After a denial, a false rationale means the system will not show the dialog again (it is also
+ * false before the first request, hence [asked]).
+ */
+private fun isPermanentlyDenied(activity: Activity?, granted: Boolean, asked: Boolean): Boolean =
+    asked && !granted && activity != null &&
+        !activity.shouldShowRequestPermissionRationale(HEAD_TRACKING_PERMISSION)
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private fun openAppDetailsSettings(context: Context) {
+    val intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null),
+    )
+    if (context.findActivity() == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
 }
 
 /**

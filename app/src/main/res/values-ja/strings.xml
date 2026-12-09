@@ -27,6 +27,8 @@
     <string name="hud_head_tracking_denied">オフ · 権限が拒否されました · コンパスはデバイスのセンサーを使用</string>
     <string name="hud_head_tracking_unavailable">オフ · 利用できません · コンパスはデバイスのセンサーを使用</string>
     <string name="hud_head_tracking_retry">ヘッドトラッキングを許可</string>
+    <string name="hud_head_tracking_open_settings">アプリ設定を開く</string>
+    <string name="hud_head_tracking_settings_hint">ヘッドトラッキングがブロックされています。アプリ設定 › 権限でオンにしてください。</string>
     <string name="hud_recalibrate_north">北を再調整</string>
     <string name="hud_recalibrate_north_hint">デバイスのコンパスセンサーで北を合わせ直します。</string>
     <string name="hud_recalibrate_long_press_tip">ヒント：コンパスバーを長押しすると北を再調整できます。</string>

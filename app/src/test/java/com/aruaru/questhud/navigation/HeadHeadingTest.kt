@@ -138,4 +138,67 @@ class HeadHeadingTest {
         assertFalse(router.headActive)
         assertEquals(listOf(40 to false, 40 to true, 60 to true, 40 to false, 41 to false), published)
     }
+
+    @Test
+    fun nonFiniteQuaternionHasNoYaw() {
+        assertNull(headYawDegrees(Float.NaN, 0f, 0f, 1f))
+        assertNull(headYawDegrees(0f, Float.NaN, 0f, Float.NaN))
+        assertNull(headYawDegrees(Float.POSITIVE_INFINITY, 0f, 0f, 1f))
+        assertNull(headYawDegrees(0f, Float.NEGATIVE_INFINITY, 0f, 1f))
+    }
+
+    @Test
+    fun routerSkipsNonFiniteYawAndKeepsLastGoodHeading() {
+        val published = mutableListOf<Pair<Int, Boolean>>()
+        val router = HeadingRouter { degrees, fromHead -> published += degrees to fromHead }
+        router.onSensorHeading(90)
+        router.onHeadYaw(0.0)
+        val before = published.toList()
+
+        router.onHeadYaw(Double.NaN)
+        router.onHeadYaw(Double.POSITIVE_INFINITY)
+        router.onHeadYaw(Double.NEGATIVE_INFINITY)
+
+        assertEquals(before, published)
+        router.onHeadYaw(10.0)
+        assertEquals(100 to true, published.last())
+    }
+
+    @Test
+    fun declinationTurnsMagneticHeadingToTrueNorth() {
+        // Seoul is about 8° west: magnetic north reads 352° true.
+        assertEquals(352.0, applyDeclination(0.0, -8.0), 1e-9)
+        assertEquals(7.5, applyDeclination(359.0, 8.5), 1e-9)
+        assertEquals(90.0, applyDeclination(90.0, 0.0), 1e-9)
+    }
+
+    @Test
+    fun declinationArrivingAfterCalibrationShiftsHeadHeadingWithoutRecalibrating() {
+        val published = mutableListOf<Pair<Int, Boolean>>()
+        val router = HeadingRouter { degrees, fromHead -> published += degrees to fromHead }
+        router.onSensorHeading(90)
+        router.onHeadYaw(0.0)
+        assertEquals(90 to true, published.last())
+
+        router.setDeclination(-8.0)
+        assertEquals(82 to true, published.last())
+
+        router.onHeadYaw(20.0)
+        assertEquals(102 to true, published.last())
+        // A later magnetic sensor reading must not re-add or drop the correction.
+        router.onSensorHeading(110)
+        router.onHeadYaw(20.0)
+        assertEquals(102 to true, published.last())
+    }
+
+    @Test
+    fun declinationAlsoCorrectsSensorFallback() {
+        val published = mutableListOf<Pair<Int, Boolean>>()
+        val router = HeadingRouter { degrees, fromHead -> published += degrees to fromHead }
+        router.setDeclination(-8.0)
+        router.onSensorHeading(4)
+        assertEquals(356 to false, published.last())
+        router.setDeclination(Double.NaN)
+        assertEquals(356 to false, published.last())
+    }
 }

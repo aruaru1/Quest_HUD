@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
         AndroidNavigationTracker(
             context = this,
             onHeading = headingRouter::onSensorHeading,
+            onDeclination = headingRouter::setDeclination,
             onWaypoint = store::updateLiveWaypoint,
             onHeadingUnavailable = store::headingUnavailable,
             onLocationUnavailable = store::locationUnavailable,

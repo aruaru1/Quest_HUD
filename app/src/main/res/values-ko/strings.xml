@@ -27,6 +27,8 @@
     <string name="hud_head_tracking_denied">꺼짐 · 권한이 거부됨 · 나침반은 기기 센서 사용</string>
     <string name="hud_head_tracking_unavailable">꺼짐 · 사용할 수 없음 · 나침반은 기기 센서 사용</string>
     <string name="hud_head_tracking_retry">머리 추적 허용</string>
+    <string name="hud_head_tracking_open_settings">앱 설정 열기</string>
+    <string name="hud_head_tracking_settings_hint">머리 추적 권한이 차단되었습니다. 앱 설정 › 권한에서 켜 주세요.</string>
     <string name="hud_recalibrate_north">북쪽 다시 맞추기</string>
     <string name="hud_recalibrate_north_hint">기기의 나침반 센서로 북쪽을 다시 맞춥니다.</string>
     <string name="hud_recalibrate_long_press_tip">팁: 나침반 막대를 길게 누르면 북쪽을 다시 맞춥니다.</string>

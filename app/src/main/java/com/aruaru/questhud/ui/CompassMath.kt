@@ -70,3 +70,20 @@ internal fun squareMiniMapMarker(
         (dy * reach).toFloat().coerceIn(-limit, limit),
     )
 }
+
+/**
+ * Where a direction [relativeDegrees] (0 = straight ahead/up, clockwise) meets a square minimap,
+ * [insetPx] inside its edge, as an offset from the centre (screen axes, +y down). The heading-up
+ * minimap uses it to place the "N" label where north actually is.
+ */
+internal fun squareEdgePoint(relativeDegrees: Int, halfSize: Float, insetPx: Float): MiniMapPoint {
+    val angle = Math.toRadians((relativeDegrees - 90).toDouble())
+    val dx = kotlin.math.cos(angle)
+    val dy = kotlin.math.sin(angle)
+    val reach = (halfSize - insetPx).coerceAtLeast(0f) / maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)).toFloat()
+    return MiniMapPoint((dx * reach).toFloat(), (dy * reach).toFloat())
+}
+
+/** Heading-up minimap: north sits at the bearing of 0° relative to where the user faces. */
+internal fun miniMapNorthPoint(headingDegrees: Int, halfSize: Float, insetPx: Float): MiniMapPoint =
+    squareEdgePoint(relativeBearingDegrees(headingDegrees, 0), halfSize, insetPx)

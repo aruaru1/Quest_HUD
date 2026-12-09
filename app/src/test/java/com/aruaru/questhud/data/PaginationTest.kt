@@ -1,6 +1,10 @@
 package com.aruaru.questhud.data
 
+import com.aruaru.questhud.model.Quest
+import com.aruaru.questhud.model.QuestSource
+import com.aruaru.questhud.model.organizeTaskHierarchy
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PaginationTest {
@@ -51,8 +55,8 @@ class PaginationTest {
     }
 
     @Test
-    fun roundRobinLimitSharesCapacityAcrossGroups() {
-        val result = roundRobinTake(
+    fun fairShareLimitSharesCapacityAcrossGroupsAndKeepsEachGroupTogether() {
+        val result = fairShareConcat(
             groups = listOf(
                 listOf("work-1", "work-2", "work-3"),
                 listOf("personal-1", "personal-2"),
@@ -62,8 +66,53 @@ class PaginationTest {
         )
 
         assertEquals(
-            listOf("work-1", "personal-1", "empty-later-1", "work-2", "personal-2"),
+            listOf("work-1", "work-2", "personal-1", "personal-2", "empty-later-1"),
             result,
         )
     }
+
+    @Test
+    fun allListsViewNeverNestsASubtaskUnderAnotherListsParent() {
+        val work = organizeTaskHierarchy(
+            listOf(task("work-parent", "work"), task("work-child", "work", parent = "work-parent")),
+        )
+        val home = organizeTaskHierarchy(
+            listOf(
+                task("home-parent", "home"),
+                task("home-child", "home", parent = "home-parent"),
+                task("home-grandchild", "home", parent = "home-child"),
+            ),
+        )
+
+        val merged = fairShareConcat(listOf(work, home), maxItems = 10)
+
+        assertEquals(
+            listOf("work-parent", "work-child", "home-parent", "home-child", "home-grandchild"),
+            merged.map(Quest::id),
+        )
+        assertSubtasksFollowParentsFromSameList(merged)
+        // Capacity cuts keep a prefix of each list, so no subtask loses its parent either.
+        assertSubtasksFollowParentsFromSameList(fairShareConcat(listOf(work, home), maxItems = 3))
+    }
+
+    private fun assertSubtasksFollowParentsFromSameList(quests: List<Quest>) {
+        quests.forEachIndexed { index, quest ->
+            if (quest.hierarchyDepth == 0) return@forEachIndexed
+            val parent = quests.subList(0, index).last { it.hierarchyDepth == quest.hierarchyDepth - 1 }
+            assertTrue(
+                "${quest.id} is shown under ${parent.id}",
+                parent.remoteListId == quest.remoteListId && parent.id == quest.remoteParentTaskId,
+            )
+        }
+    }
+
+    private fun task(id: String, listId: String, parent: String? = null) = Quest(
+        id = id,
+        title = id,
+        timeLabel = "Any time",
+        source = QuestSource.TASKS,
+        remoteListId = listId,
+        remoteListTitle = listId,
+        remoteParentTaskId = parent,
+    )
 }

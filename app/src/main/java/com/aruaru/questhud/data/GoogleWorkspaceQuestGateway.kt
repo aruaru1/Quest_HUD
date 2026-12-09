@@ -93,7 +93,7 @@ class GoogleWorkspaceQuestGateway : WorkspaceQuestGateway {
         val successfulLoads = listResults.mapNotNull { it.second.getOrNull() }
         val allTaskCount = successfulLoads.sumOf { it.quests.size }
         SourceLoad(
-            quests = roundRobinTake(successfulLoads.map(SourceLoad::quests), MAX_TASK_ITEMS),
+            quests = fairShareConcat(successfulLoads.map(SourceLoad::quests), MAX_TASK_ITEMS),
             truncated = taskLists.truncated ||
                 successfulLoads.any(SourceLoad::truncated) ||
                 allTaskCount > MAX_TASK_ITEMS,
@@ -318,24 +318,30 @@ internal fun <T> collectPaginatedItems(
     }
 }
 
-internal fun <T> roundRobinTake(groups: List<List<T>>, maxItems: Int): List<T> {
+/**
+ * Takes up to [maxItems] items, sharing capacity across groups round-robin (one item
+ * per group per round), but keeps each group contiguous and in its own order. Task lists are already in hierarchy order
+ * (parent before its subtasks), so a prefix of each list never puts a subtask under a parent
+ * from another list in the "all lists" view.
+ */
+internal fun <T> fairShareConcat(groups: List<List<T>>, maxItems: Int): List<T> {
     require(maxItems >= 0) { "maxItems must not be negative" }
-    if (maxItems == 0) return emptyList()
-
-    val result = ArrayList<T>(minOf(groups.sumOf { it.size }, maxItems))
+    val quotas = IntArray(groups.size)
+    var taken = 0
     var index = 0
-    while (result.size < maxItems) {
+    while (taken < maxItems) {
         var added = false
-        groups.forEach { group ->
-            if (index < group.size && result.size < maxItems) {
-                result += group[index]
+        groups.forEachIndexed { groupIndex, group ->
+            if (index < group.size && taken < maxItems) {
+                quotas[groupIndex] += 1
+                taken += 1
                 added = true
             }
         }
         if (!added) break
         index += 1
     }
-    return result
+    return groups.flatMapIndexed { groupIndex, group -> group.take(quotas[groupIndex]) }
 }
 
 internal fun calendarEpochDay(

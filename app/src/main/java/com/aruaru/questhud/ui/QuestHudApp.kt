@@ -1404,7 +1404,8 @@ private fun MiniMap(directionState: State<DirectionHud>, modifier: Modifier = Mo
                     val point = miniMapNorthPoint(
                         headingDegrees = directionState.value.degrees,
                         halfSize = minOf(mapSize.width, mapSize.height) / 2f,
-                        insetPx = 16.dp.toPx(),
+                        // Clears the range label at the bottom edge when facing south.
+                        insetPx = 23.dp.toPx(),
                     )
                     IntOffset(point.x.roundToInt(), point.y.roundToInt())
                 }

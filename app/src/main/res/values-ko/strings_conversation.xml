@@ -180,4 +180,6 @@
     <plurals name="conversation_reviewed_count">
         <item quantity="other">%d개 항목이 검토 완료되었습니다. 이 예제는 실제로 등록하지 않습니다.</item>
     </plurals>
+    <string name="conversation_edit_blank">공백이 아닌 내용을 입력해 주세요.</string>
+    <string name="conversation_edit_too_long">%1$d자 이내로 입력해 주세요.</string>
 </resources>

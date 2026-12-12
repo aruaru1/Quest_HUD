@@ -19,6 +19,54 @@ class CompassMathTest {
     }
 
     @Test
+    fun everyHeadingShowsAbsoluteTicksAndAllInRangeDirectionAndNumberLabels() {
+        val directions = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        for (heading in 0 until 360) {
+            val marks = compassMarks(heading, halfSpan = 60)
+            val visible = (-60..60).map { (heading + it + 360) % 360 }
+            assertEquals("Ticks at $heading", visible.filter { it % 10 == 0 },
+                marks.filter { it.hasTick }.map { it.bearing })
+            val expectedLabels = visible.mapNotNull { bearing ->
+                when {
+                    bearing % 45 == 0 -> directions[bearing / 45]
+                    bearing % 30 == 0 -> bearing.toString()
+                    else -> null
+                }
+            }
+            assertEquals("Labels at $heading", expectedLabels, marks.mapNotNull { it.label })
+            for (mark in marks) {
+                val relative = relativeBearingDegrees(heading, mark.bearing)
+                assertEquals(relative, mark.offsetDegrees)
+                assertEquals(0, compassTargetMarker(relative, 60).turnDirection)
+            }
+            for (width in listOf(120f, 204f, 320f, 800f)) {
+                val track = CompassTrack(width, 60)
+                assertEquals(width / 2f, track.x(0), 0.001f)
+                var right = 0f
+                for (mark in marks.filter { it.label != null }) {
+                    val x = track.x(mark.offsetDegrees)
+                    val marker = compassTargetMarker(relativeBearingDegrees(heading, mark.bearing), 60)
+                    assertEquals(track.x(marker.offsetDegrees), x, 0.001f)
+                    assertTrue("Overlap at $heading, width $width", x - track.labelWidth / 2f >= right)
+                    right = x + track.labelWidth / 2f
+                    assertTrue("Clipped at $heading, width $width", right <= width)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun northCrossesTheCenterContinuouslyAndAppearsOnce() {
+        val track = CompassTrack(316f, 60)
+        fun north(heading: Int) = compassMarks(heading, 60).single { it.bearing == 0 }
+        assertEquals(160f, track.x(north(359).offsetDegrees), 0.001f)
+        assertEquals(158f, track.x(north(0).offsetDegrees), 0.001f)
+        assertEquals(156f, track.x(north(1).offsetDegrees), 0.001f)
+        assertEquals(compassMarks(0, 60), compassMarks(360, 60))
+        assertEquals(compassMarks(359, 60), compassMarks(-1, 60))
+    }
+
+    @Test
     fun targetMarkerClampsToRibbonEdgesAndPreservesTurnDirection() {
         assertEquals(CompassTargetMarker(-60, -1), compassTargetMarker(-120, halfSpan = 60))
         assertEquals(CompassTargetMarker(60, 1), compassTargetMarker(95, halfSpan = 60))

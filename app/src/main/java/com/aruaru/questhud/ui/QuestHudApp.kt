@@ -53,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,6 +64,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
@@ -70,7 +72,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -96,6 +101,7 @@ import com.aruaru.questhud.model.QuestHudState
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.SyncStatus
 import com.aruaru.questhud.model.TaskListFilterOption
+import com.aruaru.questhud.model.TaskLoadStatus
 import com.aruaru.questhud.model.filterQuestsByTaskList
 import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.model.nextTaskListFilter
@@ -132,11 +138,9 @@ import androidx.compose.ui.res.stringArrayResource
 import com.aruaru.questhud.model.hudQuestSplit
 import com.aruaru.questhud.model.minutesUntilNextEvent
 import com.aruaru.questhud.model.nextScheduledEvent
-import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.io.File
-import java.time.LocalDate
+import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
 import com.aruaru.questhud.navigation.HeadingRouter
 import kotlinx.coroutines.flow.StateFlow
@@ -197,6 +201,10 @@ fun QuestHudApp(
     // On an XR device (session present) head tracking, the follow mode and north alignment
     // apply in both spaces: Home Space shows the flat HUD as a window, Full Space the panel.
     val xrSession = LocalSession.current
+    val xrDevice = remember(appContext) {
+        listOf("android.software.xr.immersive", "android.software.xr.api.spatial")
+            .any(appContext.packageManager::hasSystemFeature)
+    }
     val tracking = rememberHeadTracking()
     HeadYawEffect(
         tracking = tracking,
@@ -230,7 +238,7 @@ fun QuestHudApp(
                     workspace = sourceWorkspace,
                     coordinator = experienceCoordinator,
                     speechEnvironment = speechEnvironment,
-                    liveSpeechEnabled = !spatialContentEnabled,
+                    liveSpeechEnabled = liveSpeechAllowed(xrSession != null, xrDevice, spatialContentEnabled),
                     onClose = experienceCoordinator::closeConversation,
                 )
             } else {
@@ -396,10 +404,20 @@ private fun FlatQuestHud(
             selectedTaskListId = null
         }
     }
-    val split = hudQuestSplit(
-        filterQuestsByTaskList(state.quests, selectedTaskListId),
-        LocalDate.now().toEpochDay(),
-    )
+    // Keep the minute clock alive even when the schedule panel is hidden. Only that
+    // panel reads each tick. Grouping depends on the current local day and its zone.
+    val clock = produceState(ZonedDateTime.now()) {
+        while (true) {
+            delay(MILLIS_PER_MINUTE - System.currentTimeMillis() % MILLIS_PER_MINUTE)
+            value = ZonedDateTime.now()
+        }
+    }
+    val today by remember(clock) {
+        derivedStateOf(structuralEqualityPolicy()) { clock.value.toLocalDate().atStartOfDay(clock.value.zone) }
+    }
+    val split = remember(state.quests, selectedTaskListId, today) {
+        hudQuestSplit(filterQuestsByTaskList(state.quests, selectedTaskListId), today)
+    }
     var railExpanded by rememberSaveable { mutableStateOf(false) }
     var menuOpen by overlays.menuOpen
     var recalibratePromptOpen by overlays.recalibratePromptOpen
@@ -465,6 +483,7 @@ private fun FlatQuestHud(
                 if (!compactLayout || !menuOpen) QuestRail(
                     today = split.railToday,
                     next = split.railNext,
+                    taskStatus = state.taskStatusForList(selectedTaskListId),
                     onComplete = onComplete,
                     onNavigate = onNavigate,
                     activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
@@ -479,6 +498,7 @@ private fun FlatQuestHud(
                 )
                 if (!menuOpen && (!compactLayout || !railExpanded)) {
                     SchedulePanel(
+                        clockState = clock,
                         events = split.scheduleToday,
                         upcomingCount = split.upcomingCalendarCount,
                         activeNavigationQuestIdentity = state.activeNavigationQuestIdentity,
@@ -938,19 +958,16 @@ private fun SideChoice(
 
 @Composable
 private fun SchedulePanel(
+    clockState: State<ZonedDateTime>,
     events: List<Quest>,
     upcomingCount: Int,
     activeNavigationQuestIdentity: QuestIdentity?,
     onNavigate: (Quest) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val now by produceState(System.currentTimeMillis()) {
-        while (true) {
-            delay(MILLIS_PER_MINUTE - System.currentTimeMillis() % MILLIS_PER_MINUTE)
-            value = System.currentTimeMillis()
-        }
-    }
-    val clock = remember(now) { DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(now)) }
+    val current by clockState
+    val now = current.toInstant().toEpochMilli()
+    val clock = remember(current) { current.format(DateTimeFormatter.ofPattern("HH:mm")) }
     val nextEvent = nextScheduledEvent(events, now)
     val minutes = minutesUntilNextEvent(events, now)
     Column(
@@ -1234,48 +1251,48 @@ private fun CompassRibbon(
             )
         }
 
-        val tickStep = 10
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            for (offset in -COMPASS_HALF_SPAN..COMPASS_HALF_SPAN step tickStep) {
-                val bearing = normalizeDegrees(direction.degrees + offset)
-                val cardinal = compassLabel(bearing)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = cardinal ?: if (bearing % 30 == 0) bearing.toString() else "",
-                        color = if (offset == 0) Color.White else Muted,
-                        fontSize = if (cardinal != null) 14.sp else 10.sp,
-                        fontWeight = if (cardinal != null) FontWeight.Bold else FontWeight.Medium,
+        val track = CompassTrack(maxWidth.value, COMPASS_HALF_SPAN)
+        val measurer = rememberTextMeasurer()
+        val marks = remember(direction.degrees) { compassMarks(direction.degrees, COMPASS_HALF_SPAN) }
+        Canvas(Modifier.fillMaxWidth().offset(y = 30.dp).height(28.dp)) {
+            val labelHeight = 17.dp.toPx()
+            for (mark in marks) {
+                val x = track.x(mark.offsetDegrees).dp.toPx()
+                val color = if (mark.offsetDegrees == 0) Color.White else Muted
+                if (mark.hasTick) {
+                    val height = if (mark.label != null) 9.dp else 5.dp
+                    drawLine(
+                        color, Offset(x, size.height - height.toPx()), Offset(x, size.height),
+                        strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round,
                     )
-                    Spacer(Modifier.height(2.dp))
-                    Canvas(Modifier.width(2.dp).height(if (bearing % 30 == 0) 16.dp else 9.dp)) {
-                        drawLine(
-                            color = if (offset == 0) Color.White else Muted.copy(alpha = 0.8f),
-                            start = Offset(size.width / 2f, 0f),
-                            end = Offset(size.width / 2f, size.height),
-                            strokeWidth = size.width,
-                            cap = StrokeCap.Round,
-                        )
-                    }
                 }
+                val label = mark.label ?: continue
+                val cardinal = compassLabel(mark.bearing) != null
+                val layout = measurer.measure(label, style = TextStyle(
+                    fontSize = if (cardinal) 14.sp else 10.sp,
+                    fontWeight = if (cardinal) FontWeight.Bold else FontWeight.Medium,
+                ))
+                val fit = minOf(1f, track.labelWidth.dp.toPx() / layout.size.width, labelHeight / layout.size.height)
+                withTransform({
+                    translate(x - layout.size.width * fit / 2f, (labelHeight - layout.size.height * fit) / 2f)
+                    scale(fit, fit, pivot = Offset.Zero)
+                }) { drawText(layout, color = color) }
             }
         }
 
-        Canvas(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).width(24.dp).height(30.dp)) {
+        Canvas(Modifier.align(Alignment.TopCenter).padding(top = 17.dp).width(24.dp).height(11.dp)) {
             drawLine(Gold, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), 4f)
             drawCircle(Gold, 5f, Offset(size.width / 2f, size.height))
         }
 
         val relative = relativeBearingDegrees(direction.degrees, direction.targetBearingDegrees)
         val marker = compassTargetMarker(relative, COMPASS_HALF_SPAN)
-        val markerFraction = (marker.offsetDegrees + COMPASS_HALF_SPAN).toFloat() / (COMPASS_HALF_SPAN * 2f)
-        val markerWidth = 76.dp
-        val markerX = (maxWidth - markerWidth) * markerFraction
+        val markerCenter = track.x(marker.offsetDegrees).dp
+        val markerWidth = minOf(76.dp, maxWidth)
+        // Only the distance caption shifts inward on a narrow ribbon. The point stays on its bearing.
+        val markerX = (markerCenter - markerWidth / 2).coerceIn(0.dp, maxWidth - markerWidth)
         Column(
-            modifier = Modifier.offset(x = markerX, y = 2.dp).width(markerWidth),
+            modifier = Modifier.offset(x = markerX).width(markerWidth),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
@@ -1286,9 +1303,12 @@ private fun CompassRibbon(
                 },
                 color = Gold,
                 fontSize = 12.sp,
+                lineHeight = 15.sp,
+                maxLines = 1,
+                modifier = Modifier.height(16.dp),
                 fontWeight = FontWeight.Bold,
             )
-            Canvas(Modifier.size(18.dp)) {
+            Canvas(Modifier.offset(x = markerCenter - markerX - markerWidth / 2).size(14.dp)) {
                 if (marker.turnDirection == 0) {
                     val c = center
                     val r = size.minDimension * 0.32f
@@ -1310,36 +1330,42 @@ private fun CompassRibbon(
             }
         }
 
-        Text(
-            text = "${direction.heading}  ${normalizeDegrees(direction.degrees)}°",
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = localizedDestination(direction.destination).uppercase(),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 4.dp).width(180.dp),
-            color = Gold,
-            fontSize = 10.sp,
-            letterSpacing = 1.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-        )
-        Text(
-            text = stringResource(
-                when {
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(19.dp).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = stringResource(when {
                     direction.headTracked -> R.string.compass_head_tracked
                     direction.liveHeading -> R.string.compass_live_sensor
                     else -> R.string.compass_demo_heading
-                },
-            ),
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 4.dp),
-            color = if (direction.liveHeading) Mint else Muted,
-            fontSize = 9.sp,
-            letterSpacing = 1.1.sp,
-        )
+                }),
+                modifier = Modifier.weight(1f),
+                color = if (direction.liveHeading) Mint else Muted,
+                fontSize = 9.sp,
+                letterSpacing = 1.1.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${direction.heading}  ${normalizeDegrees(direction.degrees)}°",
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            Text(
+                text = localizedDestination(direction.destination).uppercase(),
+                modifier = Modifier.weight(1f),
+                color = Gold,
+                fontSize = 10.sp,
+                letterSpacing = 1.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+            )
+        }
     }
 }
 
@@ -1428,6 +1454,7 @@ private fun MiniMap(directionState: State<DirectionHud>, modifier: Modifier = Mo
 private fun QuestRail(
     today: List<Quest>,
     next: List<Quest>,
+    taskStatus: TaskLoadStatus,
     onComplete: (QuestIdentity) -> Unit,
     onNavigate: (Quest) -> Unit,
     activeNavigationQuestIdentity: QuestIdentity?,
@@ -1443,6 +1470,12 @@ private fun QuestRail(
     val toggleDescription = stringResource(if (expanded) R.string.hud_rail_collapse else R.string.hud_rail_expand)
     val todayLabel = stringResource(R.string.hud_rail_today)
     val nextLabel = stringResource(R.string.hud_rail_next)
+    val emptyLabel = stringResource(when (taskStatus) {
+        TaskLoadStatus.LOADING -> R.string.hud_rail_tasks_loading
+        TaskLoadStatus.UNAVAILABLE -> R.string.hud_rail_tasks_unavailable
+        TaskLoadStatus.LIMITED -> R.string.hud_rail_tasks_limited
+        TaskLoadStatus.AVAILABLE -> R.string.hud_rail_all_clear
+    })
     Column(
         modifier = modifier
             .background(panelColor, RoundedCornerShape(18.dp))
@@ -1514,7 +1547,7 @@ private fun QuestRail(
                     RailSectionHeader(label, quests.size)
                     if (quests.isEmpty()) {
                         Text(
-                            stringResource(R.string.hud_rail_all_clear),
+                            emptyLabel,
                             color = Muted,
                             fontSize = 11.sp,
                             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
@@ -1542,7 +1575,7 @@ private fun QuestRail(
             }
         } else if (today.isEmpty() && next.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.hud_rail_all_clear), color = Muted)
+                Text(emptyLabel, color = Muted)
             }
         } else {
             val preview = (today.map { todayLabel to it } + next.map { nextLabel to it }).take(3)

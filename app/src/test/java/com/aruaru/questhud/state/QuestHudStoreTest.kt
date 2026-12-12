@@ -9,6 +9,7 @@ import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.NavigationStatus
 import com.aruaru.questhud.model.SyncStatus
 import com.aruaru.questhud.model.TaskListFilterOption
+import com.aruaru.questhud.model.TaskLoadStatus
 import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.ui.UiText
 import java.io.IOException
@@ -39,6 +40,48 @@ class QuestHudStoreTest {
         assertEquals(false, completed.completionPending)
         assertNull(completed.completionError)
         assertEquals(quest.id, store.state.value.rewardQuest?.id)
+    }
+
+    @Test
+    fun sampleTasksStayLocalDuringAndAfterFailedFirstFetch() {
+        val fetch = CompletableDeferred<WorkspaceQuestSyncResult>()
+        val gateway = FakeGateway(fetch = fetch)
+        val store = QuestHudStore(scope, gateway)
+        val samples = store.state.value.quests.filter { it.source == QuestSource.TASKS }
+        store.sync("token")
+        assertEquals(TaskLoadStatus.LOADING, store.state.value.taskStatusForList(null))
+        store.complete(samples.first().identity)
+        assertTrue(store.state.value.quests.first { it.identity == samples.first().identity }.completed)
+        fetch.completeExceptionally(IOException("offline"))
+        store.complete(samples.last().identity)
+        assertTrue(store.state.value.quests.first { it.identity == samples.last().identity }.completed)
+        assertEquals(samples.last().identity, store.state.value.rewardQuest?.identity)
+        assertEquals(0, gateway.completionAttempts)
+        assertEquals(TaskLoadStatus.UNAVAILABLE, store.state.value.taskStatusForList(null))
+    }
+
+    @Test
+    fun taskAvailabilityReflectsTheSelectedListAndIgnoresCalendarProblems() {
+        val gateway = FakeGateway(WorkspaceQuestSyncResult(emptyList(), failedTaskListIds = setOf("work")))
+        val store = QuestHudStore(scope, gateway)
+        store.sync("token")
+        assertEquals(TaskLoadStatus.UNAVAILABLE, store.state.value.taskStatusForList(null))
+        assertEquals(TaskLoadStatus.UNAVAILABLE, store.state.value.taskStatusForList("work"))
+        assertEquals(TaskLoadStatus.AVAILABLE, store.state.value.taskStatusForList("home"))
+
+        gateway.result = WorkspaceQuestSyncResult(emptyList(), failedSources = setOf(QuestSource.TASKS))
+        store.sync("token")
+        assertEquals(TaskLoadStatus.UNAVAILABLE, store.state.value.taskStatusForList("home"))
+        gateway.result = WorkspaceQuestSyncResult(emptyList(), truncatedSources = setOf(QuestSource.TASKS))
+        store.sync("token")
+        assertEquals(TaskLoadStatus.LIMITED, store.state.value.taskStatusForList(null))
+        assertEquals(TaskLoadStatus.LIMITED, store.state.value.taskStatusForList("work"))
+        gateway.result = WorkspaceQuestSyncResult(emptyList(), failedSources = setOf(QuestSource.CALENDAR))
+        store.sync("token")
+        assertEquals(TaskLoadStatus.AVAILABLE, store.state.value.taskStatusForList(null))
+        gateway.result = WorkspaceQuestSyncResult(emptyList(), truncatedSources = setOf(QuestSource.CALENDAR))
+        store.sync("token")
+        assertEquals(TaskLoadStatus.AVAILABLE, store.state.value.taskStatusForList("work"))
     }
 
     @Test
@@ -142,6 +185,80 @@ class QuestHudStoreTest {
         assertTrue(questsByList.getValue("personal").completed)
         assertEquals("personal", store.state.value.rewardQuest?.remoteListId)
         assertEquals("personal", gateway.completedQuest?.remoteListId)
+    }
+
+    @Test
+    fun freshSyncShowsReopenedTaskAndForgetsEarlierCompletion() {
+        val task = task("reopened", "work")
+        val gateway = FakeGateway(WorkspaceQuestSyncResult(listOf(task)))
+        val store = QuestHudStore(scope, gateway)
+        store.sync("token")
+        store.complete(task.identity)
+        assertTrue(store.state.value.quests.single().completed)
+
+        gateway.result = WorkspaceQuestSyncResult(listOf(task.copy(title = "Open again")),
+            failedTaskListIds = setOf("home"))
+        store.sync("token")
+        assertEquals(task.copy(title = "Open again"), store.state.value.quests.single())
+        gateway.result = WorkspaceQuestSyncResult(emptyList(), truncatedSources = setOf(QuestSource.TASKS))
+        store.sync("token")
+        assertTrue(store.state.value.quests.isEmpty())
+    }
+
+    @Test
+    fun freshReadClearsOnlyFailuresFromSuccessfulListsEvenForMissingTasks() {
+        val work = task("shared", "work")
+        val home = task("shared", "home")
+        val gateway = FakeGateway(WorkspaceQuestSyncResult(listOf(work, home)))
+        val store = QuestHudStore(scope, gateway)
+        store.sync("token")
+        for (item in listOf(work, home)) {
+            gateway.completion = CompletableDeferred<Unit>().also {
+                it.completeExceptionally(IOException("Failed ${item.remoteListId}"))
+            }
+            store.complete(item.identity)
+        }
+        gateway.result = WorkspaceQuestSyncResult(listOf(home), failedTaskListIds = setOf("work"))
+        store.sync("token")
+        assertEquals(home, store.state.value.quests.first { it.identity == home.identity })
+        assertEquals("Failed work", store.state.value.quests.first { it.identity == work.identity }.completionError)
+        assertEquals(SyncStatus.ERROR, store.state.value.syncStatus)
+        assertEquals(UiText.Raw("Failed work"), store.state.value.syncMessage)
+
+        gateway.result = WorkspaceQuestSyncResult(emptyList())
+        store.sync("token")
+        assertTrue(store.state.value.quests.isEmpty())
+        assertEquals(SyncStatus.CONNECTED, store.state.value.syncStatus)
+        assertEquals(UiText.of(R.string.sync_connected_empty), store.state.value.syncMessage)
+    }
+
+    @Test
+    fun failedAndLimitedReadsKeepCompletedAndFailedOverlaysUntilFreshSuccess() {
+        val done = task("done", "work")
+        val failed = task("failed", "work")
+        val tasks = listOf(done, failed)
+        val gateway = FakeGateway(WorkspaceQuestSyncResult(tasks))
+        val store = QuestHudStore(scope, gateway)
+        store.sync("token")
+        store.complete(done.identity)
+        gateway.completion = CompletableDeferred<Unit>().also { it.completeExceptionally(IOException("retry")) }
+        store.complete(failed.identity)
+        for (partial in listOf(
+            WorkspaceQuestSyncResult(emptyList(), failedSources = setOf(QuestSource.TASKS)),
+            WorkspaceQuestSyncResult(emptyList(), failedTaskListIds = setOf("work")),
+            WorkspaceQuestSyncResult(tasks, truncatedSources = setOf(QuestSource.TASKS)),
+            WorkspaceQuestSyncResult(emptyList(), truncatedSources = setOf(QuestSource.TASKS)),
+        )) {
+            gateway.result = partial
+            store.sync("token")
+            assertTrue(store.state.value.quests.single { it.identity == done.identity }.completed)
+            assertEquals("retry", store.state.value.quests.single { it.identity == failed.identity }.completionError)
+            assertEquals(SyncStatus.ERROR, store.state.value.syncStatus)
+        }
+        gateway.result = WorkspaceQuestSyncResult(tasks, failedSources = setOf(QuestSource.CALENDAR))
+        store.sync("token")
+        assertEquals(tasks, store.state.value.quests)
+        assertEquals(SyncStatus.PARTIAL, store.state.value.syncStatus)
     }
 
     @Test

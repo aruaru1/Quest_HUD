@@ -209,4 +209,7 @@
     <string name="demo_quest_8">착용감 메모 남기기</string>
     <string name="demo_list_work">업무</string>
     <string name="demo_list_personal">개인</string>
+    <string name="hud_rail_tasks_unavailable">할 일을 불러오지 못했어요</string>
+    <string name="hud_rail_tasks_limited">할 일을 일부만 불러왔어요</string>
+    <string name="hud_rail_tasks_loading">할 일을 확인 중이에요</string>
 </resources>

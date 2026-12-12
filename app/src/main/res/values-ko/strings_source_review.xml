@@ -97,4 +97,7 @@
     <string name="source_review_error_commit_unknown">저장 결과를 확인하지 못했습니다. 덮어쓰지 않고 차단했습니다. 기기 저장 다시 불러오기를 선택하세요.</string>
     <string name="source_review_error_write_failed">기기에 저장하지 못했습니다. 저장된 이전 내용은 유지됩니다. 공간을 확인한 뒤 다시 시도하세요.</string>
     <string name="source_review_error_published_locked">등록한 검토는 수정할 수 없습니다. 새 입력을 시작하세요.</string>
+    <string name="source_review_replace_draft_title">글 초안을 이 대화로 교체할까요?</string>
+    <string name="source_review_replace_draft_text">교체하면 입력한 글이 삭제됩니다. 취소하면 초안과 대화가 모두 유지됩니다.</string>
+    <string name="source_review_replace_draft_confirm">초안 교체</string>
 </resources>

@@ -2,10 +2,12 @@ package com.aruaru.questhud.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,6 +24,7 @@ import com.aruaru.questhud.conversation.ConversationModeCoordinator
 import com.aruaru.questhud.conversation.ConversationSpeechEnvironment
 import com.aruaru.questhud.conversation.ProcessingLocation
 import com.aruaru.questhud.conversation.RecognitionCapability
+import com.aruaru.questhud.conversation.SourceReviewWorkspace
 import com.aruaru.questhud.conversation.SpeechRecognitionRequest
 import com.aruaru.questhud.conversation.SpeechRecognizerPort
 import com.aruaru.questhud.conversation.TranscriptEvent
@@ -38,6 +41,10 @@ class ConversationLiveSpeechInstrumentedTest {
     private lateinit var recognizer: FakeSpeechRecognizer
     private var permissionGranted = false
     private var permissionRequests = 0
+    private val liveEnabled = mutableStateOf(true)
+    private val sourceWorkspace = mutableStateOf<SourceReviewWorkspace?>(null)
+    private var deferPermission = false
+    private var pendingPermission: ((Boolean) -> Unit)? = null
     private var grantPermissionRequest = true
     private var showPermissionRationale = false
     private var settingsOpens = 0
@@ -66,8 +73,12 @@ class ConversationLiveSpeechInstrumentedTest {
             isMicrophonePermissionGranted = { permissionGranted },
             requestMicrophonePermission = { callback ->
                 permissionRequests += 1
-                permissionGranted = grantPermissionRequest
-                callback(grantPermissionRequest)
+                if (deferPermission) {
+                    pendingPermission = callback
+                } else {
+                    permissionGranted = grantPermissionRequest
+                    callback(grantPermissionRequest)
+                }
             },
             shouldShowMicrophoneRationale = { showPermissionRationale },
             openAppSettings = { settingsOpens += 1 },
@@ -75,14 +86,72 @@ class ConversationLiveSpeechInstrumentedTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides host) {
                 MaterialTheme {
-                    ConversationExperience(
-                        lifecycleCoordinator = coordinator,
-                        speechEnvironment = environment,
-                        liveSpeechEnabled = true,
-                        onClose = coordinator::closeConversation,
-                    )
+                    val workspace = sourceWorkspace.value
+                    if (workspace == null) {
+                        ConversationExperience(
+                            lifecycleCoordinator = coordinator,
+                            speechEnvironment = environment,
+                            liveSpeechEnabled = liveEnabled.value,
+                            onClose = coordinator::closeConversation,
+                        )
+                    } else {
+                        SourceReviewExperience(workspace, coordinator, environment, liveEnabled.value,
+                            onClose = coordinator::closeConversation)
+                    }
                 }
             }
+        }
+    }
+
+    @Test
+    fun cancellingDraftReplacementKeepsTheDraftAndTheCompletedTranscript() {
+        val workspace = SourceReviewWorkspace { _, _ -> 0 }
+        composeRule.runOnIdle {
+            workspace.input("existing draft")
+            sourceWorkspace.value = workspace
+        }
+        val open = string(R.string.source_review_open_capture)
+        composeRule.onNodeWithTag("source_content").performScrollToNode(hasText(open))
+        composeRule.onNodeWithText(open).performClick()
+        startLiveCapture()
+        composeRule.runOnIdle {
+            val now = System.currentTimeMillis() + 1_000L
+            recognizer.emit(TranscriptEvent.Final("確認します", now, now + 100L))
+        }
+        clickLiveControl("live_finish")
+        composeRule.onAllNodesWithText(string(R.string.conversation_stop_input))[1].performClick()
+        clickLiveControl("live_source_review")
+        composeRule.onNodeWithText(string(R.string.source_review_cancel)).performClick()
+        composeRule.runOnIdle {
+            assertEquals("existing draft", workspace.state.value.input)
+            assertEquals(null, workspace.state.value.session)
+        }
+        composeRule.onNodeWithTag("live_conversation_content").performScrollToNode(hasText("確認します"))
+        composeRule.onNodeWithText("確認します").assertIsDisplayed()
+        clickLiveControl("live_source_review")
+        composeRule.onNodeWithText(string(R.string.source_review_replace_draft_confirm)).performClick()
+        composeRule.runOnIdle {
+            assertEquals("", workspace.state.value.input)
+            assertEquals("確認します", workspace.state.value.session?.utterances?.single()?.transcript)
+        }
+    }
+
+    @Test
+    fun disablingLiveSpeechInvalidatesTheSelectionAndOutstandingPermission() {
+        composeRule.runOnIdle { deferPermission = true }
+        selectLiveInput()
+        composeRule.onNodeWithTag("start_conversation").performClick()
+        composeRule.runOnIdle { liveEnabled.value = false }
+        composeRule.runOnIdle {
+            permissionGranted = true
+            requireNotNull(pendingPermission).invoke(true)
+        }
+        composeRule.onNodeWithTag("conversation_content").performScrollToNode(hasTestTag("start_conversation"))
+        composeRule.onNodeWithText(string(R.string.conversation_start_scripted)).assertIsDisplayed()
+        composeRule.onNodeWithTag("start_conversation").performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, permissionRequests)
+            assertEquals(0, recognizer.startCount)
         }
     }
 

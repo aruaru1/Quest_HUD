@@ -210,7 +210,7 @@ Decision:
 - Request `RECORD_AUDIO` only after the user chooses live capture and presses the start control. Show a textual `MIC ON`/`MIC OFF` state at all times.
 - Treat pause, Conversation exit, and Activity host stop as immediate cancellation boundaries. Invalidate late callbacks and release the recognizer on close.
 - Keep live capture source-only until a truthful translation and post-processing provider exists. It must not reuse scripted translations or generate review results from raw speech capture.
-- Keep live microphone capture disabled from the XR path until this 2D implementation passes normal physical Android-device validation.
+- Keep live microphone capture disabled in XR Home Space and Full Space, including restored input modes and late permission grants, until normal physical Android-device validation passes.
 
 Reason:
 
@@ -228,6 +228,7 @@ Decision:
 - Decode the installed skin off the UI thread at a display-sized sample, and use a monotonic revision/mutation identity so same-path replacement, reset, and overlapping imports cannot publish stale UI state.
 - Treat Calendar target resolution as latest-request-wins. Cancelling navigation, selecting another target, or stopping the Activity invalidates pending resolution before it can update the active waypoint.
 - Treat a Google Tasks completion as pending until the remote API confirms it. Identify remote items by source, list, and item ID; merge completion overlays across overlapping syncs so a stale read cannot revive a completed item or erase a retryable failure. On failure keep the quest incomplete and do not show a completion reward.
+- Complete samples locally. A complete read of the affected list started after a completion or failure supersedes that result. Failed or limited reads preserve it and cannot establish an empty rail.
 
 Reason:
 
@@ -237,6 +238,8 @@ Document providers, geocoders, and network writes complete outside the initiatin
 ## D-014 — User-authorized device-local source and Quest persistence
 
 Status: accepted — 2026-10-22
+
+Transferring a transcript requires explicit confirmation to replace a nonblank draft, including pending input. Cancelling leaves the draft and transcript intact.
 
 The user explicitly replaces the reconstruction MVP's ephemeral source/Quest policy. Keep the current draft or source review, candidate decisions, publication lock, user-created local Quests and completion state after full app exit. Replacing the current source is an explicit destructive action; previous local Quests remain. A separate confirmed action deletes all locally stored source and Quests.
 

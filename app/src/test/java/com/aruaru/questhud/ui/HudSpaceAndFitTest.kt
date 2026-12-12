@@ -6,6 +6,15 @@ import org.junit.Test
 
 class HudSpaceAndFitTest {
     @Test
+    fun onlyOrdinaryAndroidAllowsLiveSpeech() {
+        assertEquals(true, liveSpeechAllowed(hasSession = false, xrDevice = false, spatialContentEnabled = false))
+        assertEquals(false, liveSpeechAllowed(hasSession = true, xrDevice = false, spatialContentEnabled = false))
+        assertEquals(false, liveSpeechAllowed(hasSession = false, xrDevice = true, spatialContentEnabled = false))
+        assertEquals(false, liveSpeechAllowed(hasSession = true, xrDevice = true, spatialContentEnabled = true))
+        assertEquals(false, liveSpeechAllowed(hasSession = false, xrDevice = false, spatialContentEnabled = true))
+    }
+
+    @Test
     fun deviceLockRunsInHomeSpaceAndAppFollowInFullSpace() {
         assertEquals(XrSpaceRequest.HOME_SPACE, xrSpaceRequestFor(HudFollowMode.DEVICE_LOCK, inFullSpace = true))
         assertNull(xrSpaceRequestFor(HudFollowMode.DEVICE_LOCK, inFullSpace = false))

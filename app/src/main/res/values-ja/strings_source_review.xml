@@ -97,4 +97,7 @@
     <string name="source_review_error_commit_unknown">保存結果を確認できませんでした。上書きを防ぐため保存を停止しました。「保存データを再読み込み」を選んでください。</string>
     <string name="source_review_error_write_failed">端末に保存できませんでした。以前に保存した内容は保持されます。空き容量を確認してから再試行してください。</string>
     <string name="source_review_error_published_locked">追加したレビューは編集できません。新しい入力を始めてください。</string>
+    <string name="source_review_replace_draft_title">下書きをこの会話に置き換えますか？</string>
+    <string name="source_review_replace_draft_text">置き換えると入力した文章は削除されます。キャンセルすると下書きと会話の両方が残ります。</string>
+    <string name="source_review_replace_draft_confirm">下書きを置き換える</string>
 </resources>

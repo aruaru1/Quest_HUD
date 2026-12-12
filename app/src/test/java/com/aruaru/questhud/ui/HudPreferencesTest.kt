@@ -43,10 +43,15 @@ class HudPreferencesTest {
     }
 
     @Test
-    fun followModeDefaultsToDeviceLockAndRestoresKnownValues() {
-        assertEquals(HudFollowMode.DEVICE_LOCK, HudSettings().followMode)
-        assertEquals(HudFollowMode.DEVICE_LOCK, decodeHudSettings(null, null, null, followMode = null).followMode)
-        assertEquals(HudFollowMode.DEVICE_LOCK, decodeHudSettings(null, null, null, followMode = "SPIN").followMode)
-        assertEquals(HudFollowMode.APP_FOLLOW, decodeHudSettings(null, null, null, followMode = "APP_FOLLOW").followMode)
+    fun followModeDefaultsToViewLockAndRestoresKnownValues() {
+        assertEquals(HudFollowMode.APP_FOLLOW, HudSettings().followMode)
+        assertEquals(HudFollowMode.APP_FOLLOW, decodeHudSettings(null, null, null, followMode = null).followMode)
+        assertEquals(HudFollowMode.APP_FOLLOW, decodeHudSettings(null, null, null, followMode = "SPIN").followMode)
+        assertEquals(HudFollowMode.DEVICE_LOCK, decodeHudSettings(null, null, null, followMode = "DEVICE_LOCK").followMode)
+        assertEquals(HudFollowMode.APP_FOLLOW, savedFollowMode(HudFollowMode.APP_FOLLOW_PREDICT))
+        assertEquals(HudFollowMode.APP_FOLLOW, savedFollowMode(HudFollowMode.APP_FOLLOW_PREDICT_MORE))
+        assertEquals(HudFollowMode.APP_FOLLOW_SMOOTH, savedFollowMode(HudFollowMode.APP_FOLLOW_SMOOTH))
+        assertEquals(false, decodeHudSettings(null, null, null).holdCompassWhileTurning)
+        assertEquals(true, decodeHudSettings(null, null, null, holdCompassWhileTurning = true).holdCompassWhileTurning)
     }
 }

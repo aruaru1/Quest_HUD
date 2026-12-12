@@ -9,12 +9,23 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class HudSide { LEFT, RIGHT }
 
 /**
- * How the spatial HUD stays in view.
+ * How the spatial HUD stays in view. A HUD fixed in the room misses the point of the app, so
+ * [APP_FOLLOW] is the default.
  * [DEVICE_LOCK]: the app does not move the HUD; the system's Follow mode (header bar app icon,
  * Home Space only) can hold it to the view without app-side lag.
- * [APP_FOLLOW]: the app re-positions the HUD from the head pose (smoothed, some lag).
+ * [APP_FOLLOW]: the app puts the HUD on the latest head pose every frame, without easing.
+ * [APP_FOLLOW_SMOOTH]: the same, eased, so it trails a little but hides small head movements.
+ * [APP_FOLLOW_PREDICT], [APP_FOLLOW_PREDICT_MORE]: the app makes up for the age of the head pose
+ * (see [HeadPosePredictor]) and aims [predictionLeadMillis] further ahead for the display delay.
+ * The right lead is not known for XREAL Aura, so both are there to compare on the glasses.
  */
-enum class HudFollowMode { DEVICE_LOCK, APP_FOLLOW }
+enum class HudFollowMode(val predictionLeadMillis: Int? = null) {
+    DEVICE_LOCK,
+    APP_FOLLOW,
+    APP_FOLLOW_SMOOTH,
+    APP_FOLLOW_PREDICT(predictionLeadMillis = 10),
+    APP_FOLLOW_PREDICT_MORE(predictionLeadMillis = 30),
+}
 
 /**
  * Display-only HUD preferences. Scale is stored in tenths so that repeated −/+ steps never
@@ -24,7 +35,9 @@ data class HudSettings(
     val scaleTenths: Int = HudScale.DEFAULT_TENTHS,
     val railSide: HudSide = HudSide.LEFT,
     val minimapCorner: HudSide = HudSide.LEFT,
-    val followMode: HudFollowMode = HudFollowMode.DEVICE_LOCK,
+    val followMode: HudFollowMode = HudFollowMode.APP_FOLLOW,
+    /** Keeps the compass and the mini map as they are until the head stops turning. */
+    val holdCompassWhileTurning: Boolean = false,
 ) {
     val scale: Float get() = scaleTenths / 10f
     val scheduleSide: HudSide get() = if (railSide == HudSide.LEFT) HudSide.RIGHT else HudSide.LEFT
@@ -52,11 +65,11 @@ object HudScale {
  * App follow centers the spatial panel on the view. The visible extent at the panel's distance is
  * taken as [visibleWidthDp] × [visibleHeightDp]; the panel (and the gear in its corner) fits
  * while panelSize × scale stays inside it. The defaults model the 1.0× panel as the size that was
- * confirmed in view on the glasses (1.4× pushed the gear out of view).
+ * confirmed in view on XREAL Aura.
  */
 fun maxFittingScaleTenths(
-    panelWidthDp: Float = SpatialHudGeometry.PANEL_WIDTH_DP,
-    panelHeightDp: Float = SpatialHudGeometry.PANEL_HEIGHT_DP,
+    panelWidthDp: Float = SpatialHudGeometry.PANEL_WIDTH_DP * SpatialHudGeometry.BASE_SCALE,
+    panelHeightDp: Float = SpatialHudGeometry.PANEL_HEIGHT_DP * SpatialHudGeometry.BASE_SCALE,
     visibleWidthDp: Float = SpatialHudGeometry.VISIBLE_WIDTH_DP,
     visibleHeightDp: Float = SpatialHudGeometry.VISIBLE_HEIGHT_DP,
 ): Int {
@@ -70,8 +83,23 @@ fun maxFittingScaleTenths(
 object SpatialHudGeometry {
     const val PANEL_WIDTH_DP = 1240f
     const val PANEL_HEIGHT_DP = 760f
-    const val VISIBLE_WIDTH_DP = 1300f
-    const val VISIBLE_HEIGHT_DP = 800f
+    const val VISIBLE_WIDTH_DP = 980f
+    const val VISIBLE_HEIGHT_DP = 600f
+
+    /**
+     * What the user's 1.0× means in space. On XREAL Aura 0.7 of the layout size looked slightly
+     * small and at 0.8 the edges were cut off.
+     */
+    const val BASE_SCALE = 0.75f
+
+    /** The glasses blur toward the corners, so the HUD stays inside a rectangle rounded by this. */
+    const val CORNER_RADIUS_DP = 220f
+}
+
+/** How far in from the side an element must start when it is [edgeDistanceDp] from the top or bottom. */
+internal fun roundedCornerInsetDp(edgeDistanceDp: Float, radiusDp: Float = SpatialHudGeometry.CORNER_RADIUS_DP): Float {
+    val up = (radiusDp - edgeDistanceDp).coerceIn(0f, radiusDp)
+    return radiusDp - kotlin.math.sqrt(radiusDp * radiusDp - up * up)
 }
 
 /**
@@ -80,16 +108,23 @@ object SpatialHudGeometry {
  */
 fun effectiveHudScaleTenths(settings: HudSettings, inFullSpace: Boolean): Int {
     val saved = HudScale.clampTenths(settings.scaleTenths)
-    return if (settings.followMode == HudFollowMode.APP_FOLLOW && inFullSpace) {
+    return if (settings.followMode != HudFollowMode.DEVICE_LOCK && inFullSpace) {
         minOf(saved, maxFittingScaleTenths())
     } else {
         saved
     }
 }
 
-/** Escape hatch (long press on the gear): normal size and device lock, other choices kept. */
+/** Escape hatch (long press on the gear): normal size, locked to the view, other choices kept. */
 fun resetHudView(settings: HudSettings): HudSettings =
-    settings.copy(scaleTenths = HudScale.DEFAULT_TENTHS, followMode = HudFollowMode.DEVICE_LOCK)
+    settings.copy(scaleTenths = HudScale.DEFAULT_TENTHS, followMode = HudFollowMode.APP_FOLLOW)
+
+/**
+ * The trial modes have not run on the glasses yet. If one of them put the HUD out of sight, its
+ * settings would be out of reach too, so a restart always comes back to the default.
+ */
+fun savedFollowMode(mode: HudFollowMode): HudFollowMode =
+    if (mode.predictionLeadMillis != null) HudFollowMode.APP_FOLLOW else mode
 
 /** Restores settings from raw stored values, falling back to defaults for anything unknown. */
 fun decodeHudSettings(
@@ -97,6 +132,7 @@ fun decodeHudSettings(
     railSide: String?,
     minimapCorner: String?,
     followMode: String? = null,
+    holdCompassWhileTurning: Boolean? = null,
 ): HudSettings {
     val defaults = HudSettings()
     return HudSettings(
@@ -104,6 +140,7 @@ fun decodeHudSettings(
         railSide = HudSide.entries.firstOrNull { it.name == railSide } ?: defaults.railSide,
         minimapCorner = HudSide.entries.firstOrNull { it.name == minimapCorner } ?: defaults.minimapCorner,
         followMode = HudFollowMode.entries.firstOrNull { it.name == followMode } ?: defaults.followMode,
+        holdCompassWhileTurning = holdCompassWhileTurning ?: defaults.holdCompassWhileTurning,
     )
 }
 
@@ -124,7 +161,8 @@ class HudPreferences(context: Context) {
             putInt(KEY_SCALE_TENTHS, next.scaleTenths)
             putString(KEY_RAIL_SIDE, next.railSide.name)
             putString(KEY_MINIMAP_CORNER, next.minimapCorner.name)
-            putString(KEY_FOLLOW_MODE, next.followMode.name)
+            putString(KEY_FOLLOW_MODE, savedFollowMode(next.followMode).name)
+            putBoolean(KEY_HOLD_COMPASS, next.holdCompassWhileTurning)
         }
     }
 
@@ -133,13 +171,18 @@ class HudPreferences(context: Context) {
         railSide = prefs.getString(KEY_RAIL_SIDE, null),
         minimapCorner = prefs.getString(KEY_MINIMAP_CORNER, null),
         followMode = prefs.getString(KEY_FOLLOW_MODE, null),
+        holdCompassWhileTurning = prefs.getBoolean(KEY_HOLD_COMPASS, false),
     )
 
     private companion object {
         const val FILE_NAME = "hud_preferences"
-        const val KEY_SCALE_TENTHS = "scale_tenths"
+        // "scale_tenths" (up to 0.2.7) was relative to a larger 1.0× in space. It is no longer read.
+        const val KEY_SCALE_TENTHS = "hud_scale_tenths"
         const val KEY_RAIL_SIDE = "rail_side"
         const val KEY_MINIMAP_CORNER = "minimap_corner"
-        const val KEY_FOLLOW_MODE = "follow_mode"
+        // Up to 0.2.6 "follow_mode" also stored the old device lock default whenever any other
+        // setting changed, so it cannot tell a choice from a default. It is no longer read.
+        const val KEY_FOLLOW_MODE = "hud_follow_mode"
+        const val KEY_HOLD_COMPASS = "hold_compass_while_turning"
     }
 }

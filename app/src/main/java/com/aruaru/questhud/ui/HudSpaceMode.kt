@@ -19,12 +19,12 @@ internal fun liveSpeechAllowed(hasSession: Boolean, xrDevice: Boolean, spatialCo
  * Which space [followMode] needs, or null when the app is already there.
  *
  * [HudFollowMode.DEVICE_LOCK] runs as a normal 2D window in Home Space, because the glasses'
- * own screen lock (e.g. XREAL) only pins Home Space windows. [HudFollowMode.APP_FOLLOW] needs
+ * own Follow mode only works on Home Space windows. The app follow modes need
  * Full Space, where the app can place its own panel after the head pose.
  */
 fun xrSpaceRequestFor(followMode: HudFollowMode, inFullSpace: Boolean): XrSpaceRequest? = when (followMode) {
     HudFollowMode.DEVICE_LOCK -> if (inFullSpace) XrSpaceRequest.HOME_SPACE else null
-    HudFollowMode.APP_FOLLOW -> if (inFullSpace) null else XrSpaceRequest.FULL_SPACE
+    else -> if (inFullSpace) null else XrSpaceRequest.FULL_SPACE
 }
 
 /**

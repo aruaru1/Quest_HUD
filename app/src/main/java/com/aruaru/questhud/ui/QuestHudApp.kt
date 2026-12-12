@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -160,11 +161,21 @@ private val Panel = Color(0xE6162A24)
 private val Ribbon = Color(0x180A1512)
 private val Mint = Color(0xFF70F7C2)
 private val Gold = Color(0xFFFFD166)
-private val Muted = Color(0xFF9BB8AE)
+private val Muted = Color(0xFFB8D0C7)
 private const val COMPASS_HALF_SPAN = 60
 /** Layout size (dp, before HUD scale) of the single spatial HUD panel. */
-private val SPATIAL_HUD_WIDTH = 1240.dp
-private val SPATIAL_HUD_HEIGHT = 760.dp
+private val SPATIAL_HUD_WIDTH = SpatialHudGeometry.PANEL_WIDTH_DP.dp
+private val SPATIAL_HUD_HEIGHT = SpatialHudGeometry.PANEL_HEIGHT_DP.dp
+
+// In space the corner elements move inward, where the glasses are sharper.
+private val SPACE_GEAR_TOP = 13.dp // Centered on the compass ribbon, right beside it.
+private val SPACE_GEAR_END = 152.dp
+private val SPACE_SIDE_INSET = 48.dp
+private val SPACE_BOTTOM_INSET = 64.dp
+// Room for the larger text.
+private val SPACE_PANEL_WIDTH = 256.dp
+private val SPACE_PANEL_HEIGHT = 344.dp
+private const val SPACE_FONT_SCALE = 1.15f
 /** Fixed size of the settings panel; it does not follow the HUD scale. */
 private val SETTINGS_PANEL_WIDTH = 380.dp
 private val SETTINGS_PANEL_HEIGHT = 560.dp
@@ -217,6 +228,7 @@ fun QuestHudApp(
     val tracking = rememberHeadTracking()
     HeadYawEffect(
         tracking = tracking,
+        holdWhileTurning = hudSettings.holdCompassWhileTurning,
         onHeadYaw = { yaw -> headingRouter?.onHeadYaw(yaw) },
         onHeadUnavailable = { headingRouter?.onHeadUnavailable() },
     )
@@ -344,7 +356,7 @@ private fun SpatialQuestHud(
     overlays: HudOverlays,
     effectiveScaleTenths: Int,
 ) {
-    val scale = effectiveScaleTenths / 10f
+    val scale = effectiveScaleTenths / 10f * SpatialHudGeometry.BASE_SCALE
     HudSubspace(hudSettings.followMode, controls?.tracking) {
         SpatialPanel(SubspaceModifier.width(SPATIAL_HUD_WIDTH * scale).height(SPATIAL_HUD_HEIGHT * scale)) {
             FlatQuestHud(
@@ -451,7 +463,10 @@ private fun FlatQuestHud(
         val overlayMaxWidth = maxWidth
         val overlayMaxHeight = maxHeight
         // Scaling the density keeps the responsive breakpoints below meaningful at every HUD size.
-        HudScaled(effectiveScaleTenths / 10f) {
+        HudScaled(
+            scale = effectiveScaleTenths / 10f * if (inSpace) SpatialHudGeometry.BASE_SCALE else 1f,
+            readable = inSpace,
+        ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
@@ -464,11 +479,13 @@ private fun FlatQuestHud(
                     .padding(18.dp),
             ) {
                 val compactLayout = maxWidth < 720.dp
-                val collapsedWidth = minOf(214.dp, (maxWidth - 12.dp) / 2)
+                val collapsedWidth = minOf(if (inSpace) SPACE_PANEL_WIDTH else 214.dp, (maxWidth - 12.dp) / 2)
                 val expandedWidth = minOf(350.dp, maxWidth)
                 val footerHeight = if (maxHeight < 500.dp || maxWidth < 390.dp) 96.dp else 152.dp
-                val availablePanelHeight = (maxHeight - 84.dp - footerHeight).coerceAtLeast(96.dp)
-                val collapsedHeight = minOf(300.dp, availablePanelHeight)
+                val sideInset = if (inSpace) SPACE_SIDE_INSET else 0.dp
+                val bottomInset = if (inSpace) SPACE_BOTTOM_INSET else 0.dp
+                val availablePanelHeight = (maxHeight - 84.dp - footerHeight - bottomInset).coerceAtLeast(96.dp)
+                val collapsedHeight = minOf(if (inSpace) SPACE_PANEL_HEIGHT else 300.dp, availablePanelHeight)
                 val expandedHeight = minOf(500.dp, availablePanelHeight)
                 val menuButtonSize = 52.dp
                 val railTargetWidth = if (railExpanded) expandedWidth else collapsedWidth
@@ -493,9 +510,17 @@ private fun FlatQuestHud(
                     alert = localStorageMessage != null,
                     onToggle = { menuOpen = !menuOpen },
                     onLongPress = resetView,
-                    modifier = Modifier.align(Alignment.TopEnd).size(menuButtonSize),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .then(if (inSpace) Modifier.padding(top = SPACE_GEAR_TOP, end = SPACE_GEAR_END) else Modifier)
+                        .size(menuButtonSize),
                 )
-                HudVersionTag(Modifier.align(Alignment.TopEnd).padding(top = menuButtonSize + 4.dp))
+                HudVersionTag(
+                    Modifier.align(Alignment.TopEnd).padding(
+                        top = menuButtonSize + if (inSpace) SPACE_GEAR_TOP + 2.dp else 4.dp,
+                        end = if (inSpace) SPACE_BOTTOM_INSET else 0.dp,
+                    ),
+                )
                 // On narrow screens the settings panel covers the rail.
                 if (!compactLayout || !menuOpen) QuestRail(
                     today = split.railToday,
@@ -509,7 +534,7 @@ private fun FlatQuestHud(
                     onExpandedChange = { railExpanded = it },
                     modifier = Modifier
                         .align(railAlignment)
-                        .padding(top = 84.dp)
+                        .padding(top = 84.dp, start = sideInset, end = sideInset)
                         .width(railWidth)
                         .height(if (railExpanded) expandedHeight else collapsedHeight),
                 )
@@ -522,7 +547,7 @@ private fun FlatQuestHud(
                         onNavigate = onNavigate,
                         modifier = Modifier
                             .align(sideAlignment)
-                            .padding(top = 84.dp)
+                            .padding(top = 84.dp, start = sideInset, end = sideInset)
                             .width(collapsedWidth)
                             .height(collapsedHeight),
                     )
@@ -532,6 +557,7 @@ private fun FlatQuestHud(
                     directionState = direction,
                     modifier = Modifier
                         .align(if (miniMapLeft) Alignment.BottomStart else Alignment.BottomEnd)
+                        .padding(start = bottomInset, end = bottomInset, bottom = bottomInset)
                         .size(if (footerHeight == 96.dp) 80.dp else 136.dp),
                 )
                 HudActions(
@@ -543,6 +569,7 @@ private fun FlatQuestHud(
                     onOpenConversation = onOpenConversation,
                     onOpenReader = onOpenReader,
                     modifier = Modifier.align(if (miniMapLeft) Alignment.BottomEnd else Alignment.BottomStart)
+                        .padding(start = bottomInset, end = bottomInset, bottom = bottomInset)
                         .width(minOf(330.dp, (maxWidth - 88.dp).coerceAtLeast(120.dp))),
                 )
             }
@@ -606,12 +633,17 @@ private fun FlatQuestHud(
     }
 }
 
-/** Renders 2D content at [scale]× its normal size while keeping its dp layout unchanged. */
+/**
+ * Renders 2D content at [scale]× its normal size while keeping its dp layout unchanged. [readable]
+ * makes text larger and bolder: thin strokes shimmer when the HUD moves with the head.
+ */
 @Composable
-private fun HudScaled(scale: Float, content: @Composable () -> Unit) {
+private fun HudScaled(scale: Float, readable: Boolean, content: @Composable () -> Unit) {
     val density = LocalDensity.current
+    val textStyle = LocalTextStyle.current
     CompositionLocalProvider(
-        LocalDensity provides Density(density.density * scale, density.fontScale),
+        LocalDensity provides Density(density.density * scale, density.fontScale * if (readable) SPACE_FONT_SCALE else 1f),
+        LocalTextStyle provides if (readable) textStyle.copy(fontWeight = FontWeight.SemiBold) else textStyle,
         content = content,
     )
 }
@@ -630,6 +662,7 @@ private fun HudVersionTag(modifier: Modifier = Modifier) {
         appNameWithVersion(),
         color = Muted.copy(alpha = 0.7f),
         fontSize = 9.sp,
+        lineHeight = 12.sp,
         maxLines = 1,
         modifier = modifier.testTag("hud_app_version"),
     )
@@ -805,8 +838,11 @@ private fun XrSettings(
     SettingLabel(stringResource(R.string.hud_follow_mode_label))
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(
-            HudFollowMode.DEVICE_LOCK to R.string.hud_follow_mode_device_lock,
             HudFollowMode.APP_FOLLOW to R.string.hud_follow_mode_app_follow,
+            HudFollowMode.APP_FOLLOW_PREDICT to R.string.hud_follow_mode_app_follow_predict,
+            HudFollowMode.APP_FOLLOW_PREDICT_MORE to R.string.hud_follow_mode_app_follow_predict_more,
+            HudFollowMode.APP_FOLLOW_SMOOTH to R.string.hud_follow_mode_app_follow_smooth,
+            HudFollowMode.DEVICE_LOCK to R.string.hud_follow_mode_device_lock,
         ).forEach { (mode, labelRes) ->
             val tag = "hud_follow_mode_${mode.name.lowercase()}"
             val onClick = { onUpdate { it.copy(followMode = mode) } }
@@ -827,13 +863,24 @@ private fun XrSettings(
         stringResource(
             when {
                 settings.followMode == HudFollowMode.DEVICE_LOCK -> R.string.hud_follow_mode_device_lock_hint
-                trackingActive -> R.string.hud_follow_mode_app_follow_hint
-                else -> R.string.hud_follow_mode_needs_tracking
+                !trackingActive -> R.string.hud_follow_mode_needs_tracking
+                settings.followMode.predictionLeadMillis != null -> R.string.hud_follow_mode_app_follow_predict_hint
+                settings.followMode == HudFollowMode.APP_FOLLOW_SMOOTH -> R.string.hud_follow_mode_app_follow_smooth_hint
+                else -> R.string.hud_follow_mode_app_follow_hint
             },
         ),
         color = Muted,
         fontSize = 10.sp,
     )
+    val holdLabel = stringResource(
+        if (settings.holdCompassWhileTurning) R.string.hud_hold_compass_on else R.string.hud_hold_compass_off,
+    )
+    OutlinedButton(
+        onClick = { onUpdate { it.copy(holdCompassWhileTurning = !it.holdCompassWhileTurning) } },
+        modifier = Modifier.fillMaxWidth().testTag("hud_hold_compass"),
+    ) {
+        Text(holdLabel, color = if (settings.holdCompassWhileTurning) Mint else Color.White, fontSize = 11.sp, maxLines = 1)
+    }
     SettingLabel(stringResource(R.string.hud_head_tracking_label))
     Text(stringResource(R.string.hud_head_tracking_rationale), color = Muted, fontSize = 10.sp)
     Text(

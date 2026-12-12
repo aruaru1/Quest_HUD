@@ -32,6 +32,33 @@ Do not create a second source directory to register the Codex project. The saved
 
 ## Implemented
 
+### 0.2.9 (trial build)
+
+- ks: the HUD flickers only while the head turns.
+- Read from the library bytecode, not measured: ARCore for Jetpack XR 1.0.0 samples the head pose, waits 20 ms, publishes it and only then samples again. Frames therefore use a pose that is roughly 20 to 45 ms old, with an age that changes from frame to frame. At 100°/s that is an error that swings by about 2°. This fits the report but is not confirmed as its cause.
+- Two trial follow modes predict the head pose from the sample's own time mark, with a 10 ms or 30 ms lead for the display. They are not saved: a restart returns to the default, so a HUD placed out of sight cannot lock the user out of the settings.
+- A setting pauses compass and mini map updates while the head turns, to tell redraws apart from movement.
+- The default is unchanged. Which setting stops the flicker has to be compared on Aura. If none does, the system-held OpenXR layer is next.
+
+### 0.2.8
+
+- Aura check of 0.2.7 by ks: the HUD stays fixed in view and follows much better, with a slight flicker that remains. 0.7× looked slightly small, 0.8× lost the edges, and the four corners are hard to read.
+- In space 1.0× now means 0.75 of the old size and is the largest size that fits. The saved size from earlier versions is ignored once.
+- In space the corner elements stay inside a rectangle with a 220dp corner radius, text is 15% larger and at least semibold where no weight was set, and the side panels are wider. Phones and Home Space windows keep their layout.
+- The flicker's cause is not confirmed. The app moves the HUD after reading the head pose, so a small varying delay is possible; only a system-held layer would remove that.
+
+### 0.2.7
+
+- ks: the HUD only makes sense when it is fixed in the user's view, not in the room. View lock (instant) is now the default and what the gear long-press resets to; MainActivity starts in Full Space. The follow choice saved by earlier versions is ignored once.
+- Until head tracking is allowed the HUD still stays in the room. Not checked on Aura.
+- Jetpack XR 1.0.0 has no public entity parented to the head, so the app moves the HUD itself. A quad layer in the OpenXR VIEW space is the candidate for a system-held lock; Android XR's behavior for it is not documented on the pages checked.
+
+### 0.2.6
+
+- App follow was the product's reason to exist but stuttered: Compose XR 1.0.0-alpha16 restarted a smooth-step animation from zero on each head pose update. XR libraries are now Runtime/SceneCore/ARCore 1.0.0 and Compose XR 1.0.0-rc01 (Kotlin 2.2.20), which move the HUD continuously every frame.
+- App follow has an instant mode (no easing) and a smooth mode. Neither has been checked on Aura yet. If instant still trails, the next option to evaluate is a view-locked OpenXR composition layer.
+- Emulator (flat, Android 15): at 360×780dp, 32 UI tests gave 30 passed, 1 skipped and the known `actionSelectionRequiresFinalConfirmation` failure. At 360×640dp the conversation controls fall off screen and four conversation tests fail, on 0.2.5 as well.
+
 ### 0.2.5 (after the 2026-12-12 Aura check of 0.2.4)
 
 - Aura check of 0.2.4: see-through window, compass motion, north recalibration, reset, blocked XR microphone and bright-light legibility passed. App follow still lags and stutters; device-side pinning does not.

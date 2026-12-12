@@ -13,11 +13,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -25,16 +27,24 @@ import androidx.xr.arcore.ArDevice
 import androidx.xr.arcore.TrackingState
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.spatial.ExperimentalFollowingSubspaceApi
-import androidx.xr.compose.spatial.FollowingSubspace
 import androidx.xr.compose.spatial.Subspace
-import androidx.xr.compose.subspace.FollowBehavior
-import androidx.xr.compose.subspace.FollowTarget
+import androidx.xr.compose.subspace.SceneCoreEntity
+import androidx.xr.compose.subspace.SpatialBox
 import androidx.xr.compose.subspace.SpatialBoxScope
+import androidx.xr.compose.subspace.animation.follow.FollowMode
+import androidx.xr.compose.subspace.animation.follow.FollowTarget
+import androidx.xr.compose.subspace.animation.follow.FollowThresholds
 import androidx.xr.runtime.Config
 import androidx.xr.runtime.DeviceTrackingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionConfigureSuccess
+import androidx.xr.runtime.math.Pose
+import androidx.xr.runtime.math.Vector3
+import androidx.xr.scenecore.Entity
+import androidx.xr.scenecore.Space
+import androidx.xr.scenecore.scene
 import com.aruaru.questhud.navigation.headYawDegrees
+import kotlinx.coroutines.launch
 
 /** Mirrors androidx.xr.runtime.manifest.HEAD_TRACKING; required for device (head) tracking. */
 internal const val HEAD_TRACKING_PERMISSION = "android.permission.HEAD_TRACKING"
@@ -142,11 +152,13 @@ private fun openAppDetailsSettings(context: Context) {
 
 /**
  * Streams the head's clockwise yaw (degrees) from the glasses' own tracking, throttled to about
- * 30 Hz. Reports [onHeadUnavailable] when tracking is lost or this effect leaves composition.
+ * 30 Hz. With [holdWhileTurning] it stays silent during a turn and reports the new yaw once the
+ * head is calm. Reports [onHeadUnavailable] when tracking is lost or this effect leaves composition.
  */
 @Composable
 fun HeadYawEffect(
     tracking: HeadTrackingController,
+    holdWhileTurning: Boolean,
     onHeadYaw: (Double) -> Unit,
     onHeadUnavailable: () -> Unit,
 ) {
@@ -154,6 +166,7 @@ fun HeadYawEffect(
     val currentOnUnavailable by rememberUpdatedState(onHeadUnavailable)
     val session = tracking.session
     val active = tracking.status == HeadTrackingStatus.ACTIVE
+    val currentHold by rememberUpdatedState(holdWhileTurning)
     LaunchedEffect(session, active) {
         if (session == null || !active) {
             currentOnUnavailable()
@@ -165,16 +178,22 @@ fun HeadYawEffect(
             return@LaunchedEffect
         }
         var lastEmitMs = 0L
+        val turnHold = TurnHold()
         try {
-            device.state.collect { state ->
+            // The session state changes on every update, also when the pose does not, so a held
+            // compass is always released.
+            session.state.collect {
+                val state = device.state.value
                 if (state.trackingState != TrackingState.TRACKING) {
                     currentOnUnavailable()
                     return@collect
                 }
                 val now = SystemClock.uptimeMillis()
-                if (now - lastEmitMs < HEAD_YAW_MIN_INTERVAL_MS) return@collect
                 val rotation = state.devicePose.rotation
                 headYawDegrees(rotation.x, rotation.y, rotation.z, rotation.w)?.let { yaw ->
+                    val turning = turnHold.isTurning(yaw, now)
+                    if (currentHold && turning) return@collect
+                    if (now - lastEmitMs < HEAD_YAW_MIN_INTERVAL_MS) return@collect
                     lastEmitMs = now
                     currentOnYaw(yaw)
                 }
@@ -186,15 +205,19 @@ fun HeadYawEffect(
 }
 
 /**
+ * Puts the HUD on the latest head pose every frame. [FollowMode.tight] still eases (87 ms
+ * half-life in Compose XR 1.0.0-rc01); that version takes the whole step for 1 ms or less.
+ */
+@OptIn(ExperimentalFollowingSubspaceApi::class)
+private fun instantFollow(): FollowMode =
+    FollowMode.soft(halfLifeMillis = 1L, startDelay = 0L, startThresholds = FollowThresholds.Zero)
+
+/**
  * Hosts the spatial HUD.
  *
- * [HudFollowMode.DEVICE_LOCK] (default) normally runs in Home Space as a 2D window (see
- * [XrSpaceModeEffect]), where the device's own display lock can pin it; if the app is in Full
- * Space anyway, a plain [Subspace] keeps the HUD still. [HudFollowMode.APP_FOLLOW] uses [FollowingSubspace] on the head pose. In
- * Jetpack Compose XR 1.0.0-alpha16 the head target rejects [FollowBehavior.Tight] and
- * ExponentialDecay is a library-restricted API, so the shortest public choice remains
- * [FollowBehavior.Soft] with [FollowBehavior.MIN_SOFT_DURATION_MS] (100 ms). App-side following
- * always lags the compositor by at least a frame, which is why device lock is the default.
+ * [HudFollowMode.DEVICE_LOCK] normally runs in Home Space as a 2D window (see
+ * [XrSpaceModeEffect]), where the system can keep it in view; if the app is in Full Space anyway,
+ * a plain [Subspace] keeps the HUD still. The other modes move the HUD after the head pose.
  */
 @OptIn(ExperimentalFollowingSubspaceApi::class)
 @Composable
@@ -203,13 +226,79 @@ fun HudSubspace(
     tracking: HeadTrackingController?,
     content: @Composable SpatialBoxScope.() -> Unit,
 ) {
-    val session = tracking?.session
-    if (followMode == HudFollowMode.APP_FOLLOW && tracking?.status == HeadTrackingStatus.ACTIVE && session != null) {
-        val target = remember(session) { FollowTarget.ArDevice(session) }
-        val behavior = remember { FollowBehavior.Soft(FollowBehavior.MIN_SOFT_DURATION_MS) }
-        FollowingSubspace(target = target, behavior = behavior) { content() }
+    if (followMode != HudFollowMode.DEVICE_LOCK && tracking?.status == HeadTrackingStatus.ACTIVE && tracking.session != null) {
+        // A new mode needs a new follow target, so the subspace restarts with it.
+        key(followMode) {
+            val leadMillis = followMode.predictionLeadMillis
+            if (leadMillis != null) {
+                PredictedSubspace(tracking.session, leadMillis, content)
+            } else {
+                val target = remember {
+                    FollowTarget.view(if (followMode == HudFollowMode.APP_FOLLOW) instantFollow() else FollowMode.tight())
+                }
+                Subspace(follow = target) { content() }
+            }
+        }
     } else {
         Subspace { content() }
+    }
+}
+
+/** Where the library's own view target puts the HUD: half a meter ahead, before scaling. */
+private const val VIEW_DISTANCE_METERS = 0.5f
+
+/**
+ * The HUD under an entity of our own, which is moved every frame to the predicted head pose. The
+ * place and size are meant to match [FollowTarget.view]; only the source of the pose differs.
+ * A new layout pass puts the entity back to its layout place, and the next frame corrects that.
+ */
+@Composable
+private fun PredictedSubspace(
+    session: Session,
+    leadMillis: Int,
+    content: @Composable SpatialBoxScope.() -> Unit,
+) {
+    // Hidden until the first head pose, so it does not flash somewhere in the room.
+    val anchor = remember(session) { Entity.create(session, "predicted-hud").also { it.setEnabled(false) } }
+    LaunchedEffect(session, anchor, leadMillis) {
+        val device = runCatching { ArDevice.getInstance(session) }.getOrNull()
+        if (device == null) {
+            anchor.setEnabled(true)
+            return@LaunchedEffect
+        }
+        val predictor = HeadPosePredictor()
+        launch {
+            session.state.collect { state ->
+                val head = device.state.value
+                if (head.trackingState == TrackingState.TRACKING) {
+                    // The time mark is when the pose was measured, not when it arrived here.
+                    val ageNanos = state.timeMark.elapsedNow().inWholeNanoseconds
+                    predictor.addSample(head.devicePose, System.nanoTime() - ageNanos)
+                } else {
+                    predictor.reset()
+                }
+            }
+        }
+        var shown = false
+        while (true) {
+            withFrameNanos { frameNanos ->
+                val head = predictor.predict(frameNanos + leadMillis * 1_000_000L) ?: return@withFrameNanos
+                // The scale the system recommends for this space is on the entities above ours.
+                val scale = anchor.getScale(Space.ACTIVITY)
+                val inActivity = session.scene.perceptionSpace.transformPoseTo(head, session.scene.activitySpace)
+                anchor.setPose(
+                    inActivity.compose(Pose(Vector3(0f, 0f, -VIEW_DISTANCE_METERS * scale))),
+                    Space.ACTIVITY,
+                )
+                if (!shown) anchor.setEnabled(true)
+                shown = true
+            }
+        }
+    }
+    Subspace {
+        SceneCoreEntity(factory = { anchor }) {
+            SpatialBox { content() }
+        }
     }
 }
 

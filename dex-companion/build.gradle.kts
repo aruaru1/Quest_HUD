@@ -12,8 +12,8 @@ android {
         applicationId = "com.aruaru.questhud.dex"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.2.5"
+        versionCode = 11
+        versionName = "0.2.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -2,6 +2,7 @@ package com.aruaru.questhud.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HudSpaceAndFitTest {
@@ -20,6 +21,8 @@ class HudSpaceAndFitTest {
         assertNull(xrSpaceRequestFor(HudFollowMode.DEVICE_LOCK, inFullSpace = false))
         assertEquals(XrSpaceRequest.FULL_SPACE, xrSpaceRequestFor(HudFollowMode.APP_FOLLOW, inFullSpace = false))
         assertNull(xrSpaceRequestFor(HudFollowMode.APP_FOLLOW, inFullSpace = true))
+        assertEquals(XrSpaceRequest.FULL_SPACE, xrSpaceRequestFor(HudFollowMode.APP_FOLLOW_SMOOTH, inFullSpace = false))
+        assertEquals(XrSpaceRequest.FULL_SPACE, xrSpaceRequestFor(HudFollowMode.APP_FOLLOW_PREDICT, inFullSpace = false))
     }
 
     @Test
@@ -34,6 +37,23 @@ class HudSpaceAndFitTest {
         assertEquals(HudScale.MIN_TENTHS, maxFittingScaleTenths(1000f, 1000f, 100f, 100f))
         assertEquals(HudScale.MAX_TENTHS, maxFittingScaleTenths(100f, 100f, 1000f, 1000f))
         assertEquals(HudScale.MIN_TENTHS, maxFittingScaleTenths(0f, 760f))
+    }
+
+    @Test
+    fun smoothAppFollowClampsTheDrawnScaleToo() {
+        val smooth = HudSettings(scaleTenths = 14, followMode = HudFollowMode.APP_FOLLOW_SMOOTH)
+        assertEquals(maxFittingScaleTenths(), effectiveHudScaleTenths(smooth, inFullSpace = true))
+    }
+
+    @Test
+    fun cornerInsetKeepsHudElementsInsideTheRoundedArea() {
+        assertEquals(220f, roundedCornerInsetDp(0f, 220f), 0.01f)
+        assertEquals(0f, roundedCornerInsetDp(220f, 220f), 0.01f)
+        assertEquals(0f, roundedCornerInsetDp(400f, 220f), 0.01f)
+        // The insets used by the spatial HUD: gear, side panels, and both bottom corners.
+        assertTrue(152f >= roundedCornerInsetDp(13f))
+        assertTrue(48f >= roundedCornerInsetDp(84f))
+        assertTrue(65f >= roundedCornerInsetDp(64f))
     }
 
     @Test
@@ -53,7 +73,7 @@ class HudSpaceAndFitTest {
             scaleTenths = 16,
             railSide = HudSide.RIGHT,
             minimapCorner = HudSide.RIGHT,
-            followMode = HudFollowMode.APP_FOLLOW,
+            followMode = HudFollowMode.DEVICE_LOCK,
         )
         assertEquals(
             HudSettings(scaleTenths = 10, railSide = HudSide.RIGHT, minimapCorner = HudSide.RIGHT),

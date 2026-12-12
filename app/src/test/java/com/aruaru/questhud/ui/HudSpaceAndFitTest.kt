@@ -2,6 +2,7 @@ package com.aruaru.questhud.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HudSpaceAndFitTest {
@@ -41,6 +42,17 @@ class HudSpaceAndFitTest {
     fun smoothAppFollowClampsTheDrawnScaleToo() {
         val smooth = HudSettings(scaleTenths = 14, followMode = HudFollowMode.APP_FOLLOW_SMOOTH)
         assertEquals(maxFittingScaleTenths(), effectiveHudScaleTenths(smooth, inFullSpace = true))
+    }
+
+    @Test
+    fun cornerInsetKeepsHudElementsInsideTheRoundedArea() {
+        assertEquals(220f, roundedCornerInsetDp(0f, 220f), 0.01f)
+        assertEquals(0f, roundedCornerInsetDp(220f, 220f), 0.01f)
+        assertEquals(0f, roundedCornerInsetDp(400f, 220f), 0.01f)
+        // The insets used by the spatial HUD: gear, side panels, and both bottom corners.
+        assertTrue(152f >= roundedCornerInsetDp(13f))
+        assertTrue(48f >= roundedCornerInsetDp(84f))
+        assertTrue(65f >= roundedCornerInsetDp(64f))
     }
 
     @Test

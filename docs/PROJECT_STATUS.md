@@ -32,6 +32,13 @@ Do not create a second source directory to register the Codex project. The saved
 
 ## Implemented
 
+### 0.2.8
+
+- Aura check of 0.2.7 by ks: the HUD stays fixed in view and follows much better, with a slight flicker that remains. 0.7× looked slightly small, 0.8× lost the edges, and the four corners are hard to read.
+- In space 1.0× now means 0.75 of the old size and is the largest size that fits. The saved size from earlier versions is ignored once.
+- In space the corner elements stay inside a rectangle with a 220dp corner radius, text is 15% larger and at least semibold where no weight was set, and the side panels are wider. Phones and Home Space windows keep their layout.
+- The flicker's cause is not confirmed. The app moves the HUD after reading the head pose, so a small varying delay is possible; only a system-held layer would remove that.
+
 ### 0.2.7
 
 - ks: the HUD only makes sense when it is fixed in the user's view, not in the room. View lock (instant) is now the default and what the gear long-press resets to; MainActivity starts in Full Space. The follow choice saved by earlier versions is ignored once.

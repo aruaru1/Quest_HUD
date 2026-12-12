@@ -54,11 +54,11 @@ object HudScale {
  * App follow centers the spatial panel on the view. The visible extent at the panel's distance is
  * taken as [visibleWidthDp] × [visibleHeightDp]; the panel (and the gear in its corner) fits
  * while panelSize × scale stays inside it. The defaults model the 1.0× panel as the size that was
- * confirmed in view on the glasses (1.4× pushed the gear out of view).
+ * confirmed in view on XREAL Aura.
  */
 fun maxFittingScaleTenths(
-    panelWidthDp: Float = SpatialHudGeometry.PANEL_WIDTH_DP,
-    panelHeightDp: Float = SpatialHudGeometry.PANEL_HEIGHT_DP,
+    panelWidthDp: Float = SpatialHudGeometry.PANEL_WIDTH_DP * SpatialHudGeometry.BASE_SCALE,
+    panelHeightDp: Float = SpatialHudGeometry.PANEL_HEIGHT_DP * SpatialHudGeometry.BASE_SCALE,
     visibleWidthDp: Float = SpatialHudGeometry.VISIBLE_WIDTH_DP,
     visibleHeightDp: Float = SpatialHudGeometry.VISIBLE_HEIGHT_DP,
 ): Int {
@@ -72,8 +72,23 @@ fun maxFittingScaleTenths(
 object SpatialHudGeometry {
     const val PANEL_WIDTH_DP = 1240f
     const val PANEL_HEIGHT_DP = 760f
-    const val VISIBLE_WIDTH_DP = 1300f
-    const val VISIBLE_HEIGHT_DP = 800f
+    const val VISIBLE_WIDTH_DP = 980f
+    const val VISIBLE_HEIGHT_DP = 600f
+
+    /**
+     * What the user's 1.0× means in space. On XREAL Aura 0.7 of the layout size looked slightly
+     * small and at 0.8 the edges were cut off.
+     */
+    const val BASE_SCALE = 0.75f
+
+    /** The glasses blur toward the corners, so the HUD stays inside a rectangle rounded by this. */
+    const val CORNER_RADIUS_DP = 220f
+}
+
+/** How far in from the side an element must start when it is [edgeDistanceDp] from the top or bottom. */
+internal fun roundedCornerInsetDp(edgeDistanceDp: Float, radiusDp: Float = SpatialHudGeometry.CORNER_RADIUS_DP): Float {
+    val up = (radiusDp - edgeDistanceDp).coerceIn(0f, radiusDp)
+    return radiusDp - kotlin.math.sqrt(radiusDp * radiusDp - up * up)
 }
 
 /**
@@ -139,7 +154,8 @@ class HudPreferences(context: Context) {
 
     private companion object {
         const val FILE_NAME = "hud_preferences"
-        const val KEY_SCALE_TENTHS = "scale_tenths"
+        // "scale_tenths" (up to 0.2.7) was relative to a larger 1.0× in space. It is no longer read.
+        const val KEY_SCALE_TENTHS = "hud_scale_tenths"
         const val KEY_RAIL_SIDE = "rail_side"
         const val KEY_MINIMAP_CORNER = "minimap_corner"
         // Up to 0.2.6 "follow_mode" also stored the old device lock default whenever any other

@@ -245,4 +245,6 @@ The user explicitly replaces the reconstruction MVP's ephemeral source/Quest pol
 
 Use one process-owned coroutine queue and one versioned, bounded, allowlisted snapshot in Android `noBackupFilesDir`, committed with `AtomicFile` off the UI thread. Publication lock and local Quest batch share a commit; completion rewards follow committed state. Activity finish cannot cancel an accepted save. Pending final confirmation is never serialized. Corrupt/unsupported/unreadable data blocks writes instead of being overwritten; retry rereads the original file. Only a separate destructive recovery confirmation may initialize an unreadable file. Input saves debounce and flush on host stop; committed bytes are verified after AtomicFile replacement.
 
+A task typed directly on the HUD is the user's own text, so saving it is the confirmation. It uses the same queue, limits and snapshot format, has no source evidence, and does not change the open source or review.
+
 Retain the existing no-backup manifest/rules. Do not persist OAuth tokens, remote Workspace data, navigation/location, Reader shares, raw audio, active recognizers or contact lookup keys. Device loss, app uninstall and Android clear-data are outside this local-only retention guarantee. No new dependency, cloud sync, external write or deployment is introduced.

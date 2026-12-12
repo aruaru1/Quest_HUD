@@ -1,5 +1,14 @@
 package com.aruaru.questhud.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import com.aruaru.questhud.conversation.ConversationSession
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -222,6 +231,7 @@ fun QuestHudApp(
     val overlays = HudOverlays(
         menuOpen = rememberSaveable { mutableStateOf(false) },
         recalibratePromptOpen = rememberSaveable { mutableStateOf(false) },
+        addTaskOpen = rememberSaveable { mutableStateOf(false) },
     )
     androidx.compose.material3.MaterialTheme {
         val spatialContentEnabled = LocalSpatialCapabilities.current.isContent3dEnabled
@@ -260,6 +270,7 @@ fun QuestHudApp(
                         onEnableLocation,
                         openReader,
                         openConversation,
+                        sourceWorkspace::quickAdd,
                         compassSkinPath,
                         compassSkinRevision,
                         compassSkinMessage,
@@ -283,6 +294,7 @@ fun QuestHudApp(
                         onEnableLocation,
                         openReader,
                         openConversation,
+                        sourceWorkspace::quickAdd,
                         compassSkinPath,
                         compassSkinRevision,
                         compassSkinMessage,
@@ -318,6 +330,7 @@ private fun SpatialQuestHud(
     onEnableLocation: () -> Unit,
     onOpenReader: () -> Unit,
     onOpenConversation: () -> Unit,
+    onAddTask: (String, (UiText?) -> Unit) -> Unit,
     compassSkinPath: String?,
     compassSkinRevision: Long,
     compassSkinMessage: String,
@@ -343,6 +356,7 @@ private fun SpatialQuestHud(
                 onEnableLocation,
                 onOpenReader,
                 onOpenConversation,
+                onAddTask,
                 compassSkinPath,
                 compassSkinRevision,
                 compassSkinMessage,
@@ -371,6 +385,7 @@ private class XrHudControls(
 private class HudOverlays(
     val menuOpen: MutableState<Boolean>,
     val recalibratePromptOpen: MutableState<Boolean>,
+    val addTaskOpen: MutableState<Boolean>,
 )
 
 @Composable
@@ -383,6 +398,7 @@ private fun FlatQuestHud(
     onEnableLocation: () -> Unit,
     onOpenReader: () -> Unit,
     onOpenConversation: () -> Unit,
+    onAddTask: (String, (UiText?) -> Unit) -> Unit,
     compassSkinPath: String?,
     compassSkinRevision: Long,
     compassSkinMessage: String,
@@ -421,6 +437,7 @@ private fun FlatQuestHud(
     var railExpanded by rememberSaveable { mutableStateOf(false) }
     var menuOpen by overlays.menuOpen
     var recalibratePromptOpen by overlays.recalibratePromptOpen
+    var addTaskOpen by overlays.addTaskOpen
     val context = LocalContext.current
     val resetDoneMessage = stringResource(R.string.hud_reset_view_done)
     val resetView = {
@@ -517,12 +534,17 @@ private fun FlatQuestHud(
                         .align(if (miniMapLeft) Alignment.BottomStart else Alignment.BottomEnd)
                         .size(if (footerHeight == 96.dp) 80.dp else 136.dp),
                 )
-                Button(
-                    onClick = onOpenConversation,
+                HudActions(
+                    localStorageMessage = localStorageMessage,
+                    onAddTask = {
+                        menuOpen = false
+                        addTaskOpen = true
+                    },
+                    onOpenConversation = onOpenConversation,
+                    onOpenReader = onOpenReader,
                     modifier = Modifier.align(if (miniMapLeft) Alignment.BottomEnd else Alignment.BottomStart)
-                        .width(minOf(210.dp, (maxWidth - 96.dp).coerceAtLeast(120.dp))).testTag("open_source_review"),
-                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
-                ) { Text(localStorageMessage ?: stringResource(R.string.hud_create_tasks_from_source), fontSize = 12.sp) }
+                        .width(minOf(330.dp, (maxWidth - 88.dp).coerceAtLeast(120.dp))),
+                )
             }
         }
         if (menuOpen) {
@@ -556,6 +578,17 @@ private fun FlatQuestHud(
                     localStorageMessage,
                 )
             }
+        }
+        if (addTaskOpen) {
+            AddTaskPanel(
+                onAdd = onAddTask,
+                onDismiss = { addTaskOpen = false },
+                // Near the top so an on-screen keyboard leaves the field and buttons visible.
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = minOf(108.dp, overlayMaxHeight / 8))
+                    .width(minOf(SETTINGS_PANEL_WIDTH, overlayMaxWidth - 24.dp)),
+            )
         }
         if (recalibratePromptOpen && xr != null) {
             RecalibrateNorthPrompt(
@@ -842,6 +875,109 @@ private fun XrSettings(
             fontSize = 10.sp,
             modifier = Modifier.testTag("hud_recalibrate_long_press_tip"),
         )
+    }
+}
+
+/** Always-visible entry points. A storage problem replaces them with the recovery entry. */
+@Composable
+private fun HudActions(
+    localStorageMessage: String?,
+    onAddTask: () -> Unit,
+    onOpenConversation: () -> Unit,
+    onOpenReader: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (localStorageMessage != null) {
+        Button(
+            onClick = onOpenConversation,
+            modifier = modifier.testTag("open_source_review"),
+            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
+        ) { Text(localStorageMessage, fontSize = 12.sp) }
+        return
+    }
+    val padding = PaddingValues(horizontal = 6.dp)
+    val sourceDescription = stringResource(R.string.hud_create_tasks_from_source)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Button(
+            onClick = onAddTask,
+            modifier = Modifier.weight(1.4f).testTag("hud_add_task"),
+            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
+            contentPadding = padding,
+        ) { Text(stringResource(R.string.hud_add_task), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+        OutlinedButton(
+            onClick = onOpenConversation,
+            modifier = Modifier.weight(1f).testTag("open_source_review")
+                .semantics { contentDescription = sourceDescription },
+            contentPadding = padding,
+        ) { Text(stringResource(R.string.hud_source_short), color = Mint, fontSize = 13.sp, maxLines = 1) }
+        OutlinedButton(
+            onClick = onOpenReader,
+            modifier = Modifier.weight(1f).testTag("hud_open_reader"),
+            contentPadding = padding,
+        ) { Text(stringResource(R.string.hud_reader_short), color = Gold, fontSize = 13.sp, maxLines = 1) }
+    }
+}
+
+/** One-field task entry. The typed text stays until the task is really on disk. */
+@Composable
+private fun AddTaskPanel(
+    onAdd: (String, (UiText?) -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var title by rememberSaveable { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<UiText?>(null) }
+    val inputError = reviewEditError(title.trim(), ConversationSession.MAX_ACTION_TEXT_LENGTH)
+    val shownError = saveError ?: inputError.takeIf { title.isNotEmpty() }
+    val focusRequester = remember { FocusRequester() }
+    val shape = RoundedCornerShape(16.dp)
+    val save = {
+        if (!saving && inputError == null) {
+            saving = true
+            saveError = null
+            onAdd(title) { error ->
+                saving = false
+                saveError = error
+                if (error == null) onDismiss()
+            }
+        }
+    }
+    BackHandler(onBack = onDismiss)
+    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+    Column(
+        modifier = modifier
+            .background(Panel, shape)
+            .border(1.dp, Mint.copy(alpha = 0.5f), shape)
+            .testTag("hud_add_task_panel")
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(stringResource(R.string.hud_add_task), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it; saveError = null },
+            enabled = !saving,
+            singleLine = true,
+            isError = shownError != null,
+            label = { Text(stringResource(R.string.source_review_candidate_label)) },
+            supportingText = { Text(shownError?.asString() ?: stringResource(R.string.hud_add_task_hint)) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { save() }),
+            colors = reviewFieldColors(),
+            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).testTag("hud_add_task_input"),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.source_review_cancel), color = Color.White, fontSize = 13.sp)
+            }
+            Button(
+                onClick = { save() },
+                enabled = !saving && inputError == null,
+                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
+                modifier = Modifier.weight(1f).testTag("hud_add_task_save"),
+            ) { Text(stringResource(R.string.hud_add_task_save), fontSize = 13.sp) }
+        }
     }
 }
 
@@ -1330,6 +1466,8 @@ private fun CompassRibbon(
             }
         }
 
+        // An explicit line height: the theme's 24sp line pushed these captions onto the bottom edge.
+        val captionSize = if (maxWidth < 320.dp) 10.sp else 12.sp
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(19.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1343,8 +1481,10 @@ private fun CompassRibbon(
                 }),
                 modifier = Modifier.weight(1f),
                 color = if (direction.liveHeading) Mint else Muted,
-                fontSize = 9.sp,
-                letterSpacing = 1.1.sp,
+                fontSize = captionSize,
+                lineHeight = 16.sp,
+                letterSpacing = 0.sp,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1352,6 +1492,7 @@ private fun CompassRibbon(
                 text = "${direction.heading}  ${normalizeDegrees(direction.degrees)}°",
                 color = Color.White,
                 fontSize = 12.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
@@ -1359,8 +1500,9 @@ private fun CompassRibbon(
                 text = localizedDestination(direction.destination).uppercase(),
                 modifier = Modifier.weight(1f),
                 color = Gold,
-                fontSize = 10.sp,
-                letterSpacing = 1.5.sp,
+                fontSize = captionSize,
+                lineHeight = 16.sp,
+                letterSpacing = 0.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End,

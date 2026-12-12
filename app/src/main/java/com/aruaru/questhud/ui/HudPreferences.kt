@@ -10,8 +10,8 @@ enum class HudSide { LEFT, RIGHT }
 
 /**
  * How the spatial HUD stays in view.
- * [DEVICE_LOCK]: the app does not move the HUD; the device's own display lock (e.g. XREAL's
- * screen lock button) can hold it to the view in the compositor without app-side lag.
+ * [DEVICE_LOCK]: the app does not move the HUD; the system's Follow mode (header bar app icon,
+ * Home Space only) can hold it to the view without app-side lag.
  * [APP_FOLLOW]: the app re-positions the HUD from the head pose (smoothed, some lag).
  */
 enum class HudFollowMode { DEVICE_LOCK, APP_FOLLOW }

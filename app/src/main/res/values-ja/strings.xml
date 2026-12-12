@@ -17,7 +17,7 @@
     <string name="hud_follow_mode_label">HUDの位置</string>
     <string name="hud_follow_mode_device_lock">オフ – デバイスの固定を使う（既定）</string>
     <string name="hud_follow_mode_app_follow">アプリで追従（なめらか）</string>
-    <string name="hud_follow_mode_device_lock_hint">HUDは通常のウィンドウとして動作します。グラスの画面固定ボタンを使うと、遅れなく視界に固定できます。</string>
+    <string name="hud_follow_mode_device_lock_hint">HUDは通常のウィンドウとして動作します。ウィンドウ上部のバーにあるアプリアイコンから「追従」を選ぶと、視界に表示され続けます。</string>
     <string name="hud_follow_mode_app_follow_hint">アプリがフルスペースに切り替わり、頭の動きに合わせてHUDを動かします。速く振り向くと少し遅れることがあります。</string>
     <string name="hud_follow_mode_needs_tracking">アプリで追従するにはヘッドトラッキングが必要です · 今はHUDを固定しています</string>
     <string name="hud_head_tracking_label">ヘッドトラッキング</string>
@@ -96,6 +96,11 @@
 
     <!-- Connections & tools -->
     <string name="hud_local_storage_error">ローカル保存エラー · 原文入力で確認</string>
+    <string name="hud_add_task">+ タスク追加</string>
+    <string name="hud_source_short">原文</string>
+    <string name="hud_reader_short">リーダー</string>
+    <string name="hud_add_task_save">保存</string>
+    <string name="hud_add_task_hint">この端末に保存 · 今日のタスクに追加</string>
     <string name="hud_create_tasks_from_source">原文からタスクを作成</string>
     <string name="hud_open_reader">リーダー · 既存機能</string>
     <string name="hud_task_list_filter">タスクリスト · %1$s</string>

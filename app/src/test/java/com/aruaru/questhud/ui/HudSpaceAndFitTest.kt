@@ -22,6 +22,7 @@ class HudSpaceAndFitTest {
         assertEquals(XrSpaceRequest.FULL_SPACE, xrSpaceRequestFor(HudFollowMode.APP_FOLLOW, inFullSpace = false))
         assertNull(xrSpaceRequestFor(HudFollowMode.APP_FOLLOW, inFullSpace = true))
         assertEquals(XrSpaceRequest.FULL_SPACE, xrSpaceRequestFor(HudFollowMode.APP_FOLLOW_SMOOTH, inFullSpace = false))
+        assertEquals(XrSpaceRequest.FULL_SPACE, xrSpaceRequestFor(HudFollowMode.APP_FOLLOW_PREDICT, inFullSpace = false))
     }
 
     @Test

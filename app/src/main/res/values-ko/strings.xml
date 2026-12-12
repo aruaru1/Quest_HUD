@@ -21,6 +21,11 @@
     <string name="hud_follow_mode_device_lock_hint">HUD가 공간에 놓인 일반 창이 됩니다. 시야를 따라오게 하려면 창 위쪽 막대의 앱 아이콘을 누르고 ‘연동’을 선택하세요.</string>
     <string name="hud_follow_mode_app_follow_hint">앱이 전체 공간으로 전환해 HUD를 매 프레임 시야에 맞춥니다.</string>
     <string name="hud_follow_mode_app_follow_smooth_hint">앱이 전체 공간으로 전환해 HUD를 부드럽게 옮깁니다. 빠르게 돌면 조금 늦게 따라옵니다.</string>
+    <string name="hud_follow_mode_app_follow_predict">시야에 고정 – 예측 약하게 (시험)</string>
+    <string name="hud_follow_mode_app_follow_predict_more">시야에 고정 – 예측 강하게 (시험)</string>
+    <string name="hud_follow_mode_app_follow_predict_hint">앱이 머리가 움직일 위치를 계산해 HUD를 미리 옮깁니다. 앱을 다시 켜면 기본으로 돌아갑니다. 돌기 시작하거나 멈출 때 앞서 나가면 ‘약하게’를 고르세요.</string>
+    <string name="hud_hold_compass_off">돌리는 동안 나침반 멈춤: 끔</string>
+    <string name="hud_hold_compass_on">돌리는 동안 나침반 멈춤: 켬</string>
     <string name="hud_follow_mode_needs_tracking">시야에 고정하려면 머리 추적이 필요합니다 · 지금은 HUD가 공간에 멈춰 있습니다</string>
     <string name="hud_head_tracking_label">머리 추적</string>
     <string name="hud_head_tracking_rationale">머리 추적을 쓰면 HUD가 시야에 고정되고 나침반이 머리 방향대로 돕니다.</string>

@@ -21,6 +21,11 @@
     <string name="hud_follow_mode_device_lock_hint">HUDは空間に置かれた通常のウィンドウになります。視界に表示し続けるには、ウィンドウ上部のバーにあるアプリアイコンから「追従」を選びます。</string>
     <string name="hud_follow_mode_app_follow_hint">アプリがフルスペースに切り替わり、HUDを毎フレーム視界に合わせます。</string>
     <string name="hud_follow_mode_app_follow_smooth_hint">アプリがフルスペースに切り替わり、HUDをなめらかに動かします。速く振り向くと少し遅れます。</string>
+    <string name="hud_follow_mode_app_follow_predict">視界に固定 – 予測 弱（試験）</string>
+    <string name="hud_follow_mode_app_follow_predict_more">視界に固定 – 予測 強（試験）</string>
+    <string name="hud_follow_mode_app_follow_predict_hint">頭の動く先を計算し、HUDを先に動かします。アプリを再起動すると既定に戻ります。動き始めや止まるときに行き過ぎる場合は「弱」を選びます。</string>
+    <string name="hud_hold_compass_off">回転中はコンパスを止める: オフ</string>
+    <string name="hud_hold_compass_on">回転中はコンパスを止める: オン</string>
     <string name="hud_follow_mode_needs_tracking">視界に固定するにはヘッドトラッキングが必要です · 今はHUDが空間に止まっています</string>
     <string name="hud_head_tracking_label">ヘッドトラッキング</string>
     <string name="hud_head_tracking_rationale">ヘッドトラッキングを使うと、HUDが視界に固定され、コンパスが頭の向きに合わせて回ります。</string>

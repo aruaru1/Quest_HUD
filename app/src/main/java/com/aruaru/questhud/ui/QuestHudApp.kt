@@ -228,6 +228,7 @@ fun QuestHudApp(
     val tracking = rememberHeadTracking()
     HeadYawEffect(
         tracking = tracking,
+        holdWhileTurning = hudSettings.holdCompassWhileTurning,
         onHeadYaw = { yaw -> headingRouter?.onHeadYaw(yaw) },
         onHeadUnavailable = { headingRouter?.onHeadUnavailable() },
     )
@@ -838,6 +839,8 @@ private fun XrSettings(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(
             HudFollowMode.APP_FOLLOW to R.string.hud_follow_mode_app_follow,
+            HudFollowMode.APP_FOLLOW_PREDICT to R.string.hud_follow_mode_app_follow_predict,
+            HudFollowMode.APP_FOLLOW_PREDICT_MORE to R.string.hud_follow_mode_app_follow_predict_more,
             HudFollowMode.APP_FOLLOW_SMOOTH to R.string.hud_follow_mode_app_follow_smooth,
             HudFollowMode.DEVICE_LOCK to R.string.hud_follow_mode_device_lock,
         ).forEach { (mode, labelRes) ->
@@ -861,6 +864,7 @@ private fun XrSettings(
             when {
                 settings.followMode == HudFollowMode.DEVICE_LOCK -> R.string.hud_follow_mode_device_lock_hint
                 !trackingActive -> R.string.hud_follow_mode_needs_tracking
+                settings.followMode.predictionLeadMillis != null -> R.string.hud_follow_mode_app_follow_predict_hint
                 settings.followMode == HudFollowMode.APP_FOLLOW_SMOOTH -> R.string.hud_follow_mode_app_follow_smooth_hint
                 else -> R.string.hud_follow_mode_app_follow_hint
             },
@@ -868,6 +872,15 @@ private fun XrSettings(
         color = Muted,
         fontSize = 10.sp,
     )
+    val holdLabel = stringResource(
+        if (settings.holdCompassWhileTurning) R.string.hud_hold_compass_on else R.string.hud_hold_compass_off,
+    )
+    OutlinedButton(
+        onClick = { onUpdate { it.copy(holdCompassWhileTurning = !it.holdCompassWhileTurning) } },
+        modifier = Modifier.fillMaxWidth().testTag("hud_hold_compass"),
+    ) {
+        Text(holdLabel, color = if (settings.holdCompassWhileTurning) Mint else Color.White, fontSize = 11.sp, maxLines = 1)
+    }
     SettingLabel(stringResource(R.string.hud_head_tracking_label))
     Text(stringResource(R.string.hud_head_tracking_rationale), color = Muted, fontSize = 10.sp)
     Text(

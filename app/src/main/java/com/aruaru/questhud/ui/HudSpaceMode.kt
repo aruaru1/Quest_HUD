@@ -24,7 +24,7 @@ internal fun liveSpeechAllowed(hasSession: Boolean, xrDevice: Boolean, spatialCo
  */
 fun xrSpaceRequestFor(followMode: HudFollowMode, inFullSpace: Boolean): XrSpaceRequest? = when (followMode) {
     HudFollowMode.DEVICE_LOCK -> if (inFullSpace) XrSpaceRequest.HOME_SPACE else null
-    HudFollowMode.APP_FOLLOW, HudFollowMode.APP_FOLLOW_SMOOTH -> if (inFullSpace) null else XrSpaceRequest.FULL_SPACE
+    else -> if (inFullSpace) null else XrSpaceRequest.FULL_SPACE
 }
 
 /**

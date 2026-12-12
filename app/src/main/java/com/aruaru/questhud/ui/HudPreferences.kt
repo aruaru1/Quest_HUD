@@ -15,8 +15,17 @@ enum class HudSide { LEFT, RIGHT }
  * Home Space only) can hold it to the view without app-side lag.
  * [APP_FOLLOW]: the app puts the HUD on the latest head pose every frame, without easing.
  * [APP_FOLLOW_SMOOTH]: the same, eased, so it trails a little but hides small head movements.
+ * [APP_FOLLOW_PREDICT], [APP_FOLLOW_PREDICT_MORE]: the app makes up for the age of the head pose
+ * (see [HeadPosePredictor]) and aims [predictionLeadMillis] further ahead for the display delay.
+ * The right lead is not known for XREAL Aura, so both are there to compare on the glasses.
  */
-enum class HudFollowMode { DEVICE_LOCK, APP_FOLLOW, APP_FOLLOW_SMOOTH }
+enum class HudFollowMode(val predictionLeadMillis: Int? = null) {
+    DEVICE_LOCK,
+    APP_FOLLOW,
+    APP_FOLLOW_SMOOTH,
+    APP_FOLLOW_PREDICT(predictionLeadMillis = 10),
+    APP_FOLLOW_PREDICT_MORE(predictionLeadMillis = 30),
+}
 
 /**
  * Display-only HUD preferences. Scale is stored in tenths so that repeated −/+ steps never
@@ -27,6 +36,8 @@ data class HudSettings(
     val railSide: HudSide = HudSide.LEFT,
     val minimapCorner: HudSide = HudSide.LEFT,
     val followMode: HudFollowMode = HudFollowMode.APP_FOLLOW,
+    /** Keeps the compass and the mini map as they are until the head stops turning. */
+    val holdCompassWhileTurning: Boolean = false,
 ) {
     val scale: Float get() = scaleTenths / 10f
     val scheduleSide: HudSide get() = if (railSide == HudSide.LEFT) HudSide.RIGHT else HudSide.LEFT
@@ -108,12 +119,20 @@ fun effectiveHudScaleTenths(settings: HudSettings, inFullSpace: Boolean): Int {
 fun resetHudView(settings: HudSettings): HudSettings =
     settings.copy(scaleTenths = HudScale.DEFAULT_TENTHS, followMode = HudFollowMode.APP_FOLLOW)
 
+/**
+ * The trial modes have not run on the glasses yet. If one of them put the HUD out of sight, its
+ * settings would be out of reach too, so a restart always comes back to the default.
+ */
+fun savedFollowMode(mode: HudFollowMode): HudFollowMode =
+    if (mode.predictionLeadMillis != null) HudFollowMode.APP_FOLLOW else mode
+
 /** Restores settings from raw stored values, falling back to defaults for anything unknown. */
 fun decodeHudSettings(
     scaleTenths: Int?,
     railSide: String?,
     minimapCorner: String?,
     followMode: String? = null,
+    holdCompassWhileTurning: Boolean? = null,
 ): HudSettings {
     val defaults = HudSettings()
     return HudSettings(
@@ -121,6 +140,7 @@ fun decodeHudSettings(
         railSide = HudSide.entries.firstOrNull { it.name == railSide } ?: defaults.railSide,
         minimapCorner = HudSide.entries.firstOrNull { it.name == minimapCorner } ?: defaults.minimapCorner,
         followMode = HudFollowMode.entries.firstOrNull { it.name == followMode } ?: defaults.followMode,
+        holdCompassWhileTurning = holdCompassWhileTurning ?: defaults.holdCompassWhileTurning,
     )
 }
 
@@ -141,7 +161,8 @@ class HudPreferences(context: Context) {
             putInt(KEY_SCALE_TENTHS, next.scaleTenths)
             putString(KEY_RAIL_SIDE, next.railSide.name)
             putString(KEY_MINIMAP_CORNER, next.minimapCorner.name)
-            putString(KEY_FOLLOW_MODE, next.followMode.name)
+            putString(KEY_FOLLOW_MODE, savedFollowMode(next.followMode).name)
+            putBoolean(KEY_HOLD_COMPASS, next.holdCompassWhileTurning)
         }
     }
 
@@ -150,6 +171,7 @@ class HudPreferences(context: Context) {
         railSide = prefs.getString(KEY_RAIL_SIDE, null),
         minimapCorner = prefs.getString(KEY_MINIMAP_CORNER, null),
         followMode = prefs.getString(KEY_FOLLOW_MODE, null),
+        holdCompassWhileTurning = prefs.getBoolean(KEY_HOLD_COMPASS, false),
     )
 
     private companion object {
@@ -161,5 +183,6 @@ class HudPreferences(context: Context) {
         // Up to 0.2.6 "follow_mode" also stored the old device lock default whenever any other
         // setting changed, so it cannot tell a choice from a default. It is no longer read.
         const val KEY_FOLLOW_MODE = "hud_follow_mode"
+        const val KEY_HOLD_COMPASS = "hold_compass_while_turning"
     }
 }

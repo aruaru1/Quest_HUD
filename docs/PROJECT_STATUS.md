@@ -32,6 +32,14 @@ Do not create a second source directory to register the Codex project. The saved
 
 ## Implemented
 
+### 0.2.9 (trial build)
+
+- ks: the HUD flickers only while the head turns.
+- Read from the library bytecode, not measured: ARCore for Jetpack XR 1.0.0 samples the head pose, waits 20 ms, publishes it and only then samples again. Frames therefore use a pose that is roughly 20 to 45 ms old, with an age that changes from frame to frame. At 100°/s that is an error that swings by about 2°. This fits the report but is not confirmed as its cause.
+- Two trial follow modes predict the head pose from the sample's own time mark, with a 10 ms or 30 ms lead for the display. They are not saved: a restart returns to the default, so a HUD placed out of sight cannot lock the user out of the settings.
+- A setting pauses compass and mini map updates while the head turns, to tell redraws apart from movement.
+- The default is unchanged. Which setting stops the flicker has to be compared on Aura. If none does, the system-held OpenXR layer is next.
+
 ### 0.2.8
 
 - Aura check of 0.2.7 by ks: the HUD stays fixed in view and follows much better, with a slight flicker that remains. 0.7× looked slightly small, 0.8× lost the edges, and the four corners are hard to read.

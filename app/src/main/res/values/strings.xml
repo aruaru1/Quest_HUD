@@ -26,6 +26,11 @@
     <string name="hud_follow_mode_device_lock_hint">The HUD is a normal window that stays where it is in the room. To keep it in view, select the app icon in the bar above the window, then Follow.</string>
     <string name="hud_follow_mode_app_follow_hint">The app switches to full space and keeps the HUD on your view every frame.</string>
     <string name="hud_follow_mode_app_follow_smooth_hint">The app switches to full space and eases the HUD after your head. It trails slightly behind fast turns.</string>
+    <string name="hud_follow_mode_app_follow_predict">Lock to view – predict, light (trial)</string>
+    <string name="hud_follow_mode_app_follow_predict_more">Lock to view – predict, strong (trial)</string>
+    <string name="hud_follow_mode_app_follow_predict_hint">The app works out where your head is going and moves the HUD there ahead of time. Not kept after a restart. If it overshoots when you start or stop turning, use light.</string>
+    <string name="hud_hold_compass_off">Compass pauses while turning: off</string>
+    <string name="hud_hold_compass_on">Compass pauses while turning: on</string>
     <string name="hud_follow_mode_needs_tracking">Locking to your view needs head tracking · the HUD stays still in the room for now</string>
     <string name="hud_head_tracking_label">HEAD TRACKING</string>
     <string name="hud_head_tracking_rationale">Head tracking keeps the HUD in your view and turns the compass with your head.</string>

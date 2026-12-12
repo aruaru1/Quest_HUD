@@ -36,6 +36,7 @@ Do not create a second source directory to register the Codex project. The saved
 
 - App follow was the product's reason to exist but stuttered: Compose XR 1.0.0-alpha16 restarted a smooth-step animation from zero on each head pose update. XR libraries are now Runtime/SceneCore/ARCore 1.0.0 and Compose XR 1.0.0-rc01 (Kotlin 2.2.20), which move the HUD continuously every frame.
 - App follow has an instant mode (no easing) and a smooth mode. Neither has been checked on Aura yet. If instant still trails, the next option to evaluate is a view-locked OpenXR composition layer.
+- Emulator (flat, Android 15): at 360×780dp, 32 UI tests gave 30 passed, 1 skipped and the known `actionSelectionRequiresFinalConfirmation` failure. At 360×640dp the conversation controls fall off screen and four conversation tests fail, on 0.2.5 as well.
 
 ### 0.2.5 (after the 2026-12-12 Aura check of 0.2.4)
 

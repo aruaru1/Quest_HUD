@@ -186,4 +186,6 @@
         <item quantity="one">%d item reviewed. This example doesn\'t actually register anything.</item>
         <item quantity="other">%d items reviewed. This example doesn\'t actually register anything.</item>
     </plurals>
+    <string name="conversation_edit_blank">Enter text before applying.</string>
+    <string name="conversation_edit_too_long">Use %1$d characters or fewer.</string>
 </resources>

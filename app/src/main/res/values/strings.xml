@@ -223,4 +223,7 @@
     <string name="demo_quest_8">Capture comfort notes</string>
     <string name="demo_list_work">Work</string>
     <string name="demo_list_personal">Personal</string>
+    <string name="hud_rail_tasks_unavailable">Could not load tasks</string>
+    <string name="hud_rail_tasks_limited">Only some tasks were loaded</string>
+    <string name="hud_rail_tasks_loading">Checking tasks…</string>
 </resources>

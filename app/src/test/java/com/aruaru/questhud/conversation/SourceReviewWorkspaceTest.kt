@@ -9,6 +9,33 @@ class SourceReviewWorkspaceTest {
     private var calls = 0
     private var exports = emptyList<ApprovedActionExport>()
 
+    @Test fun captureCannotReplaceDraftWithoutExplicitConfirmation() {
+        val workspace = workspace()
+        val capture = newScriptedConversation().start(0).appendNextScriptedUtterance(1).stop(2)
+        workspace.input("draft")
+        workspace.reviewCapture(capture)
+        assertEquals("draft", workspace.state.value.input)
+        assertNull(workspace.state.value.session)
+        assertEquals(UiText.of(R.string.source_review_replace_draft_title), workspace.state.value.error)
+
+        workspace.reviewCapture(capture, replaceDraft = true)
+        assertEquals("", workspace.state.value.input)
+        assertFalse(workspace.hasInputDraft)
+        assertEquals(capture.openSourceReview(), workspace.state.value.session)
+        assertNull(workspace.state.value.error)
+        workspace.reviewCapture(capture, replaceDraft = true)
+        assertEquals(UiText.of(R.string.source_review_error_review_in_progress), workspace.state.value.error)
+    }
+
+    @Test fun whitespaceAloneDoesNotBlockCapture() {
+        val workspace = workspace()
+        val capture = newScriptedConversation().start(0).appendNextScriptedUtterance(1).stop(2)
+        workspace.input(" \n\t")
+        assertFalse(workspace.hasInputDraft)
+        workspace.reviewCapture(capture)
+        assertEquals(capture.openSourceReview(), workspace.state.value.session)
+    }
+
     @Test fun oversizedPasteKeepsExistingInputAndExplainsLimit() {
         val workspace = workspace()
         workspace.input("기존 입력")

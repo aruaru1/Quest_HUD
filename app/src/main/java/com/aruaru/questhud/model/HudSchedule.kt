@@ -1,5 +1,9 @@
 package com.aruaru.questhud.model
 
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
 /**
  * How the HUD distributes active items: completable work goes to the single quest rail
  * (Today/Next sections), while Calendar events live in the schedule panel.
@@ -10,6 +14,18 @@ data class HudQuestSplit(
     val scheduleToday: List<Quest>,
     val upcomingCalendarCount: Int,
 )
+
+/** Timed events follow the viewer's zone. All-day events and Tasks retain their declared dates. */
+internal fun hudQuestSplit(quests: List<Quest>, today: ZonedDateTime): HudQuestSplit {
+    val format = DateTimeFormatter.ofPattern("HH:mm")
+    val localQuests = quests.map { quest ->
+        val start = quest.scheduledStartEpochMillis
+        if (quest.source != QuestSource.CALENDAR || start == null) return@map quest
+        val local = Instant.ofEpochMilli(start).atZone(today.zone)
+        quest.copy(scheduledEpochDay = local.toLocalDate().toEpochDay(), timeLabel = local.format(format))
+    }
+    return hudQuestSplit(localQuests, today.toLocalDate().toEpochDay())
+}
 
 fun hudQuestSplit(quests: List<Quest>, todayEpochDay: Long): HudQuestSplit {
     val sections = questSections(quests, todayEpochDay)

@@ -209,4 +209,7 @@
     <string name="demo_quest_8">装着感のメモを残す</string>
     <string name="demo_list_work">仕事</string>
     <string name="demo_list_personal">個人</string>
+    <string name="hud_rail_tasks_unavailable">タスクを読み込めませんでした</string>
+    <string name="hud_rail_tasks_limited">一部のタスクのみ読み込みました</string>
+    <string name="hud_rail_tasks_loading">タスクを確認中です…</string>
 </resources>

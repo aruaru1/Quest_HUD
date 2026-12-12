@@ -139,12 +139,23 @@ class SourceReviewWorkspace private constructor(
         SourceReviewState(session = ConversationSession.fromText(UUID.randomUUID().toString(), current.input, System.currentTimeMillis()))
     }
 
-    fun reviewCapture(session: ConversationSession) = review { current ->
-        if (current.session != null) reject(R.string.source_review_error_review_in_progress)
-        if (session.utterances.size > 50 || session.utterances.any { it.transcript.length > 4000 }) {
-            reject(R.string.source_review_error_capture_too_long)
+    val hasInputDraft: Boolean
+        get() = snapshot.review.session == null &&
+            (snapshot.review.input.isNotBlank() || lastQueuedInput.isNotBlank() || !pendingInput.isNullOrBlank())
+
+    fun reviewCapture(session: ConversationSession, replaceDraft: Boolean = false) {
+        // Queue pending typing first so a rejected or failed transfer keeps the draft.
+        flushInput()
+        review { current ->
+            inputError = null
+            if (current.session != null) reject(R.string.source_review_error_review_in_progress)
+            if (!replaceDraft && hasInputDraft) reject(R.string.source_review_replace_draft_title)
+            if (session.utterances.size > ConversationSession.MAX_UTTERANCES ||
+                session.utterances.any { it.transcript.length > ConversationSession.MAX_SOURCE_TEXT_LENGTH }) {
+                reject(R.string.source_review_error_capture_too_long)
+            }
+            SourceReviewState(session = session.openSourceReview())
         }
-        SourceReviewState(session = session.openSourceReview())
     }
 
     fun editSource(id: String, text: String) = change { it.editSourceTranscript(id, text) }

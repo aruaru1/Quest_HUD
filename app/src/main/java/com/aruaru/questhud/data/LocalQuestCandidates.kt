@@ -2,6 +2,7 @@ package com.aruaru.questhud.data
 
 import com.aruaru.questhud.conversation.ApprovedActionExport
 import com.aruaru.questhud.conversation.CandidateTarget
+import com.aruaru.questhud.conversation.ConversationSession.Companion.MAX_ACTION_TEXT_LENGTH
 import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestSource
 import java.security.MessageDigest
@@ -17,8 +18,8 @@ internal fun localQuestCandidates(sessionId: String, actions: List<ApprovedActio
     return actions.map { action ->
         require(action.candidateId.isNotBlank()) { "A local quest requires a candidate id" }
         require(action.target == CandidateTarget.QUEST) { "Only Quest exports can become local quests" }
-        require(action.text.isNotBlank() && action.text.length <= 200) {
-            "Local quest text must contain between 1 and 200 characters"
+        require(action.text.isNotBlank() && action.text.length <= MAX_ACTION_TEXT_LENGTH) {
+            "Local quest text must contain between 1 and $MAX_ACTION_TEXT_LENGTH characters"
         }
         require(action.evidenceUtteranceIds.isNotEmpty() &&
             action.evidenceUtteranceIds.all(String::isNotBlank) &&

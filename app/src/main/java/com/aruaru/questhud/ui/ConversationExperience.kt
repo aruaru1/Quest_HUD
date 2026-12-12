@@ -36,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.testTag
@@ -108,16 +109,18 @@ fun ConversationExperience(
     val processingFailedMessage = stringResource(R.string.conversation_processing_failed)
     var session by remember { mutableStateOf(newScriptedConversation()) }
     var participantLabel by remember { mutableStateOf(defaultParticipantLabel) }
-    var inputMode by rememberSaveable { mutableStateOf(ConversationInputMode.SCRIPTED) }
+    var selectedMode by rememberSaveable { mutableStateOf(ConversationInputMode.SCRIPTED) }
+    val inputMode = if (liveSpeechEnabled) selectedMode else ConversationInputMode.SCRIPTED
+    val canStartLive by rememberUpdatedState(liveSpeechEnabled && inputMode == ConversationInputMode.LIVE_MICROPHONE)
     var remoteProcessingAccepted by rememberSaveable { mutableStateOf(false) }
-    var permissionRequestInFlight by remember { mutableStateOf(false) }
+    var permissionRequestInFlight by remember(liveSpeechEnabled, inputMode) { mutableStateOf(false) }
     var permissionRequestAttempted by rememberSaveable { mutableStateOf(false) }
     var permissionMessage by remember { mutableStateOf<UiText?>(null) }
     var microphonePermissionGranted by remember(speechEnvironment) {
         mutableStateOf(speechEnvironment.isMicrophonePermissionGranted())
     }
     var initialLiveSpeaker by rememberSaveable { mutableStateOf(Speaker.PARTICIPANT) }
-    var liveController by remember { mutableStateOf<ConversationSpeechController?>(null) }
+    var liveController by remember(liveSpeechEnabled) { mutableStateOf<ConversationSpeechController?>(null) }
     var showEndConfirmation by remember { mutableStateOf(false) }
     var showProcessingExitConfirmation by remember { mutableStateOf(false) }
     var showActionConfirmation by remember { mutableStateOf(false) }
@@ -143,6 +146,7 @@ fun ConversationExperience(
     }
 
     fun startLiveCapture() {
+        if (!canStartLive) return
         runCatching {
             val controller = ConversationSpeechController(
                 recognizer = speechEnvironment.createRecognizer(),
@@ -156,13 +160,22 @@ fun ConversationExperience(
         }
     }
 
-    DisposableEffect(lifecycleCoordinator) {
-        val registration = lifecycleCoordinator.bindCapture {
+    DisposableEffect(lifecycleCoordinator, liveSpeechEnabled, inputMode) {
+        val registration = lifecycleCoordinator.bindCapture { reason ->
+            permissionRequestInFlight = false
+            // A grant can start capture just before the host stops, ahead of the live screen's own binding.
+            when (reason) {
+                ConversationStopReason.HOST_STOPPED -> liveController?.stopForHost()
+                ConversationStopReason.MODE_EXITED -> liveController?.close()
+            }
             if (session.status == ConversationStatus.LISTENING) {
                 session = session.pause()
             }
         }
-        onDispose(registration::close)
+        onDispose {
+            permissionRequestInFlight = false
+            registration.close()
+        }
     }
 
     LaunchedEffect(session.status) {
@@ -314,7 +327,7 @@ fun ConversationExperience(
                     onParticipantLabelChange = { participantLabel = it.take(40) },
                     inputMode = inputMode,
                     onInputModeChange = {
-                        inputMode = it
+                        selectedMode = it
                         permissionMessage = null
                     },
                     liveSpeechEnabled = liveSpeechEnabled,
@@ -332,19 +345,21 @@ fun ConversationExperience(
                         if (inputMode == ConversationInputMode.SCRIPTED) {
                             session = session.renameParticipant(participantLabel.ifBlank { defaultParticipantLabel })
                                 .start(System.currentTimeMillis())
-                        } else if (speechEnvironment.isMicrophonePermissionGranted()) {
+                        } else if (canStartLive && speechEnvironment.isMicrophonePermissionGranted()) {
                             startLiveCapture()
-                        } else {
+                        } else if (canStartLive) {
                             permissionRequestInFlight = true
                             permissionRequestAttempted = true
                             permissionMessage = null
                             speechEnvironment.requestMicrophonePermission { granted ->
-                                permissionRequestInFlight = false
-                                microphonePermissionGranted = granted
-                                if (granted) {
-                                    startLiveCapture()
-                                } else {
-                                    permissionMessage = UiText.of(R.string.conversation_permission_denied)
+                                if (permissionRequestInFlight && canStartLive) {
+                                    permissionRequestInFlight = false
+                                    microphonePermissionGranted = granted
+                                    if (granted) {
+                                        startLiveCapture()
+                                    } else {
+                                        permissionMessage = UiText.of(R.string.conversation_permission_denied)
+                                    }
                                 }
                             }
                         }
@@ -854,6 +869,9 @@ private fun LiveConversationExperience(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 LiveConversationHeader(captureState)
+                sourceReviewError?.let { message ->
+                    Text(message, color = ListeningOrange, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -862,9 +880,6 @@ private fun LiveConversationExperience(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    sourceReviewError?.let { message ->
-                        item(key = "source-review-error") { Text(message, color = ListeningOrange) }
-                    }
                     item(key = "live-disclosure") {
                         ConversationCard {
                             Text(
@@ -1348,6 +1363,7 @@ private fun ActionCandidateReviewCard(
             EditableValueField(
                 value = text,
                 label = stringResource(R.string.conversation_candidate_text_label, candidateNumber),
+                maxLength = ConversationSession.MAX_ACTION_TEXT_LENGTH,
                 onCommit = { onEditAction(candidateId, it) },
             )
             Text(
@@ -1507,30 +1523,39 @@ private fun EditableUtteranceCard(
     }
 }
 
+internal fun reviewEditError(text: String, maxLength: Int? = null): UiText? = when {
+    text.isBlank() -> UiText.of(R.string.conversation_edit_blank)
+    maxLength != null && text.length > maxLength -> UiText.of(R.string.conversation_edit_too_long, maxLength)
+    else -> null
+}
+
 @Composable
 private fun EditableValueField(
     value: String,
     label: String,
+    maxLength: Int? = null,
     onCommit: (String) -> Unit,
 ) {
     var draft by remember(value) { mutableStateOf(value) }
+    val error = reviewEditError(draft, maxLength)
     OutlinedTextField(
         value = draft,
         onValueChange = { draft = it },
         label = { Text(label) },
-        supportingText = if (draft != value && draft.isNotBlank()) {
-            { Text(stringResource(R.string.conversation_apply_hint)) }
+        maxLines = 6,
+        supportingText = if (draft != value) {
+            { Text(error?.asString() ?: stringResource(R.string.conversation_apply_hint)) }
         } else {
             null
         },
-        trailingIcon = if (draft != value && draft.isNotBlank()) {
+        trailingIcon = if (draft != value) {
             {
-                TextButton(onClick = { onCommit(draft.trim()) }) { Text(stringResource(R.string.conversation_apply)) }
+                TextButton(enabled = error == null, onClick = { onCommit(draft.trim()) }) { Text(stringResource(R.string.conversation_apply)) }
             }
         } else {
             null
         },
-        isError = draft.isBlank(),
+        isError = error != null,
         modifier = Modifier.fillMaxWidth(),
     )
 }

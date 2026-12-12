@@ -49,6 +49,7 @@ private fun SourceReviewContent(
 ) {
     val state by workspace.state.collectAsState()
     var showCapture by remember { mutableStateOf(false) }
+    var captureToConfirm by remember { mutableStateOf<ConversationSession?>(null) }
     var editing by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var editText by remember { mutableStateOf("") }
     var candidateText by remember { mutableStateOf("") }
@@ -86,9 +87,25 @@ private fun SourceReviewContent(
         dismissButton = { TextButton(onClick = { showDeleteAll = false }) { Text(stringResource(R.string.source_review_cancel)) } })
 
     if (showCapture) {
+        captureToConfirm?.let { capture ->
+            AlertDialog(
+                onDismissRequest = { captureToConfirm = null },
+                title = { Text(stringResource(R.string.source_review_replace_draft_title)) },
+                text = { Text(stringResource(R.string.source_review_replace_draft_text)) },
+                confirmButton = { TextButton(enabled = available, onClick = {
+                    captureToConfirm = null
+                    workspace.reviewCapture(capture, replaceDraft = true)
+                }) { Text(stringResource(R.string.source_review_replace_draft_confirm)) } },
+                dismissButton = { TextButton(onClick = { captureToConfirm = null }) { Text(stringResource(R.string.source_review_cancel)) } },
+            )
+        }
+        val requestReview: (ConversationSession) -> Unit = { capture ->
+            if (workspace.hasInputDraft || !draftInput.isNullOrBlank()) captureToConfirm = capture
+            else workspace.reviewCapture(capture)
+        }
         ConversationExperience(coordinator, speechEnvironment, liveSpeechEnabled,
             sourceReviewError = state.error?.asString(),
-            onSourceReview = { if (available) workspace.reviewCapture(it) },
+            onSourceReview = if (available) requestReview else null,
             onClose = { showCapture = false })
         return
     }
@@ -104,10 +121,13 @@ private fun SourceReviewContent(
         dismissButton = { TextButton(enabled = available, onClick = { workspace.startNew(); showDiscard = false; onClose() }) { Text(stringResource(R.string.source_review_discard_delete)) } },
     )
     editing?.let { selected ->
+        val limit = if (selected.first) ConversationSession.MAX_SOURCE_TEXT_LENGTH else ConversationSession.MAX_ACTION_TEXT_LENGTH
+        val error = reviewEditError(editText, limit)
         AlertDialog(onDismissRequest = { editing = null }, title = { Text(if (selected.first) stringResource(R.string.source_review_edit_source_title) else stringResource(R.string.source_review_edit_action_title)) },
-            text = { OutlinedTextField(editText, { if (it.length <= if (selected.first) 4000 else 200) editText = it },
+            text = { OutlinedTextField(editText, { editText = it }, isError = error != null,
+                supportingText = { error?.let { Text(it.asString()) } }, maxLines = 6,
                 label = { Text(stringResource(R.string.source_review_edit_hint)) }, modifier = Modifier.testTag("source_edit_field")) },
-            confirmButton = { TextButton(enabled = available && editText.isNotBlank(), onClick = {
+            confirmButton = { TextButton(enabled = available && error == null, onClick = {
                 if (selected.first) workspace.editSource(selected.second, editText) else workspace.editAction(selected.second, editText)
                 editing = null
             }) { Text(stringResource(R.string.source_review_edit_apply)) } },
@@ -179,10 +199,13 @@ private fun SourceReviewContent(
             if (!locked) item(key = "candidate_input") {
                 Text(stringResource(R.string.source_review_section_candidate), color = ReviewMint, fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.source_review_candidate_hint), color = ReviewMuted, fontSize = 12.sp)
-                OutlinedTextField(candidateText, { if (it.length <= 200) candidateText = it },
+                val error = reviewEditError(candidateText, ConversationSession.MAX_ACTION_TEXT_LENGTH)
+                OutlinedTextField(candidateText, { candidateText = it },
+                    isError = candidateText.isNotEmpty() && error != null, maxLines = 6,
+                    supportingText = { if (candidateText.isNotEmpty() && error != null) Text(error.asString()) },
                     label = { Text(stringResource(R.string.source_review_candidate_label)) }, colors = reviewFieldColors(), modifier = Modifier.fillMaxWidth().testTag("source_action_input"))
                 Button(onClick = { workspace.addAction(candidateText, requireNotNull(evidenceId)); candidateText = "" },
-                    enabled = available && evidenceId != null && candidateText.isNotBlank() && session.review!!.actionCandidates.size < 20,
+                    enabled = available && evidenceId != null && error == null && session.review!!.actionCandidates.size < 20,
                     modifier = Modifier.fillMaxWidth().testTag("source_add_candidate")) { Text(stringResource(R.string.source_review_add_candidate)) }
             }
             items(session.review!!.actionCandidates, key = { it.id }) { action ->

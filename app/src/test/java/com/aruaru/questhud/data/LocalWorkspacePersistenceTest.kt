@@ -119,6 +119,30 @@ class LocalWorkspacePersistenceTest {
         assertEquals("보존 원문", fresh.state.value.input)
     }
 
+    @Test fun captureProtectsDebouncedInputAndFailedReplacementKeepsItOnDisk() = run { disk ->
+        val workspace = SourceReviewWorkspace(disk, this)
+        workspace.saved()
+        val capture = newScriptedConversation().start(0).appendNextScriptedUtterance(1).stop(2)
+        workspace.input("pending draft")
+        assertTrue(workspace.hasInputDraft)
+        workspace.reviewCapture(capture)
+        workspace.saved()
+        assertNull(workspace.state.value.session)
+        assertEquals("pending draft", disk.read().review.input)
+        assertEquals(UiText.of(R.string.source_review_replace_draft_title), workspace.state.value.error)
+
+        disk.failWrite = true
+        workspace.reviewCapture(capture, replaceDraft = true)
+        workspace.saved()
+        assertTrue(workspace.state.value.storageError)
+        assertEquals("pending draft", disk.read().review.input)
+        disk.failWrite = false
+        workspace.reviewCapture(capture, replaceDraft = true)
+        workspace.saved()
+        assertEquals(capture.id, disk.read().review.session?.id)
+        assertEquals("", disk.read().review.input)
+    }
+
     @Test fun queuedTypingAndExplicitDeletionHaveDefinedRetention() = run { disk ->
         val first = SourceReviewWorkspace(disk, this); first.saved()
         first.input("a"); first.input("ab"); first.input("abc"); first.saved()

@@ -30,6 +30,31 @@ internal fun compassLabel(degrees: Int): String? = when (normalizeDegrees(degree
     else -> null
 }
 
+internal data class CompassMark(val bearing: Int, val offsetDegrees: Int, val label: String?) {
+    val hasTick: Boolean get() = bearing % 10 == 0
+}
+
+/** Diagonal directions get labels between ticks. At shared bearings the direction takes precedence. */
+internal fun compassMarks(heading: Int, halfSpan: Int): List<CompassMark> = buildList {
+    val center = normalizeDegrees(heading)
+    for (angle in center - halfSpan..center + halfSpan) {
+        if (angle % 10 != 0 && angle % 45 != 0) continue
+        val bearing = normalizeDegrees(angle)
+        val label = compassLabel(bearing) ?: if (bearing % 30 == 0) bearing.toString() else null
+        add(CompassMark(bearing, angle - center, label))
+    }
+}
+
+/** Shared horizontal scale in dp. The closest two labels (e.g. 30 and NE) are 15° apart. */
+internal class CompassTrack(width: Float, halfSpan: Int) {
+    private val center = width / 2f
+    private val inset = minOf(38f, width / 8f)
+    private val perDegree = (center - inset) / halfSpan
+    val labelWidth = minOf(inset * 2f, perDegree * 15f) * 0.9f
+
+    fun x(offsetDegrees: Int): Float = center + offsetDegrees * perDegree
+}
+
 internal fun drawerExpandedAfterDrag(
     isLeftDrawer: Boolean,
     isExpanded: Boolean,

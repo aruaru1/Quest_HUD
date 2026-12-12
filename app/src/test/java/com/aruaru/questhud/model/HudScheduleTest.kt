@@ -1,5 +1,7 @@
 package com.aruaru.questhud.model
 
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -24,6 +26,32 @@ class HudScheduleTest {
         assertEquals(listOf("task-undated"), split.railNext.map(Quest::id))
         assertEquals(listOf("cal-all-day", "cal-early", "cal-late"), split.scheduleToday.map(Quest::id))
         assertEquals(1, split.upcomingCalendarCount)
+    }
+
+    @Test
+    fun midnightAndZoneChangesReclassifyTheSameSnapshot() {
+        val now = ZonedDateTime.parse("2026-08-10T23:59:00Z")
+        val tomorrow = now.toLocalDate().plusDays(1).toEpochDay()
+        val tasks = listOf(
+            quest("due", QuestSource.TASKS, day = tomorrow),
+            quest("all-day", QuestSource.CALENDAR, day = tomorrow),
+        )
+        assertEquals("due", hudQuestSplit(tasks, now).railNext.single().id)
+        for (day in listOf(now.plusMinutes(1), now.withZoneSameInstant(ZoneId.of("Asia/Tokyo")))) {
+            val split = hudQuestSplit(tasks, day)
+            assertEquals("due", split.railToday.single().id)
+            assertEquals("all-day", split.scheduleToday.single().id)
+        }
+    }
+
+    @Test
+    fun timedEventCanChangeDayEvenWhenViewerDateDoesNotChange() {
+        val utc = ZonedDateTime.parse("2026-08-10T10:00:00Z")
+        val event = quest("late", QuestSource.CALENDAR, day = utc.toLocalDate().toEpochDay(),
+            start = utc.plusHours(13).toInstant().toEpochMilli())
+        assertEquals("late", hudQuestSplit(listOf(event), utc).scheduleToday.single().id)
+        val tokyo = utc.withZoneSameInstant(ZoneId.of("Asia/Tokyo"))
+        assertEquals(1, hudQuestSplit(listOf(event), tokyo).upcomingCalendarCount)
     }
 
     @Test

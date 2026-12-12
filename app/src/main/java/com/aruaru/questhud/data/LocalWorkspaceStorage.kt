@@ -158,7 +158,7 @@ object LocalWorkspaceCodec {
         require(snapshot.quests.map { it.id }.distinct().size == snapshot.quests.size)
         require(snapshot.quests.all {
             it.source == QuestSource.LOCAL && it.userCreated && it.id.matches(Regex("conversation-local-[a-f0-9]{64}")) &&
-                it.title.isNotBlank() && it.title.length <= 200 && it.scheduledEpochDay != null &&
+                it.title.isNotBlank() && it.title.length <= ConversationSession.MAX_ACTION_TEXT_LENGTH && it.scheduledEpochDay != null &&
                 it.remoteListId == null && it.locationLabel == null && !it.completionPending && it.completionError == null
         })
         val session = review.session

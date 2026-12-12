@@ -13,6 +13,7 @@ import com.aruaru.questhud.model.QuestIdentity
 import com.aruaru.questhud.model.QuestSource
 import com.aruaru.questhud.model.NavigationStatus
 import com.aruaru.questhud.model.SyncStatus
+import com.aruaru.questhud.model.TaskLoadStatus
 import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.model.taskListFilterOptions
 import com.aruaru.questhud.navigation.headingLabel
@@ -80,6 +81,7 @@ class QuestHudStore(
         mutableState.value = mutableState.value.copy(
             syncStatus = SyncStatus.CONNECTING,
             syncMessage = UiText.of(R.string.sync_waiting_authorization),
+            taskLoadStatus = TaskLoadStatus.LOADING,
         )
     }
 
@@ -89,6 +91,7 @@ class QuestHudStore(
         mutableState.value = mutableState.value.copy(
             syncStatus = SyncStatus.ERROR,
             syncMessage = message,
+            taskLoadStatus = TaskLoadStatus.UNAVAILABLE,
         )
     }
 
@@ -215,6 +218,7 @@ class QuestHudStore(
         mutableState.value = mutableState.value.copy(
             syncStatus = completionFailure?.let { SyncStatus.ERROR } ?: SyncStatus.CONNECTING,
             syncMessage = completionFailure?.message ?: UiText.of(R.string.sync_loading),
+            taskLoadStatus = TaskLoadStatus.LOADING,
         )
         scope.launch {
             try {
@@ -256,6 +260,12 @@ class QuestHudStore(
                 mutableState.value = state.copy(
                     quests = quests,
                     taskLists = taskLists,
+                    taskLoadStatus = when {
+                        QuestSource.TASKS in result.failedSources -> TaskLoadStatus.UNAVAILABLE
+                        QuestSource.TASKS in result.truncatedSources -> TaskLoadStatus.LIMITED
+                        else -> TaskLoadStatus.AVAILABLE
+                    },
+                    failedTaskListIds = result.failedTaskListIds,
                     syncStatus = if (completionFailure == null) syncStatus else SyncStatus.ERROR,
                     syncMessage = completionFailure?.message ?: syncMessage,
                 )
@@ -281,7 +291,8 @@ class QuestHudStore(
             return
         }
         val token = accessToken
-        if (token != null && quest.source == QuestSource.TASKS) {
+        // A token can arrive while the rail still contains the bundled sample lists.
+        if (hasWorkspaceData && token != null && quest.source == QuestSource.TASKS) {
             val isRetry = quest.completionError != null
             val attempt = ++completionAttempt
             completionOverlays[identity] = CompletionOverlay.Pending(
@@ -399,6 +410,15 @@ class QuestHudStore(
         result: WorkspaceQuestSyncResult,
         completionGenerationAtStart: Long,
     ): List<Quest> {
+        // Only a complete read started after the write settled is authoritative, whether
+        // the task is absent or open again. Retained rows from failed lists are not reads.
+        completionOverlays.entries.removeAll { (identity, overlay) ->
+            overlay !is CompletionOverlay.Pending &&
+                overlay.generation <= completionGenerationAtStart &&
+                identity.source !in result.failedSources &&
+                identity.source !in result.truncatedSources &&
+                identity.remoteListId !in result.failedTaskListIds
+        }
         val reconciled = fetchedQuests.map { quest ->
             when (val overlay = completionOverlays[quest.identity]) {
                 is CompletionOverlay.Pending -> quest.copy(
@@ -421,19 +441,8 @@ class QuestHudStore(
         }.toMutableList()
         val fetchedIdentities = fetchedQuests.mapTo(mutableSetOf()) { it.identity }
 
-        completionOverlays.toMap().forEach { (identity, overlay) ->
-            if (identity in fetchedIdentities) return@forEach
-
-            val sourceSucceeded = identity.source !in result.failedSources &&
-                identity.source !in result.truncatedSources &&
-                !(identity.source == QuestSource.TASKS && identity.remoteListId in result.failedTaskListIds)
-            val completedWasVisibleToSync = overlay is CompletionOverlay.Completed &&
-                overlay.generation <= completionGenerationAtStart
-            if (sourceSucceeded && completedWasVisibleToSync) {
-                completionOverlays.remove(identity)
-            } else {
-                reconciled += overlay.quest
-            }
+        completionOverlays.forEach { (identity, overlay) ->
+            if (identity !in fetchedIdentities) reconciled += overlay.quest
         }
         return reconciled
     }

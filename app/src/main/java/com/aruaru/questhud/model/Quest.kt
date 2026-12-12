@@ -65,16 +65,14 @@ val Quest.identity: QuestIdentity
         remoteListId = remoteListId,
     )
 
-fun organizeTaskHierarchy(tasks: List<Quest>): List<Quest> {
+fun organizeTaskHierarchy(tasks: List<Quest>, visibleSection: Boolean = false): List<Quest> {
     if (tasks.isEmpty()) return emptyList()
 
-    data class TaskKey(val listId: String?, val taskId: String)
-
     val indexedTasks = tasks.withIndex().toList()
-    val byKey = indexedTasks.associateBy { TaskKey(it.value.remoteListId, it.value.id) }
+    val byKey = indexedTasks.associateBy { it.value.identity }
     val childrenByParent = indexedTasks.groupBy { indexed ->
         indexed.value.remoteParentTaskId
-            ?.let { parentId -> TaskKey(indexed.value.remoteListId, parentId) }
+            ?.let { parentId -> QuestIdentity(QuestSource.TASKS, parentId, indexed.value.remoteListId) }
             ?.takeIf(byKey::containsKey)
     }
     val siblingComparator = compareBy<IndexedValue<Quest>>(
@@ -82,31 +80,35 @@ fun organizeTaskHierarchy(tasks: List<Quest>): List<Quest> {
         { it.value.remotePosition.orEmpty() },
         { it.index },
     )
-    val visited = mutableSetOf<TaskKey>()
+    val visited = mutableSetOf<QuestIdentity>()
     val ordered = mutableListOf<Quest>()
 
     fun visit(indexed: IndexedValue<Quest>, depth: Int) {
-        val key = TaskKey(indexed.value.remoteListId, indexed.value.id)
+        val key = indexed.value.identity
         if (!visited.add(key)) return
+        if (key.source != QuestSource.TASKS) {
+            ordered += indexed.value
+            return
+        }
         val children = childrenByParent[key].orEmpty().sortedWith(siblingComparator)
         ordered += indexed.value.copy(
             hierarchyDepth = depth,
-            directSubtaskCount = children.count { child ->
-                TaskKey(child.value.remoteListId, child.value.id) !in visited
-            },
+            directSubtaskCount = children.count { child -> child.value.identity !in visited },
         )
         children.forEach { child -> visit(child, depth + 1) }
     }
 
-    childrenByParent[null].orEmpty()
-        .sortedWith(siblingComparator)
-        .forEach { root ->
-            val depth = if (root.value.remoteParentTaskId == null) 0 else 1
-            visit(root, depth)
-        }
+    // The gateway sorts each list. A filtered section already has its root order, including
+    // local items and events. Missing parents carry no indentation on that surface.
+    val roots = childrenByParent[null].orEmpty()
+    val orderedRoots = if (visibleSection) roots else roots.sortedWith(siblingComparator)
+    orderedRoots.forEach { root ->
+        val depth = if (visibleSection || root.value.remoteParentTaskId == null) 0 else 1
+        visit(root, depth)
+    }
 
-    indexedTasks.sortedWith(siblingComparator).forEach { remaining ->
-        visit(remaining, depth = 0)
+    if (visited.size < indexedTasks.size) {
+        indexedTasks.sortedWith(siblingComparator).forEach { remaining -> visit(remaining, depth = 0) }
     }
     return ordered
 }
@@ -155,7 +157,10 @@ fun questSections(quests: List<Quest>, todayEpochDay: Long): QuestSections {
     val (today, next) = active.partition { quest ->
         quest.scheduledEpochDay?.let { it <= todayEpochDay } == true
     }
-    return QuestSections(today = today, next = next)
+    return QuestSections(
+        today = organizeTaskHierarchy(today, visibleSection = true),
+        next = organizeTaskHierarchy(next, visibleSection = true),
+    )
 }
 
 /** Built-in demo destinations; the UI shows them in the current app language. */
@@ -193,6 +198,8 @@ enum class SyncStatus {
     ERROR,
 }
 
+enum class TaskLoadStatus { LOADING, AVAILABLE, UNAVAILABLE, LIMITED }
+
 data class QuestHudState(
     val direction: DirectionHud = DirectionHud(),
     val quests: List<Quest> = emptyList(),
@@ -203,4 +210,13 @@ data class QuestHudState(
     val navigationMessage: UiText = UiText.of(R.string.nav_sensor_demo),
     val activeNavigationQuestIdentity: QuestIdentity? = null,
     val rewardQuest: Quest? = null,
-)
+    val taskLoadStatus: TaskLoadStatus = TaskLoadStatus.AVAILABLE,
+    val failedTaskListIds: Set<String> = emptySet(),
+) {
+    fun taskStatusForList(selectedListId: String?): TaskLoadStatus = when {
+        taskLoadStatus == TaskLoadStatus.LOADING -> TaskLoadStatus.LOADING
+        selectedListId == null && failedTaskListIds.isNotEmpty() -> TaskLoadStatus.UNAVAILABLE
+        selectedListId in failedTaskListIds -> TaskLoadStatus.UNAVAILABLE
+        else -> taskLoadStatus
+    }
+}

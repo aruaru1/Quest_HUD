@@ -102,4 +102,7 @@
     <string name="source_review_error_commit_unknown">Couldn\'t confirm the save result. Saving is blocked to avoid overwriting. Choose Reload saved data.</string>
     <string name="source_review_error_write_failed">Couldn\'t save on this device. Previously saved content is kept. Check storage and try again.</string>
     <string name="source_review_error_published_locked">An added review can\'t be edited. Start a new input.</string>
+    <string name="source_review_replace_draft_title">Replace your draft with this conversation?</string>
+    <string name="source_review_replace_draft_text">Replacing the draft deletes the text you entered. Cancel to keep both the draft and this conversation.</string>
+    <string name="source_review_replace_draft_confirm">Replace draft</string>
 </resources>

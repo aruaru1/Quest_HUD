@@ -11,6 +11,10 @@ import androidx.xr.scenecore.scene
 /** The Android XR space the app asks the system for. */
 enum class XrSpaceRequest { HOME_SPACE, FULL_SPACE }
 
+/** Home Space may have no 3D content, and a device can report XR before its session is ready. */
+internal fun liveSpeechAllowed(hasSession: Boolean, xrDevice: Boolean, spatialContentEnabled: Boolean): Boolean =
+    !hasSession && !xrDevice && !spatialContentEnabled
+
 /**
  * Which space [followMode] needs, or null when the app is already there.
  *

@@ -1,6 +1,6 @@
 # Quest HUD project status
 
-Last source-aligned: 2026-10-22
+Last source-aligned: 2026-12-12
 
 The current reconstruction adds a microphone-independent path: source text review → evidence-linked manual actions → separate confirmation → actual durable device-local Quests. See [RECONSTRUCTION_PLAN.md](RECONSTRUCTION_PLAN.md) for the Claude/Astra synthesis and follow-up order. Translation, automatic extraction and new Google publication remain follow-ups. The current source/review, local Quests and their completion state now persist in app-private, backup-excluded storage; see [LOCAL_PERSISTENCE.md](LOCAL_PERSISTENCE.md).
 
@@ -31,6 +31,14 @@ Do not create a second source directory to register the Codex project. The saved
 - `Creation_Application` is separate provenance at `a48535b`; its previously reported user changes remain outside scope. It was not inspected or modified in this follow-up.
 
 ## Implemented
+
+### 0.2.4 fixes
+
+- Moving a transcript into source review requires confirmation before replacing a draft. Cancelling keeps both. Invalid review edits show the reason and cannot be applied.
+- Live speech is disabled in both XR spaces, including restored selections and delayed permission results.
+- Empty rails distinguish loading, unavailable and limited Tasks results. Demo completions stay local. A fresh, complete read can restore reopened tasks and clear earlier completion failures.
+- Today and Next recompute visible task nesting and direct child counts. The existing minute clock updates grouping across midnight and time-zone changes.
+- Absolute compass ticks and direction labels share the target marker scale.
 
 ### Quest HUD shell
 

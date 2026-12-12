@@ -9,7 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class HudSide { LEFT, RIGHT }
 
 /**
- * How the spatial HUD stays in view.
+ * How the spatial HUD stays in view. A HUD fixed in the room misses the point of the app, so
+ * [APP_FOLLOW] is the default.
  * [DEVICE_LOCK]: the app does not move the HUD; the system's Follow mode (header bar app icon,
  * Home Space only) can hold it to the view without app-side lag.
  * [APP_FOLLOW]: the app puts the HUD on the latest head pose every frame, without easing.
@@ -25,7 +26,7 @@ data class HudSettings(
     val scaleTenths: Int = HudScale.DEFAULT_TENTHS,
     val railSide: HudSide = HudSide.LEFT,
     val minimapCorner: HudSide = HudSide.LEFT,
-    val followMode: HudFollowMode = HudFollowMode.DEVICE_LOCK,
+    val followMode: HudFollowMode = HudFollowMode.APP_FOLLOW,
 ) {
     val scale: Float get() = scaleTenths / 10f
     val scheduleSide: HudSide get() = if (railSide == HudSide.LEFT) HudSide.RIGHT else HudSide.LEFT
@@ -88,9 +89,9 @@ fun effectiveHudScaleTenths(settings: HudSettings, inFullSpace: Boolean): Int {
     }
 }
 
-/** Escape hatch (long press on the gear): normal size and device lock, other choices kept. */
+/** Escape hatch (long press on the gear): normal size, locked to the view, other choices kept. */
 fun resetHudView(settings: HudSettings): HudSettings =
-    settings.copy(scaleTenths = HudScale.DEFAULT_TENTHS, followMode = HudFollowMode.DEVICE_LOCK)
+    settings.copy(scaleTenths = HudScale.DEFAULT_TENTHS, followMode = HudFollowMode.APP_FOLLOW)
 
 /** Restores settings from raw stored values, falling back to defaults for anything unknown. */
 fun decodeHudSettings(
@@ -141,6 +142,8 @@ class HudPreferences(context: Context) {
         const val KEY_SCALE_TENTHS = "scale_tenths"
         const val KEY_RAIL_SIDE = "rail_side"
         const val KEY_MINIMAP_CORNER = "minimap_corner"
-        const val KEY_FOLLOW_MODE = "follow_mode"
+        // Up to 0.2.6 "follow_mode" also stored the old device lock default whenever any other
+        // setting changed, so it cannot tell a choice from a default. It is no longer read.
+        const val KEY_FOLLOW_MODE = "hud_follow_mode"
     }
 }

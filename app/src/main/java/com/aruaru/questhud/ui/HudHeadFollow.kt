@@ -197,7 +197,7 @@ private fun instantFollow(): FollowMode =
 /**
  * Hosts the spatial HUD.
  *
- * [HudFollowMode.DEVICE_LOCK] (default) normally runs in Home Space as a 2D window (see
+ * [HudFollowMode.DEVICE_LOCK] normally runs in Home Space as a 2D window (see
  * [XrSpaceModeEffect]), where the system can keep it in view; if the app is in Full Space anyway,
  * a plain [Subspace] keeps the HUD still. The other modes move the HUD after the head pose.
  */

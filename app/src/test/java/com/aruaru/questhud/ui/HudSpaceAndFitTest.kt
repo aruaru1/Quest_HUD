@@ -60,7 +60,7 @@ class HudSpaceAndFitTest {
             scaleTenths = 16,
             railSide = HudSide.RIGHT,
             minimapCorner = HudSide.RIGHT,
-            followMode = HudFollowMode.APP_FOLLOW,
+            followMode = HudFollowMode.DEVICE_LOCK,
         )
         assertEquals(
             HudSettings(scaleTenths = 10, railSide = HudSide.RIGHT, minimapCorner = HudSide.RIGHT),

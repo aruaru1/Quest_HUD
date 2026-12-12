@@ -805,9 +805,9 @@ private fun XrSettings(
     SettingLabel(stringResource(R.string.hud_follow_mode_label))
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(
-            HudFollowMode.DEVICE_LOCK to R.string.hud_follow_mode_device_lock,
             HudFollowMode.APP_FOLLOW to R.string.hud_follow_mode_app_follow,
             HudFollowMode.APP_FOLLOW_SMOOTH to R.string.hud_follow_mode_app_follow_smooth,
+            HudFollowMode.DEVICE_LOCK to R.string.hud_follow_mode_device_lock,
         ).forEach { (mode, labelRes) ->
             val tag = "hud_follow_mode_${mode.name.lowercase()}"
             val onClick = { onUpdate { it.copy(followMode = mode) } }

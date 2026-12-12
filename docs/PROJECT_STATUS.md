@@ -32,6 +32,12 @@ Do not create a second source directory to register the Codex project. The saved
 
 ## Implemented
 
+### 0.2.7
+
+- ks: the HUD only makes sense when it is fixed in the user's view, not in the room. View lock (instant) is now the default and what the gear long-press resets to; MainActivity starts in Full Space. The follow choice saved by earlier versions is ignored once.
+- Until head tracking is allowed the HUD still stays in the room. Not checked on Aura.
+- Jetpack XR 1.0.0 has no public entity parented to the head, so the app moves the HUD itself. A quad layer in the OpenXR VIEW space is the candidate for a system-held lock; Android XR's behavior for it is not documented on the pages checked.
+
 ### 0.2.6
 
 - App follow was the product's reason to exist but stuttered: Compose XR 1.0.0-alpha16 restarted a smooth-step animation from zero on each head pose update. XR libraries are now Runtime/SceneCore/ARCore 1.0.0 and Compose XR 1.0.0-rc01 (Kotlin 2.2.20), which move the HUD continuously every frame.

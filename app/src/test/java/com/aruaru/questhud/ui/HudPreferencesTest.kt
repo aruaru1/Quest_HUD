@@ -43,10 +43,10 @@ class HudPreferencesTest {
     }
 
     @Test
-    fun followModeDefaultsToDeviceLockAndRestoresKnownValues() {
-        assertEquals(HudFollowMode.DEVICE_LOCK, HudSettings().followMode)
-        assertEquals(HudFollowMode.DEVICE_LOCK, decodeHudSettings(null, null, null, followMode = null).followMode)
-        assertEquals(HudFollowMode.DEVICE_LOCK, decodeHudSettings(null, null, null, followMode = "SPIN").followMode)
-        assertEquals(HudFollowMode.APP_FOLLOW, decodeHudSettings(null, null, null, followMode = "APP_FOLLOW").followMode)
+    fun followModeDefaultsToViewLockAndRestoresKnownValues() {
+        assertEquals(HudFollowMode.APP_FOLLOW, HudSettings().followMode)
+        assertEquals(HudFollowMode.APP_FOLLOW, decodeHudSettings(null, null, null, followMode = null).followMode)
+        assertEquals(HudFollowMode.APP_FOLLOW, decodeHudSettings(null, null, null, followMode = "SPIN").followMode)
+        assertEquals(HudFollowMode.DEVICE_LOCK, decodeHudSettings(null, null, null, followMode = "DEVICE_LOCK").followMode)
     }
 }

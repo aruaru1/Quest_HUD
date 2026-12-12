@@ -15,15 +15,15 @@
     <string name="hud_corner_bottom_left">左下</string>
     <string name="hud_corner_bottom_right">右下</string>
     <string name="hud_follow_mode_label">HUDの位置</string>
-    <string name="hud_follow_mode_device_lock">オフ – デバイスの固定を使う（既定）</string>
-    <string name="hud_follow_mode_app_follow">アプリで追従 – 即時</string>
-    <string name="hud_follow_mode_app_follow_smooth">アプリで追従 – なめらか</string>
-    <string name="hud_follow_mode_device_lock_hint">HUDは通常のウィンドウとして動作します。ウィンドウ上部のバーにあるアプリアイコンから「追従」を選ぶと、視界に表示され続けます。</string>
+    <string name="hud_follow_mode_device_lock">通常ウィンドウ – デバイスの「追従」を使う</string>
+    <string name="hud_follow_mode_app_follow">視界に固定 – 即時（既定）</string>
+    <string name="hud_follow_mode_app_follow_smooth">視界に固定 – なめらか</string>
+    <string name="hud_follow_mode_device_lock_hint">HUDは空間に置かれた通常のウィンドウになります。視界に表示し続けるには、ウィンドウ上部のバーにあるアプリアイコンから「追従」を選びます。</string>
     <string name="hud_follow_mode_app_follow_hint">アプリがフルスペースに切り替わり、HUDを毎フレーム視界に合わせます。</string>
     <string name="hud_follow_mode_app_follow_smooth_hint">アプリがフルスペースに切り替わり、HUDをなめらかに動かします。速く振り向くと少し遅れます。</string>
-    <string name="hud_follow_mode_needs_tracking">アプリで追従するにはヘッドトラッキングが必要です · 今はHUDを固定しています</string>
+    <string name="hud_follow_mode_needs_tracking">視界に固定するにはヘッドトラッキングが必要です · 今はHUDが空間に止まっています</string>
     <string name="hud_head_tracking_label">ヘッドトラッキング</string>
-    <string name="hud_head_tracking_rationale">ヘッドトラッキングを使うと、コンパスが頭の向きに合わせて回り、アプリでの追従もできます。</string>
+    <string name="hud_head_tracking_rationale">ヘッドトラッキングを使うと、HUDが視界に固定され、コンパスが頭の向きに合わせて回ります。</string>
     <string name="hud_head_tracking_on">オン · コンパスが頭の向きに追従します</string>
     <string name="hud_head_tracking_pending">開始しています…</string>
     <string name="hud_head_tracking_denied">オフ · 権限が拒否されました · コンパスはデバイスのセンサーを使用</string>
@@ -39,10 +39,10 @@
     <string name="hud_recalibrate_prompt_cancel">キャンセル</string>
     <string name="hud_recalibrate_prompt_sensor_note">現在コンパスはデバイスのセンサーを使っているため、すでにセンサーに合っています。</string>
     <string name="hud_compass_long_press_action">北を再調整</string>
-    <string name="hud_scale_effective">アプリで追従中は視界に収まるよう%1$sで表示します。</string>
+    <string name="hud_scale_effective">視界に収まるよう%1$sで表示します。</string>
     <string name="hud_reset_view_tip">HUDが見えないときは、歯車ボタンを長押ししてサイズと位置をリセットします。</string>
     <string name="hud_reset_view_action">HUDのサイズと位置をリセット</string>
-    <string name="hud_reset_view_done">HUDをリセット：サイズ1.0×、デバイスの固定</string>
+    <string name="hud_reset_view_done">HUDをリセット：サイズ1.0×、視界に固定</string>
     <string name="hud_settings_connections">接続とツール</string>
 
     <!-- App language (per-app locale) -->

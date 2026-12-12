@@ -22,7 +22,7 @@
     <string name="hud_follow_mode_label">HUD POSITION</string>
     <string name="hud_follow_mode_device_lock">Off – use device lock (default)</string>
     <string name="hud_follow_mode_app_follow">App follow (smooth)</string>
-    <string name="hud_follow_mode_device_lock_hint">The HUD runs as a normal window. Use your glasses\' screen lock button to keep it in view with no lag.</string>
+    <string name="hud_follow_mode_device_lock_hint">The HUD runs as a normal window. To keep it in view, select the app icon in the bar above the window, then Follow.</string>
     <string name="hud_follow_mode_app_follow_hint">The app switches to full space and moves the HUD after your head. It can trail slightly behind fast turns.</string>
     <string name="hud_follow_mode_needs_tracking">App follow needs head tracking · the HUD stays still for now</string>
     <string name="hud_head_tracking_label">HEAD TRACKING</string>
@@ -107,6 +107,11 @@
 
     <!-- Connections & tools -->
     <string name="hud_local_storage_error">Local storage error · check in text input</string>
+    <string name="hud_add_task">+ Add task</string>
+    <string name="hud_source_short">From text</string>
+    <string name="hud_reader_short">Reader</string>
+    <string name="hud_add_task_save">Save</string>
+    <string name="hud_add_task_hint">Saved on this device · due today</string>
     <string name="hud_create_tasks_from_source">Create tasks from text</string>
     <string name="hud_open_reader">READER · Existing feature</string>
     <string name="hud_task_list_filter">TASK LIST · %1$s</string>

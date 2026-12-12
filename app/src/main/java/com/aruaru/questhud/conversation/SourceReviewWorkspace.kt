@@ -2,7 +2,9 @@ package com.aruaru.questhud.conversation
 
 import com.aruaru.questhud.data.LocalWorkspaceSnapshot
 import com.aruaru.questhud.data.LocalWorkspaceStorage
+import com.aruaru.questhud.data.LocalWorkspaceCodec
 import com.aruaru.questhud.data.localQuestCandidates
+import com.aruaru.questhud.data.quickLocalQuest
 import com.aruaru.questhud.model.QuestIdentity
 import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.R
@@ -194,6 +196,29 @@ class SourceReviewWorkspace private constructor(
     /** Explicitly replaces just the current source/review. Existing quests remain. */
     fun startNew() = review { inputError = null; lastQueuedInput = ""; SourceReviewState() }
 
+    /**
+     * Saves one typed task without touching the current source or review. [onResult] gets null once
+     * the task is on disk, or the reason it was not saved, so the caller can keep the typed text.
+     */
+    fun quickAdd(title: String, onResult: (UiText?) -> Unit) {
+        if (blocked) {
+            onResult(UiText.of(R.string.source_review_error_write_failed))
+            return
+        }
+        val quest = try { quickLocalQuest(UUID.randomUUID().toString(), title.trim()) } catch (_: IllegalArgumentException) {
+            onResult(UiText.of(R.string.source_review_error_check_input))
+            return
+        }
+        if (snapshot.quests.size >= LocalWorkspaceCodec.MAX_QUESTS) {
+            onResult(UiText.of(R.string.source_review_error_quest_limit))
+            return
+        }
+        update(onDone = {
+            onResult(if (snapshot.quests.any { it.id == quest.id }) null
+                else snapshot.review.error ?: UiText.of(R.string.source_review_error_write_failed))
+        }) { current -> current.copy(quests = listOf(quest) + current.quests) }
+    }
+
     fun completeLocal(identity: QuestIdentity) = update { current ->
         current.copy(quests = current.quests.map { if (it.identity == identity) it.copy(completed = true) else it })
     }
@@ -214,9 +239,10 @@ class SourceReviewWorkspace private constructor(
 
     private fun review(transform: (SourceReviewState) -> SourceReviewState) = update { it.copy(review = transform(it.review)) }
 
-    private fun update(transform: (LocalWorkspaceSnapshot) -> LocalWorkspaceSnapshot) {
+    private fun update(onDone: () -> Unit = {}, transform: (LocalWorkspaceSnapshot) -> LocalWorkspaceSnapshot) {
         if (scope == null) {
             applyMemory(transform)
+            onDone()
             return
         }
         if (blocked) return
@@ -243,6 +269,7 @@ class SourceReviewWorkspace private constructor(
                 } finally {
                     pending--
                     expose()
+                    onDone()
                 }
             }
         }

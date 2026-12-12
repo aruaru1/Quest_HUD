@@ -63,6 +63,48 @@ class LocalWorkspacePersistenceTest {
         assertNotNull(fresh.state.value.error)
     }
 
+    @Test fun quickTaskSurvivesRestartAndKeepsTheOpenReview() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); ready(first)
+        val review = first.state.value.session
+        var result: UiText? = UiText.of(R.string.source_review_busy)
+        first.quickAdd("  우유 사기  ") { result = it }; first.saved()
+        assertNull(result)
+        first.quickAdd("우유 사기") { result = it }; first.saved()
+        val fresh = SourceReviewWorkspace(disk, this); fresh.saved()
+        assertEquals(listOf("우유 사기", "우유 사기"), fresh.localQuests.value.map { it.title })
+        assertEquals(2, fresh.localQuests.value.map { it.id }.distinct().size)
+        assertEquals(review, fresh.state.value.session)
+        fresh.completeLocal(fresh.localQuests.value.first().identity); fresh.saved()
+        assertTrue(disk.read().quests.first().completed)
+    }
+
+    @Test fun quickTaskKeepsAnUnsavedDraft() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        first.input("아직 쓰는 중")
+        first.quickAdd("우유 사기") {}; first.saved()
+        assertEquals("아직 쓰는 중", disk.read().review.input)
+        assertEquals("우유 사기", disk.read().quests.single().title)
+    }
+
+    @Test fun quickTaskReportsWhyItWasNotSaved() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        val results = mutableListOf<UiText?>()
+        first.quickAdd("   ") { results += it }
+        first.quickAdd("가".repeat(201)) { results += it }
+        disk.failWrite = true
+        first.quickAdd("우유 사기") { results += it }; first.saved()
+        assertEquals(listOf(
+            UiText.of(R.string.source_review_error_check_input),
+            UiText.of(R.string.source_review_error_check_input),
+            UiText.of(R.string.source_review_error_write_failed),
+        ), results)
+        assertTrue(first.localQuests.value.isEmpty())
+        disk.failWrite = false
+        first.quickAdd("우유 사기") { results += it }; first.saved()
+        assertNull(results.last())
+        assertEquals(1, first.localQuests.value.size)
+    }
+
     @Test fun pendingConfirmationIsNeverRestoredAsWritePermission() = run { disk ->
         val first = SourceReviewWorkspace(disk, this); ready(first)
         first.requestConfirmation(); first.saved()

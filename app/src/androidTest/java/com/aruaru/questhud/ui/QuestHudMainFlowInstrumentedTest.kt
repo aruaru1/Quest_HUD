@@ -75,6 +75,27 @@ class QuestHudMainFlowInstrumentedTest {
         localMutation { it.deleteAllLocal() }
     }
 
+    @Test fun hudAddsTaskAndOpensReaderDirectly() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeFalse("XR full-space launch requires its separate launcher/UAT",
+            context.packageManager.hasSystemFeature("android.software.xr.immersive") ||
+                context.packageManager.hasSystemFeature("android.software.xr.api.spatial"))
+        requirePersistenceTestEmulator()
+        awaitLocalSave(); localMutation { it.deleteAllLocal() }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            composeRule.onNodeWithTag("hud_add_task").performClick()
+            composeRule.onNodeWithTag("hud_add_task_save").assertIsNotEnabled()
+            composeRule.onNodeWithTag("hud_add_task_input").performTextInput("우유 사기")
+            composeRule.onNodeWithTag("hud_add_task_save").performClick(); awaitLocalSave()
+            composeRule.onNodeWithTag("hud_add_task_panel").assertDoesNotExist()
+            composeRule.onNodeWithText("우유 사기").assertIsDisplayed()
+            composeRule.onNodeWithTag("hud_open_reader").performClick()
+            composeRule.onNodeWithText(context.getString(R.string.reader_back_to_quests)).performClick()
+            composeRule.onNodeWithText("우유 사기").assertIsDisplayed()
+        }
+        localMutation { it.deleteAllLocal() }
+    }
+
     private fun scrollSource(tag: String) {
         composeRule.onNodeWithTag("source_content").performScrollToNode(hasTestTag(tag))
     }

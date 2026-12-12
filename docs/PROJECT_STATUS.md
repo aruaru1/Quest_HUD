@@ -32,6 +32,13 @@ Do not create a second source directory to register the Codex project. The saved
 
 ## Implemented
 
+### 0.2.5 (after the 2026-12-12 Aura check of 0.2.4)
+
+- Aura check of 0.2.4: see-through window, compass motion, north recalibration, reset, blocked XR microphone and bright-light legibility passed. App follow still lags and stutters; device-side pinning does not.
+- The HUD has direct entries for adding a task, source review and the Reader. A typed task is saved to the local workspace as due today; the current source or review is unchanged.
+- The compass source caption is larger because it was not visible on Aura. Its readability there still needs a check.
+- The device-lock hint names the system's Follow control (header bar app icon), not a hardware button.
+
 ### 0.2.4 fixes
 
 - Moving a transcript into source review requires confirmation before replacing a draft. Cancelling keeps both. Invalid review edits show the reason and cannot be applied.

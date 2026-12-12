@@ -260,7 +260,7 @@ private fun ReviewCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun reviewFieldColors() = OutlinedTextFieldDefaults.colors(
+internal fun reviewFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
     focusedLabelColor = ReviewMint, unfocusedLabelColor = ReviewMuted,
     focusedBorderColor = ReviewMint, unfocusedBorderColor = ReviewMuted,

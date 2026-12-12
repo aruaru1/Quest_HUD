@@ -26,15 +26,28 @@ internal fun localQuestCandidates(sessionId: String, actions: List<ApprovedActio
             action.evidenceUtteranceIds.distinct().size == action.evidenceUtteranceIds.size) {
             "Local quests require nonblank, unique evidence ids"
         }
-        val key = "${sessionId.length}:$sessionId${action.candidateId.length}:${action.candidateId}"
-        val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
-        Quest(
-            id = "conversation-local-" + digest.joinToString("") { "%02x".format(it) },
-            title = action.text,
-            timeLabel = LOCAL_QUEST_LABEL,
-            source = QuestSource.LOCAL,
-            scheduledEpochDay = today,
-            userCreated = true,
-        )
+        localQuest("${sessionId.length}:$sessionId${action.candidateId.length}:${action.candidateId}", action.text, today)
     }
+}
+
+/** A task typed on the HUD: no source text or evidence, due on the day it was added. */
+internal fun quickLocalQuest(uniqueId: String, title: String): Quest {
+    require(uniqueId.isNotBlank()) { "A quick quest requires an id" }
+    require(title.isNotBlank() && title.length <= MAX_ACTION_TEXT_LENGTH) {
+        "Local quest text must contain between 1 and $MAX_ACTION_TEXT_LENGTH characters"
+    }
+    return localQuest("quick:$uniqueId", title, LocalDate.now().toEpochDay())
+}
+
+/** The stored id format is fixed by [LocalWorkspaceCodec]; [key] only has to be unique. */
+private fun localQuest(key: String, title: String, epochDay: Long): Quest {
+    val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
+    return Quest(
+        id = "conversation-local-" + digest.joinToString("") { "%02x".format(it) },
+        title = title,
+        timeLabel = LOCAL_QUEST_LABEL,
+        source = QuestSource.LOCAL,
+        scheduledEpochDay = epochDay,
+        userCreated = true,
+    )
 }

@@ -74,7 +74,7 @@ dependencies {
     implementation("androidx.xr.scenecore:scenecore:1.0.0-beta01")
     implementation("androidx.xr.compose:compose:1.0.0-alpha16")
 
-    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    implementation("com.google.android.gms:play-services-auth:21.6.0")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

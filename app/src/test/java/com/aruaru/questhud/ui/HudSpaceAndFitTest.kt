@@ -20,6 +20,7 @@ class HudSpaceAndFitTest {
         assertNull(xrSpaceRequestFor(HudFollowMode.DEVICE_LOCK, inFullSpace = false))
         assertEquals(XrSpaceRequest.FULL_SPACE, xrSpaceRequestFor(HudFollowMode.APP_FOLLOW, inFullSpace = false))
         assertNull(xrSpaceRequestFor(HudFollowMode.APP_FOLLOW, inFullSpace = true))
+        assertEquals(XrSpaceRequest.FULL_SPACE, xrSpaceRequestFor(HudFollowMode.APP_FOLLOW_SMOOTH, inFullSpace = false))
     }
 
     @Test
@@ -34,6 +35,12 @@ class HudSpaceAndFitTest {
         assertEquals(HudScale.MIN_TENTHS, maxFittingScaleTenths(1000f, 1000f, 100f, 100f))
         assertEquals(HudScale.MAX_TENTHS, maxFittingScaleTenths(100f, 100f, 1000f, 1000f))
         assertEquals(HudScale.MIN_TENTHS, maxFittingScaleTenths(0f, 760f))
+    }
+
+    @Test
+    fun smoothAppFollowClampsTheDrawnScaleToo() {
+        val smooth = HudSettings(scaleTenths = 14, followMode = HudFollowMode.APP_FOLLOW_SMOOTH)
+        assertEquals(maxFittingScaleTenths(), effectiveHudScaleTenths(smooth, inFullSpace = true))
     }
 
     @Test

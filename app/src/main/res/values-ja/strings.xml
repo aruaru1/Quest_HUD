@@ -16,9 +16,11 @@
     <string name="hud_corner_bottom_right">右下</string>
     <string name="hud_follow_mode_label">HUDの位置</string>
     <string name="hud_follow_mode_device_lock">オフ – デバイスの固定を使う（既定）</string>
-    <string name="hud_follow_mode_app_follow">アプリで追従（なめらか）</string>
+    <string name="hud_follow_mode_app_follow">アプリで追従 – 即時</string>
+    <string name="hud_follow_mode_app_follow_smooth">アプリで追従 – なめらか</string>
     <string name="hud_follow_mode_device_lock_hint">HUDは通常のウィンドウとして動作します。ウィンドウ上部のバーにあるアプリアイコンから「追従」を選ぶと、視界に表示され続けます。</string>
-    <string name="hud_follow_mode_app_follow_hint">アプリがフルスペースに切り替わり、頭の動きに合わせてHUDを動かします。速く振り向くと少し遅れることがあります。</string>
+    <string name="hud_follow_mode_app_follow_hint">アプリがフルスペースに切り替わり、HUDを毎フレーム視界に合わせます。</string>
+    <string name="hud_follow_mode_app_follow_smooth_hint">アプリがフルスペースに切り替わり、HUDをなめらかに動かします。速く振り向くと少し遅れます。</string>
     <string name="hud_follow_mode_needs_tracking">アプリで追従するにはヘッドトラッキングが必要です · 今はHUDを固定しています</string>
     <string name="hud_head_tracking_label">ヘッドトラッキング</string>
     <string name="hud_head_tracking_rationale">ヘッドトラッキングを使うと、コンパスが頭の向きに合わせて回り、アプリでの追従もできます。</string>

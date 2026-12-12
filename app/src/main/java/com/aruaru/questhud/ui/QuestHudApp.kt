@@ -807,6 +807,7 @@ private fun XrSettings(
         listOf(
             HudFollowMode.DEVICE_LOCK to R.string.hud_follow_mode_device_lock,
             HudFollowMode.APP_FOLLOW to R.string.hud_follow_mode_app_follow,
+            HudFollowMode.APP_FOLLOW_SMOOTH to R.string.hud_follow_mode_app_follow_smooth,
         ).forEach { (mode, labelRes) ->
             val tag = "hud_follow_mode_${mode.name.lowercase()}"
             val onClick = { onUpdate { it.copy(followMode = mode) } }
@@ -827,8 +828,9 @@ private fun XrSettings(
         stringResource(
             when {
                 settings.followMode == HudFollowMode.DEVICE_LOCK -> R.string.hud_follow_mode_device_lock_hint
-                trackingActive -> R.string.hud_follow_mode_app_follow_hint
-                else -> R.string.hud_follow_mode_needs_tracking
+                !trackingActive -> R.string.hud_follow_mode_needs_tracking
+                settings.followMode == HudFollowMode.APP_FOLLOW_SMOOTH -> R.string.hud_follow_mode_app_follow_smooth_hint
+                else -> R.string.hud_follow_mode_app_follow_hint
             },
         ),
         color = Muted,

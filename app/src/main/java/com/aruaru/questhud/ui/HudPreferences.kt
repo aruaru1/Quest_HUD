@@ -12,9 +12,10 @@ enum class HudSide { LEFT, RIGHT }
  * How the spatial HUD stays in view.
  * [DEVICE_LOCK]: the app does not move the HUD; the system's Follow mode (header bar app icon,
  * Home Space only) can hold it to the view without app-side lag.
- * [APP_FOLLOW]: the app re-positions the HUD from the head pose (smoothed, some lag).
+ * [APP_FOLLOW]: the app puts the HUD on the latest head pose every frame, without easing.
+ * [APP_FOLLOW_SMOOTH]: the same, eased, so it trails a little but hides small head movements.
  */
-enum class HudFollowMode { DEVICE_LOCK, APP_FOLLOW }
+enum class HudFollowMode { DEVICE_LOCK, APP_FOLLOW, APP_FOLLOW_SMOOTH }
 
 /**
  * Display-only HUD preferences. Scale is stored in tenths so that repeated −/+ steps never
@@ -80,7 +81,7 @@ object SpatialHudGeometry {
  */
 fun effectiveHudScaleTenths(settings: HudSettings, inFullSpace: Boolean): Int {
     val saved = HudScale.clampTenths(settings.scaleTenths)
-    return if (settings.followMode == HudFollowMode.APP_FOLLOW && inFullSpace) {
+    return if (settings.followMode != HudFollowMode.DEVICE_LOCK && inFullSpace) {
         minOf(saved, maxFittingScaleTenths())
     } else {
         saved

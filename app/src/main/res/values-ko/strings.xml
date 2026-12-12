@@ -16,9 +16,11 @@
     <string name="hud_corner_bottom_right">오른쪽 아래</string>
     <string name="hud_follow_mode_label">HUD 위치</string>
     <string name="hud_follow_mode_device_lock">끄기 – 기기 고정 사용 (기본)</string>
-    <string name="hud_follow_mode_app_follow">앱 따라오기 (부드럽게)</string>
+    <string name="hud_follow_mode_app_follow">앱 따라오기 – 즉시</string>
+    <string name="hud_follow_mode_app_follow_smooth">앱 따라오기 – 부드럽게</string>
     <string name="hud_follow_mode_device_lock_hint">HUD가 일반 창으로 실행됩니다. 창 위쪽 막대의 앱 아이콘을 누르고 ‘연동’을 선택하면 창이 시야를 따라옵니다.</string>
-    <string name="hud_follow_mode_app_follow_hint">앱이 전체 공간으로 전환해 머리 움직임을 따라 HUD를 옮깁니다. 빠르게 돌면 조금 늦게 따라올 수 있습니다.</string>
+    <string name="hud_follow_mode_app_follow_hint">앱이 전체 공간으로 전환해 HUD를 매 프레임 시야에 맞춥니다.</string>
+    <string name="hud_follow_mode_app_follow_smooth_hint">앱이 전체 공간으로 전환해 HUD를 부드럽게 옮깁니다. 빠르게 돌면 조금 늦게 따라옵니다.</string>
     <string name="hud_follow_mode_needs_tracking">앱 따라오기에는 머리 추적이 필요합니다 · 지금은 HUD가 고정됩니다</string>
     <string name="hud_head_tracking_label">머리 추적</string>
     <string name="hud_head_tracking_rationale">머리 추적을 쓰면 나침반이 머리 방향대로 돌고, 앱 따라오기가 HUD를 옮길 수 있습니다.</string>

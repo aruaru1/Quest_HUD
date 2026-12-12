@@ -36,9 +36,9 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
 
-    implementation("androidx.xr.runtime:runtime:1.0.0-beta01")
-    implementation("androidx.xr.scenecore:scenecore:1.0.0-beta01")
-    implementation("androidx.xr.compose:compose:1.0.0-alpha16")
+    implementation("androidx.xr.runtime:runtime:1.0.0")
+    implementation("androidx.xr.scenecore:scenecore:1.0.0")
+    implementation("androidx.xr.compose:compose:1.0.0-rc01")
 
     testImplementation("junit:junit:4.13.2")
 }

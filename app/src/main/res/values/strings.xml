@@ -21,9 +21,11 @@
     <string name="hud_corner_bottom_right">Bottom right</string>
     <string name="hud_follow_mode_label">HUD POSITION</string>
     <string name="hud_follow_mode_device_lock">Off – use device lock (default)</string>
-    <string name="hud_follow_mode_app_follow">App follow (smooth)</string>
+    <string name="hud_follow_mode_app_follow">App follow – instant</string>
+    <string name="hud_follow_mode_app_follow_smooth">App follow – smooth</string>
     <string name="hud_follow_mode_device_lock_hint">The HUD runs as a normal window. To keep it in view, select the app icon in the bar above the window, then Follow.</string>
-    <string name="hud_follow_mode_app_follow_hint">The app switches to full space and moves the HUD after your head. It can trail slightly behind fast turns.</string>
+    <string name="hud_follow_mode_app_follow_hint">The app switches to full space and keeps the HUD on your view every frame.</string>
+    <string name="hud_follow_mode_app_follow_smooth_hint">The app switches to full space and eases the HUD after your head. It trails slightly behind fast turns.</string>
     <string name="hud_follow_mode_needs_tracking">App follow needs head tracking · the HUD stays still for now</string>
     <string name="hud_head_tracking_label">HEAD TRACKING</string>
     <string name="hud_head_tracking_rationale">Head tracking turns the compass with your head and lets App follow move the HUD.</string>

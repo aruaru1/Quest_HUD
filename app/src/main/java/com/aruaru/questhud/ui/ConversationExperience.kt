@@ -221,7 +221,7 @@ fun ConversationExperience(
                     onClick = {
                         showEndConfirmation = false
                         if (hasCapturedUtterances) {
-                            session = session.stop(System.currentTimeMillis())
+                            session = session.stopCapture(System.currentTimeMillis())
                         } else {
                             onClose()
                         }
@@ -379,7 +379,7 @@ fun ConversationExperience(
                             session.resume()
                         }
                     },
-                    onEnd = { session = session.stop(System.currentTimeMillis()) },
+                    onEnd = { session = session.stopCapture(System.currentTimeMillis()) },
                 )
                 ConversationStatus.PROCESSING -> ProcessingPanel()
                 ConversationStatus.REVIEW -> Unit
@@ -1052,7 +1052,18 @@ private fun LiveConversationControls(
                 }
             }
 
-            ConversationSpeechPhase.BETWEEN_UTTERANCES -> {
+            ConversationSpeechPhase.BETWEEN_UTTERANCES -> if (captureState.utteranceLimitReached) {
+                Text(
+                    stringResource(R.string.conversation_live_limit, ConversationSession.MAX_UTTERANCES),
+                    color = ConversationGold,
+                    lineHeight = 20.sp,
+                    modifier = Modifier.testTag("live_limit"),
+                )
+                Button(
+                    onClick = onFinish,
+                    modifier = Modifier.fillMaxWidth().testTag("live_finish"),
+                ) { Text(stringResource(R.string.conversation_stop_input)) }
+            } else {
                 Text(stringResource(R.string.conversation_live_between), color = ConversationMint)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SpeakerChoice(
@@ -1126,6 +1137,13 @@ private fun LiveConversationControls(
                         onClick = { onRetry() },
                         modifier = Modifier.fillMaxWidth().testTag("live_retry"),
                     ) { Text(stringResource(R.string.conversation_back_to_waiting)) }
+                }
+                if (onSourceReview != null && session.utterances.isNotEmpty()) {
+                    // The failed capture stays on this screen until the review has really been saved.
+                    OutlinedButton(
+                        onClick = { onSourceReview(session.stopAfterError(System.currentTimeMillis())) },
+                        modifier = Modifier.fillMaxWidth().testTag("live_error_review"),
+                    ) { Text(stringResource(R.string.conversation_live_error_review)) }
                 }
                 OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.conversation_back))
@@ -1650,7 +1668,6 @@ private val speechMessageResources: Map<String, Int> = mapOf(
     AndroidSpeechRecognizerFactory.UNAVAILABLE_DISCLOSURE to R.string.conversation_speech_disclosure_unavailable,
     ConversationSpeechController.CAPABILITY_UNKNOWN_MESSAGE to R.string.conversation_speech_capability_unknown,
     ConversationSpeechController.RECOGNITION_UNSUPPORTED_MESSAGE to R.string.conversation_speech_unsupported,
-    ConversationSpeechController.INVALID_TIMING_MESSAGE to R.string.conversation_speech_invalid_timing,
     ConversationSpeechController.RECOGNITION_FAILED_MESSAGE to R.string.conversation_speech_failed,
     SegmentedSpeechRecognizerPort.CLOSED_MESSAGE to R.string.conversation_speech_error_closed,
     SegmentedSpeechRecognizerPort.UNAVAILABLE_MESSAGE to R.string.conversation_speech_error_unavailable,

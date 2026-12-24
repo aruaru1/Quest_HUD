@@ -165,4 +165,15 @@ class ScriptedConversationTest {
         assertTrue(utterance.startedAt >= requireNotNull(session.startedAt))
         assertTrue(utterance.startedAt <= utterance.endedAt)
     }
+
+    @Test
+    fun `a clock that moves backwards keeps capture valid`() {
+        val session = newScriptedConversation()
+            .start(10_000L)
+            .appendNextScriptedUtterance(12_000L)
+            .appendNextScriptedUtterance(5_000L)
+
+        assertEquals(2, session.utterances.size)
+        assertEquals(12_000L, session.utterances.last().endedAt)
+    }
 }

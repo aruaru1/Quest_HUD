@@ -108,6 +108,15 @@
     <string name="hud_reader_short">리더</string>
     <string name="hud_add_task_save">저장</string>
     <string name="hud_add_task_hint">이 기기에 저장 · 오늘 할 일로 추가</string>
+    <string name="hud_undo">되돌리기</string>
+    <string name="hud_task_edit">수정</string>
+    <string name="hud_task_edit_title">할 일 수정</string>
+    <string name="hud_task_edit_hint">이 기기에 저장</string>
+    <string name="hud_task_edit_description">%1$s 수정</string>
+    <string name="hud_task_delete">삭제</string>
+    <string name="hud_task_delete_confirm">이 할 일을 삭제할까요? 되돌릴 수 없습니다.</string>
+    <string name="hud_task_linked">등록을 마친 현재 원문과 연결된 할 일입니다. 원문 화면에서 새 원문을 시작하면 수정하거나 삭제할 수 있습니다.</string>
+    <string name="hud_task_missing">이미 없는 할 일입니다.</string>
     <string name="hud_create_tasks_from_source">원문에서 할 일 만들기</string>
     <string name="hud_open_reader">READER · 기존 기능</string>
     <string name="hud_task_list_filter">할 일 목록 · %1$s</string>

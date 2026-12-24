@@ -6,8 +6,10 @@
     <string name="source_review_recovery_text">원문과 로컬 Quest 파일을 빈 내용으로 교체합니다. 복구할 수 없습니다. 새 버전 파일일 수 있으므로 앱 업데이트와 다시 불러오기를 먼저 확인하세요.</string>
     <string name="source_review_recovery_confirm">저장 파일 초기화</string>
 
-    <string name="source_review_cleanup_title">이전 검토의 완료 Quest를 삭제할까요?</string>
-    <string name="source_review_cleanup_text">현재 원문과 연결된 등록 Quest는 유지합니다. 이전 검토의 완료 Quest만 삭제하며 되돌릴 수 없습니다.</string>
+    <plurals name="source_review_cleanup_title">
+        <item quantity="other">완료한 Quest %d개를 삭제할까요?</item>
+    </plurals>
+    <string name="source_review_cleanup_text">직접 추가한 Quest와 이전 원문에서 만든 Quest 중 완료한 것을 삭제합니다. 현재 원문과 연결된 Quest는 유지합니다. 되돌릴 수 없습니다.</string>
     <string name="source_review_cleanup_confirm">완료 Quest 정리</string>
 
     <string name="source_review_new_title">현재 원문을 삭제하고 새로 시작할까요?</string>
@@ -22,6 +24,9 @@
     <string name="source_review_discard_text">원문과 검토는 기기에 저장되어 앱 종료 후에도 유지됩니다. 현재 원문을 삭제하면 되돌릴 수 없습니다. 등록한 Quest는 유지됩니다.</string>
     <string name="source_review_discard_keep">유지하고 Quest로</string>
     <string name="source_review_discard_delete">삭제하고 나가기</string>
+    <string name="source_review_discard_unsaved">마지막 입력을 저장하지 못했습니다</string>
+    <string name="source_review_discard_leave_unsaved">저장하지 않고 나가기</string>
+    <string name="source_review_discard_candidate">아직 추가하지 않은 할 일 입력은 남지 않습니다.</string>
 
     <string name="source_review_edit_source_title">원문 수정</string>
     <string name="source_review_edit_action_title">할 일 수정</string>
@@ -80,7 +85,7 @@
     <string name="source_review_followup_note">Google Tasks·Calendar 신규 등록과 번역은 후속 기능입니다.</string>
 
     <string name="source_review_retention_count">%1$d/1,000개 로컬 Quest 저장됨</string>
-    <string name="source_review_cleanup_button">이전 검토의 완료 Quest 정리</string>
+    <string name="source_review_cleanup_button">완료 Quest 정리 (%1$d개)</string>
     <string name="source_review_retention_note">현재 원문·검토 1건과 로컬 Quest를 기기에 보관합니다. 자동 백업 없음. 앱 삭제·데이터 초기화 시 삭제됩니다.</string>
     <string name="source_review_delete_all_button">로컬 저장 내용 모두 삭제</string>
     <string name="source_review_back">Quest로 돌아가기</string>

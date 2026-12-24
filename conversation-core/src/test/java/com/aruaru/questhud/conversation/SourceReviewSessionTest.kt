@@ -233,4 +233,37 @@ class SourceReviewSessionTest {
         endedAt = 12L,
         transcript = "Send the draft",
     )
+
+    @Test
+    fun failedCaptureKeepsItsConfirmedSourceReviewable() {
+        val captured = ConversationSession(id = "s", sourceLanguage = "ja", targetLanguage = "ko")
+            .start(100L)
+            .appendUtterance(Utterance("u1", 0, 110L, 200L, Speaker.SELF, "確定した文"))
+        listOf(ConversationErrorSeverity.FATAL, ConversationErrorSeverity.RECOVERABLE).forEach { severity ->
+            val review = captured.fail("stopped", severity).stopAfterError(now = 50L).openSourceReview()
+
+            assertEquals("確定した文", review.utterances.single().transcript)
+            assertEquals(200L, review.endedAt)
+            assertNull(review.error)
+        }
+    }
+
+    @Test
+    fun onlyAStartedFailedCaptureCanBeStoppedAfterAnError() {
+        val ready = ConversationSession(id = "s", sourceLanguage = "ja", targetLanguage = "ko")
+        assertThrows(IllegalArgumentException::class.java) { ready.start(1L).stopAfterError(2L) }
+        assertThrows(IllegalArgumentException::class.java) {
+            ready.fail("unsupported", ConversationErrorSeverity.FATAL).stopAfterError(2L)
+        }
+    }
+
+    @Test
+    fun captureCanStopWhenTheClockMovedBackwards() {
+        val captured = ConversationSession(id = "s", sourceLanguage = "ja", targetLanguage = "ko")
+            .start(100L)
+            .appendUtterance(Utterance("u1", 0, 110L, 200L, Speaker.SELF, "文"))
+
+        assertEquals(200L, captured.stopCapture(now = 50L).endedAt)
+        assertEquals(300L, captured.stopCapture(now = 300L).endedAt)
+    }
 }

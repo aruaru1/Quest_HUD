@@ -284,6 +284,40 @@ class ConversationSpeechControllerTest {
         assertFalse(controller.beginNextUtterance(Speaker.SELF))
     }
 
+    @Test
+    fun `a clock that moves backwards keeps the recognized utterance`() {
+        val recognizer = FakeRecognizer()
+        val controller = controller(recognizer)
+        controller.begin(Speaker.PARTICIPANT)
+
+        recognizer.emit(TranscriptEvent.Final("時計が戻った", 400L, 500L))
+
+        assertEquals(ConversationCapturePhase.BETWEEN_UTTERANCES, controller.phase)
+        val utterance = controller.session.utterances.single()
+        assertEquals("時計が戻った", utterance.transcript)
+        assertEquals(1_000L, utterance.startedAt)
+        assertEquals(1_000L, utterance.endedAt)
+        clock.now = 300L
+        assertTrue(controller.finish())
+        assertEquals(1_000L, controller.session.endedAt)
+    }
+
+    @Test
+    fun `the review limit stops another utterance and still finishes`() {
+        val recognizer = FakeRecognizer()
+        val controller = controller(recognizer)
+        repeat(ConversationSession.MAX_UTTERANCES) { index ->
+            assertTrue(if (index == 0) controller.begin(Speaker.SELF) else controller.beginNextUtterance(Speaker.SELF))
+            recognizer.emit(TranscriptEvent.Final("文$index", 1_010L, 1_020L))
+        }
+
+        assertFalse(controller.beginNextUtterance(Speaker.SELF))
+        assertEquals(ConversationSession.MAX_UTTERANCES, recognizer.startCount)
+        assertEquals(ConversationCapturePhase.BETWEEN_UTTERANCES, controller.phase)
+        assertTrue(controller.finish())
+        assertEquals(ConversationSession.MAX_UTTERANCES, controller.session.openSourceReview().utterances.size)
+    }
+
     private fun controller(
         recognizer: FakeRecognizer,
         participantLabel: String = Participant.DEFAULT_PARTICIPANT_LABEL,

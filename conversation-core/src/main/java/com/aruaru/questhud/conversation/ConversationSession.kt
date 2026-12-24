@@ -176,6 +176,20 @@ data class ConversationSession(
         )
     }
 
+    /** Stops at [now], or at the last captured moment when the device clock moved backwards. */
+    fun stopCapture(now: Long): ConversationSession = stop(captureTime(now))
+
+    /** [now] kept within this capture, for a device clock that can move backwards. */
+    fun captureTime(now: Long): Long =
+        maxOf(now, requireNotNull(startedAt), utterances.maxOfOrNull(Utterance::endedAt) ?: 0L)
+
+    /** Ends a failed capture so that its confirmed source can still be reviewed. */
+    fun stopAfterError(now: Long): ConversationSession {
+        require(status == ConversationStatus.ERROR) { "Conversation is not in an error state" }
+        require(startedAt != null) { "A capture that never started has no source" }
+        return copy(status = ConversationStatus.PROCESSING, error = null, endedAt = endedAt ?: captureTime(now))
+    }
+
     fun completeProcessing(result: ConversationPostProcessingResult): ConversationSession {
         require(status == ConversationStatus.PROCESSING) { "Post-processing is not active" }
         val utteranceIds = utterances.mapTo(mutableSetOf()) { it.id }

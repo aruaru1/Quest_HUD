@@ -89,6 +89,8 @@
     <string name="conversation_live_ended">Voice input has ended.</string>
     <string name="conversation_source_review_cta">Review source and create tasks</string>
     <string name="conversation_live_error_title">Voice input can\'t continue.</string>
+    <string name="conversation_live_error_review">Review the source so far</string>
+    <string name="conversation_live_limit">This conversation reached the %1$d-utterance limit. Stop input to review the source, then continue in a new conversation.</string>
     <string name="conversation_live_preparing">Preparing voice input.</string>
     <string name="conversation_source_final">Source confirmed</string>
     <string name="conversation_source_provisional">Recognizing · provisional</string>
@@ -143,7 +145,6 @@
     <string name="conversation_due_unset">Not set</string>
     <string name="conversation_speech_capability_unknown">Couldn\'t check speech recognition support.</string>
     <string name="conversation_speech_unsupported">Speech recognition isn\'t available on this device.</string>
-    <string name="conversation_speech_invalid_timing">The speech recognition result had invalid timing.</string>
     <string name="conversation_speech_failed">An error occurred during speech recognition.</string>
     <string name="conversation_speech_scripted_only">This test environment doesn\'t use the device microphone.</string>
     <string name="conversation_speech_disclosure_on_device">Uses the device\'s on-device speech recognition. Recognition audio isn\'t sent to remote servers.</string>

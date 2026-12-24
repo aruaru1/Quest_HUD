@@ -104,6 +104,24 @@ class InputProtectionInstrumentedTest {
         assertTrue(disk.snapshot.quests.isEmpty())
     }
 
+    @Test fun taskOfTheRegisteredSourceExplainsWhyItIsLocked() {
+        listOf<() -> Unit>(
+            { workspace.input("금요일까지 초안을 보내겠습니다.") },
+            { workspace.reviewText() },
+            { workspace.addAction("초안 보내기", workspace.state.value.session!!.utterances.single().id) },
+            { workspace.decide(workspace.state.value.session!!.review!!.actionCandidates.single().id, true) },
+            { workspace.requestConfirmation() },
+            { workspace.publishConfirmed() },
+        ).forEach { InstrumentationRegistry.getInstrumentation().runOnMainSync(it); awaitLocalSave(workspace) }
+        val linked = workspace.localQuests.value.single().id
+        showHud("우유 사기")
+        composeRule.onNodeWithContentDescription(string(R.string.hud_rail_expand)).performClick()
+        composeRule.onNodeWithTag("quest_edit_$linked").performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.hud_task_linked)).assertIsDisplayed()
+        composeRule.onNodeWithTag("hud_edit_task_input").assertDoesNotExist()
+        composeRule.onNodeWithTag("hud_edit_task_delete").assertDoesNotExist()
+    }
+
     @Test fun leavingTheEditorWaitsForTheSaveAndKeepsTheTextOnFailure() {
         var closed = 0
         composeRule.setContent { SourceReviewExperience(workspace, ConversationModeCoordinator(), onClose = { closed++ }) }

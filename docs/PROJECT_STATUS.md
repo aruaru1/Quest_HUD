@@ -32,6 +32,15 @@ Do not create a second source directory to register the Codex project. The saved
 
 ## Implemented
 
+### 0.2.10 (task and input protection)
+
+- The completion notice is drawn inside the HUD panel. It used to sit outside the Subspace, which Full Space hides. The user's own tasks show it for 5 seconds with an undo button; other completions keep the brief 1.1 seconds.
+- The user's own device-local tasks can be renamed and deleted from the expanded rail. Tasks linked to the currently registered source stay locked until a new source is started, because the stored review and its tasks are validated as one pair. The storage format is unchanged.
+- Leaving source review, adding a candidate and editing text finish only after the save succeeds. A failed save keeps the typed text and offers a retry.
+- A failed voice capture can still be opened for review. Capture stops at the 50 utterances that review supports, and a device clock that moves backwards no longer ends or crashes a capture.
+- Completed-task cleanup states what it removes and how many. The DeX editor keeps its text when the window width changes.
+- Not checked on Aura.
+
 ### 0.2.9 (trial build)
 
 - ks: the HUD flickers only while the head turns.

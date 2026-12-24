@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +58,9 @@ fun DexCompanionApp(
     onSend: (ClipDraft) -> String?,
 ) {
     MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Mint)) {
+        // Above the width check: resizing the window switches the layout and must keep the edits.
+        val draft = remember(incomingDraft) { mutableStateOf(incomingDraft) }
+        val errorMessage = remember(incomingDraft) { mutableStateOf<String?>(null) }
         Surface(color = Ink, modifier = Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = maxWidth >= 840.dp
@@ -66,7 +70,7 @@ fun DexCompanionApp(
                         horizontalArrangement = Arrangement.spacedBy(28.dp),
                     ) {
                         IntroPanel(Modifier.weight(0.8f).fillMaxHeight())
-                        DraftPanel(incomingDraft, onSend, Modifier.weight(1.2f).fillMaxHeight())
+                        DraftPanel(draft, errorMessage, onSend, Modifier.weight(1.2f).fillMaxHeight())
                     }
                 } else {
                     Column(
@@ -74,7 +78,7 @@ fun DexCompanionApp(
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         IntroPanel(Modifier.fillMaxWidth())
-                        DraftPanel(incomingDraft, onSend, Modifier.fillMaxWidth())
+                        DraftPanel(draft, errorMessage, onSend, Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -129,14 +133,14 @@ private fun IntroPanel(modifier: Modifier = Modifier) {
 
 @Composable
 private fun DraftPanel(
-    incomingDraft: ClipDraft,
+    draftState: MutableState<ClipDraft>,
+    errorState: MutableState<String?>,
     onSend: (ClipDraft) -> String?,
     modifier: Modifier = Modifier,
 ) {
-    var title by remember(incomingDraft) { mutableStateOf(incomingDraft.title) }
-    var sourceUrl by remember(incomingDraft) { mutableStateOf(incomingDraft.sourceUrl) }
-    var selectedText by remember(incomingDraft) { mutableStateOf(incomingDraft.selectedText) }
-    var errorMessage by remember(incomingDraft) { mutableStateOf<String?>(null) }
+    var draft by draftState
+    var errorMessage by errorState
+    val (title, sourceUrl, selectedText) = draft
     val sendFocusRequester = remember { FocusRequester() }
     val sendDescription = stringResource(R.string.dex_send_description)
 
@@ -151,7 +155,7 @@ private fun DraftPanel(
 
         OutlinedTextField(
             value = title,
-            onValueChange = { if (it.length <= ReaderClip.MAX_TITLE_LENGTH) title = it },
+            onValueChange = { if (it.length <= ReaderClip.MAX_TITLE_LENGTH) draft = draft.copy(title = it) },
             label = { Text(stringResource(R.string.dex_source_title)) },
             supportingText = { Text("${title.length} / ${ReaderClip.MAX_TITLE_LENGTH}") },
             singleLine = true,
@@ -159,7 +163,7 @@ private fun DraftPanel(
         )
         OutlinedTextField(
             value = sourceUrl,
-            onValueChange = { if (it.length <= ReaderClip.MAX_URL_LENGTH) sourceUrl = it },
+            onValueChange = { if (it.length <= ReaderClip.MAX_URL_LENGTH) draft = draft.copy(sourceUrl = it) },
             label = { Text(stringResource(R.string.dex_source_url)) },
             supportingText = { Text(stringResource(R.string.dex_http_only)) },
             singleLine = true,
@@ -168,7 +172,7 @@ private fun DraftPanel(
         )
         OutlinedTextField(
             value = selectedText,
-            onValueChange = { if (it.length <= ReaderClip.MAX_TEXT_LENGTH) selectedText = it },
+            onValueChange = { if (it.length <= ReaderClip.MAX_TEXT_LENGTH) draft = draft.copy(selectedText = it) },
             label = { Text(stringResource(R.string.dex_selected_text)) },
             supportingText = { Text("${selectedText.length} / ${ReaderClip.MAX_TEXT_LENGTH}") },
             minLines = 7,
@@ -191,7 +195,7 @@ private fun DraftPanel(
         }
         Button(
             onClick = {
-                errorMessage = onSend(ClipDraft(title, sourceUrl, selectedText))
+                errorMessage = onSend(draft)
             },
             enabled = selectedText.isNotBlank(),
             colors = ButtonDefaults.buttonColors(

@@ -119,6 +119,15 @@
     <string name="hud_reader_short">Reader</string>
     <string name="hud_add_task_save">Save</string>
     <string name="hud_add_task_hint">Saved on this device · due today</string>
+    <string name="hud_undo">Undo</string>
+    <string name="hud_task_edit">Edit</string>
+    <string name="hud_task_edit_title">Edit task</string>
+    <string name="hud_task_edit_hint">Saved on this device</string>
+    <string name="hud_task_edit_description">Edit %1$s</string>
+    <string name="hud_task_delete">Delete</string>
+    <string name="hud_task_delete_confirm">Delete this task? This can\'t be undone.</string>
+    <string name="hud_task_linked">This task belongs to the source you registered. Start a new source on the source screen, then edit or delete it.</string>
+    <string name="hud_task_missing">This task no longer exists.</string>
     <string name="hud_create_tasks_from_source">Create tasks from text</string>
     <string name="hud_open_reader">READER · Existing feature</string>
     <string name="hud_task_list_filter">TASK LIST · %1$s</string>

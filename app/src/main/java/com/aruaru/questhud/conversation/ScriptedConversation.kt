@@ -42,7 +42,7 @@ fun newScriptedConversation(id: String = "scripted-conversation"): ConversationS
 fun ConversationSession.appendNextScriptedUtterance(now: Long): ConversationSession {
     require(status == ConversationStatus.LISTENING) { "Scripted input requires listening" }
     val line = scriptedLines.getOrNull(utterances.size) ?: return this
-    val capturedAt = now
+    val capturedAt = captureTime(now)
     val captureStartedAt = maxOf(requireNotNull(startedAt), capturedAt - 1_200L)
     return appendUtterance(
         Utterance(

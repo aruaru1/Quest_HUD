@@ -8,8 +8,11 @@
     <string name="source_review_recovery_text">This replaces the source text and local quest file with empty content. It can\'t be undone. The file may be from a newer version, so check for an app update and try reloading first.</string>
     <string name="source_review_recovery_confirm">Reset saved file</string>
 
-    <string name="source_review_cleanup_title">Delete completed quests from earlier reviews?</string>
-    <string name="source_review_cleanup_text">Quests added from the current source are kept. Only completed quests from earlier reviews are deleted, and this can\'t be undone.</string>
+    <plurals name="source_review_cleanup_title">
+        <item quantity="one">Delete %d completed quest?</item>
+        <item quantity="other">Delete %d completed quests?</item>
+    </plurals>
+    <string name="source_review_cleanup_text">Deletes completed quests you typed yourself and those from earlier sources. Quests linked to the current source are kept. This can\'t be undone.</string>
     <string name="source_review_cleanup_confirm">Clean up completed quests</string>
 
     <string name="source_review_new_title">Delete the current source and start over?</string>
@@ -24,6 +27,9 @@
     <string name="source_review_discard_text">The source and review are saved on this device and kept after the app closes. Deleting the current source can\'t be undone. Quests you added are kept.</string>
     <string name="source_review_discard_keep">Keep and go to quests</string>
     <string name="source_review_discard_delete">Delete and leave</string>
+    <string name="source_review_discard_unsaved">Couldn\'t save the latest input</string>
+    <string name="source_review_discard_leave_unsaved">Leave without saving</string>
+    <string name="source_review_discard_candidate">The task you typed but haven\'t added yet won\'t be kept.</string>
 
     <string name="source_review_edit_source_title">Edit source</string>
     <string name="source_review_edit_action_title">Edit task</string>
@@ -84,7 +90,7 @@
     <string name="source_review_followup_note">Creating Google Tasks or Calendar items and translation are planned for later.</string>
 
     <string name="source_review_retention_count">%1$d/1,000 local quests saved</string>
-    <string name="source_review_cleanup_button">Clean up completed quests from earlier reviews</string>
+    <string name="source_review_cleanup_button">Clean up completed quests (%1$d)</string>
     <string name="source_review_retention_note">One current source/review and your local quests are kept on this device. No automatic backup. They are deleted if the app is uninstalled or its data is cleared.</string>
     <string name="source_review_delete_all_button">Delete all local data</string>
     <string name="source_review_back">Back to quests</string>

@@ -36,6 +36,10 @@ data class ConversationSpeechState(
         get() = phase == ConversationCapturePhase.STARTING ||
             phase == ConversationCapturePhase.LISTENING ||
             phase == ConversationCapturePhase.SPEAKING
+
+    /** Source review cannot take more; the user finishes here and reviews what was captured. */
+    val utteranceLimitReached: Boolean
+        get() = session.utterances.size >= ConversationSession.MAX_UTTERANCES
 }
 
 /**
@@ -264,7 +268,7 @@ class ConversationSpeechController(
                 current.phase == ConversationCapturePhase.BETWEEN_UTTERANCES &&
                     current.session.status == ConversationStatus.LISTENING
             }
-            if (!validBoundary || segmentOpen) return false
+            if (!validBoundary || segmentOpen || current.utteranceLimitReached) return false
 
             if (!recognitionCapability.available) {
                 mutableCaptureState.value = current.copy(
@@ -368,26 +372,20 @@ class ConversationSpeechController(
             completeNoSpeechLocked(current)
             return
         }
-        val sessionStart = requireNotNull(current.session.startedAt)
-        if (event.startedAt < sessionStart || event.endedAt < event.startedAt) {
-            failLocked(
-                current = current,
-                message = INVALID_TIMING_MESSAGE,
-                severity = ConversationErrorSeverity.FATAL,
-            )
-            return
-        }
+        // The device clock can move backwards during a segment. The words matter more than the times.
+        val startedAt = maxOf(event.startedAt, requireNotNull(current.session.startedAt))
+        val endedAt = maxOf(event.endedAt, startedAt)
 
         val utterance = Utterance(
             id = "${current.session.id}-utterance-${current.session.utterances.size + 1}",
             sequence = current.session.utterances.size,
-            startedAt = event.startedAt,
-            endedAt = event.endedAt,
+            startedAt = startedAt,
+            endedAt = endedAt,
             speaker = requireNotNull(current.selectedSpeaker),
             transcript = text,
         )
         val appended = current.session.appendUtterance(utterance)
-        completeTerminalLocked(current.copy(session = appended), event.endedAt)
+        completeTerminalLocked(current.copy(session = appended), endedAt)
     }
 
     private fun completeNoSpeechLocked(current: ConversationSpeechState) {
@@ -456,7 +454,6 @@ class ConversationSpeechController(
         // Stable message identifiers; the Conversation UI maps them to localized string resources.
         internal const val CAPABILITY_UNKNOWN_MESSAGE = "음성 인식 기능을 확인할 수 없습니다."
         internal const val RECOGNITION_UNSUPPORTED_MESSAGE = "이 기기에서는 음성 인식을 사용할 수 없습니다."
-        internal const val INVALID_TIMING_MESSAGE = "음성 인식 결과의 시간 정보가 올바르지 않습니다."
         internal const val RECOGNITION_FAILED_MESSAGE = "음성 인식 중 오류가 발생했습니다."
     }
 }

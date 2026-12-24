@@ -105,6 +105,147 @@ class LocalWorkspacePersistenceTest {
         assertEquals(1, first.localQuests.value.size)
     }
 
+    @Test fun completedTaskCanBeUndoneAndSurvivesRestart() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        first.quickAdd("우유 사기") {}; first.saved()
+        val id = first.localQuests.value.single().identity
+        first.completeLocal(id); first.saved()
+        disk.failWrite = true
+        var result: UiText? = null
+        first.undoCompleteLocal(id) { result = it }; first.saved()
+        assertEquals(UiText.of(R.string.source_review_error_write_failed), result)
+        assertTrue(first.localQuests.value.single().completed)
+        disk.failWrite = false
+        first.undoCompleteLocal(id) { result = it }; first.saved()
+        assertNull(result)
+        assertFalse(first.localQuests.value.single().completed)
+        assertFalse(disk.read().quests.single().completed)
+    }
+
+    @Test fun taskTitleEditIsSavedOrExplained() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        first.quickAdd("우유 사기") {}; first.quickAdd("빵 사기") {}; first.saved()
+        val before = first.localQuests.value
+        val results = mutableListOf<UiText?>()
+        first.editLocal(before.first().identity, "   ") { results += it }
+        first.editLocal(before.first().identity, "가".repeat(201)) { results += it }
+        assertEquals(List(2) { UiText.of(R.string.source_review_error_check_input) }, results)
+        first.editLocal(before.first().identity, " 통밀빵 사기 ") { results += it }; first.saved()
+        assertNull(results.last())
+        assertEquals(listOf("통밀빵 사기", "우유 사기"), disk.read().quests.map { it.title })
+        assertEquals(before.map { it.id }, disk.read().quests.map { it.id })
+    }
+
+    @Test fun deletingATaskKeepsTheOthersAndTheDraft() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        first.input("아직 쓰는 중")
+        first.quickAdd("우유 사기") {}; first.quickAdd("우유 사기") {}; first.saved()
+        val (keep, remove) = first.localQuests.value
+        var result: UiText? = UiText.of(R.string.source_review_busy)
+        first.deleteLocal(remove.identity) { result = it }; first.saved()
+        assertNull(result)
+        assertEquals(listOf(keep.id), disk.read().quests.map { it.id })
+        assertEquals("아직 쓰는 중", disk.read().review.input)
+    }
+
+    @Test fun taskLinkedToTheCurrentReviewIsLockedUntilANewSource() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); ready(first)
+        first.requestConfirmation(); first.saved(); first.publishConfirmed(); first.saved()
+        first.quickAdd("우유 사기") {}; first.saved()
+        val linked = first.localQuests.value.single { it.title == "초안 보내기" }.identity
+        assertEquals(1, first.localQuests.value.count { first.isLinkedToReview(it.identity) })
+        assertTrue(first.isLinkedToReview(linked))
+        val writes = disk.writes
+        val results = mutableListOf<UiText?>()
+        first.editLocal(linked, "변경") { results += it }
+        first.deleteLocal(linked) { results += it }; first.saved()
+        assertEquals(List(2) { UiText.of(R.string.hud_task_linked) }, results)
+        assertEquals(writes, disk.writes)
+        assertNull(first.state.value.error)
+        // Completion is not part of the published pair, so it stays free in both directions.
+        first.completeLocal(linked); first.undoCompleteLocal(linked) { results += it }; first.saved()
+        assertNull(results.last())
+        first.startNew(); first.saved()
+        assertFalse(first.isLinkedToReview(linked))
+        first.editLocal(linked, "변경") { results += it }; first.saved()
+        assertNull(results.last())
+    }
+
+    @Test fun blockedStorageReportsEveryRefusedChange() = run { disk ->
+        disk.failRead = true
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        val id = com.aruaru.questhud.model.QuestIdentity(com.aruaru.questhud.model.QuestSource.LOCAL, "missing")
+        val results = mutableListOf<UiText?>()
+        first.undoCompleteLocal(id) { results += it }
+        first.editLocal(id, "변경") { results += it }
+        first.deleteLocal(id) { results += it }
+        first.keepInput("원문") { results += it }
+        first.addAction("후보", "e") { results += it }
+        assertEquals(5, results.size)
+        assertTrue(results.all { it != null })
+    }
+
+    @Test fun changingATaskThatIsGoneIsNotReportedAsSaved() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        first.quickAdd("우유 사기") {}; first.saved()
+        val id = first.localQuests.value.single().identity
+        first.deleteLocal(id) {}; first.saved()
+        val results = mutableListOf<UiText?>()
+        first.editLocal(id, "변경") { results += it }
+        first.undoCompleteLocal(id) { results += it }; first.saved()
+        assertEquals(2, results.size)
+        assertTrue(results.all { it != null })
+    }
+
+    @Test fun keepingInputReportsFailureAndSavesWithoutTheTypingDelay() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        first.input("초안"); disk.failWrite = true
+        var result: UiText? = null
+        first.keepInput("초안 2") { result = it }; first.saved()
+        assertEquals(UiText.of(R.string.source_review_error_write_failed), result)
+        disk.failWrite = false
+        first.keepInput("초안 2") { result = it }; first.saved()
+        assertNull(result)
+        assertEquals("초안 2", disk.read().review.input)
+        assertFalse(first.state.value.storageError)
+    }
+
+    @Test fun reviewEditsReportWhetherTheyWereSaved() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        first.input("원문"); first.saved(); first.reviewText(); first.saved()
+        val source = first.state.value.session!!.utterances.single().id
+        val results = mutableListOf<UiText?>()
+        disk.failWrite = true
+        first.addAction("후보", source) { results += it }; first.saved()
+        first.editSource(source, "수정") { results += it }; first.saved()
+        assertEquals(List(2) { UiText.of(R.string.source_review_error_write_failed) }, results)
+        disk.failWrite = false
+        first.addAction("후보", source) { results += it }; first.saved()
+        val action = first.state.value.session!!.review!!.actionCandidates.single().id
+        first.editAction(action, "후보 2") { results += it }; first.saved()
+        first.editSource(source, "수정") { results += it }; first.saved()
+        assertEquals(List(3) { null }, results.drop(2))
+    }
+
+    @Test fun cleanupCountMatchesWhatCleanupRemoves() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); ready(first)
+        first.requestConfirmation(); first.saved(); first.publishConfirmed(); first.saved()
+        first.quickAdd("우유 사기") {}; first.quickAdd("빵 사기") {}; first.saved()
+        first.localQuests.value.filter { it.title != "빵 사기" }.forEach { first.completeLocal(it.identity) }; first.saved()
+        assertEquals(1, first.removableCompletedCount())
+        first.removeCompletedLocal(); first.saved()
+        assertEquals(0, first.removableCompletedCount())
+        assertEquals(setOf("초안 보내기", "빵 사기"), disk.read().quests.map { it.title }.toSet())
+    }
+
+    @Test fun failedVoiceCaptureOpensForReview() = run { disk ->
+        val first = SourceReviewWorkspace(disk, this); first.saved()
+        val failed = newScriptedConversation().start(10).appendNextScriptedUtterance(20)
+            .fail("stopped", ConversationErrorSeverity.FATAL)
+        first.reviewCapture(failed.stopAfterError(5)); first.saved()
+        assertEquals(1, disk.read().review.session?.utterances?.size)
+    }
+
     @Test fun pendingConfirmationIsNeverRestoredAsWritePermission() = run { disk ->
         val first = SourceReviewWorkspace(disk, this); ready(first)
         first.requestConfirmation(); first.saved()

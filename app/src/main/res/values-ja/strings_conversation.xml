@@ -89,6 +89,8 @@
     <string name="conversation_live_ended">音声入力を終了しました。</string>
     <string name="conversation_source_review_cta">原文を確認してタスクを作成</string>
     <string name="conversation_live_error_title">音声入力を続行できません。</string>
+    <string name="conversation_live_error_review">ここまでの原文を確認</string>
+    <string name="conversation_live_limit">1回に扱える%1$d件の発話に達しました。入力を終了して原文を確認し、続きは新しい会話で行ってください。</string>
     <string name="conversation_live_preparing">音声入力を準備しています。</string>
     <string name="conversation_source_final">原文確定</string>
     <string name="conversation_source_provisional">認識中 · 暫定</string>
@@ -143,7 +145,6 @@
     <string name="conversation_due_unset">未設定</string>
     <string name="conversation_speech_capability_unknown">音声認識の機能を確認できません。</string>
     <string name="conversation_speech_unsupported">この端末では音声認識を使用できません。</string>
-    <string name="conversation_speech_invalid_timing">音声認識結果の時間情報が正しくありません。</string>
     <string name="conversation_speech_failed">音声認識中にエラーが発生しました。</string>
     <string name="conversation_speech_scripted_only">このテスト環境では端末のマイクを使用しません。</string>
     <string name="conversation_speech_disclosure_on_device">端末のオンデバイス音声認識を使用します。認識用の音声はリモートサーバーに送信されません。</string>

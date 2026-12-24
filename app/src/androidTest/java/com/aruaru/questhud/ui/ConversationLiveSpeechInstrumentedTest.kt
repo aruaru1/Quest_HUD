@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.platform.app.InstrumentationRegistry
 import com.aruaru.questhud.R
 import com.aruaru.questhud.conversation.ConversationModeCoordinator
+import com.aruaru.questhud.conversation.ConversationSession
 import com.aruaru.questhud.conversation.ConversationSpeechEnvironment
 import com.aruaru.questhud.conversation.ProcessingLocation
 import com.aruaru.questhud.conversation.RecognitionCapability
@@ -330,6 +331,47 @@ class ConversationLiveSpeechInstrumentedTest {
         }
         composeRule.onNodeWithText(string(R.string.conversation_mic_complete)).assertIsDisplayed()
         composeRule.onNodeWithText("遅い結果").assertDoesNotExist()
+    }
+
+    @Test
+    fun fatalSpeechErrorStillOpensTheConfirmedSourceForReview() {
+        val workspace = SourceReviewWorkspace { _, actions -> actions.size }
+        composeRule.runOnIdle { sourceWorkspace.value = workspace }
+        val open = string(R.string.source_review_open_capture)
+        composeRule.onNodeWithTag("source_content").performScrollToNode(hasText(open))
+        composeRule.onNodeWithText(open).performClick()
+        startLiveCapture()
+        composeRule.runOnIdle {
+            val now = System.currentTimeMillis()
+            recognizer.emit(TranscriptEvent.Final("明日確認します", now, now + 1L))
+        }
+        clickLiveControl("listen_next_utterance")
+        composeRule.runOnIdle { recognizer.emit(TranscriptEvent.FatalError("stopped")) }
+
+        clickLiveControl("live_error_review")
+
+        composeRule.runOnIdle {
+            assertEquals("明日確認します", workspace.state.value.session?.utterances?.single()?.transcript)
+        }
+        composeRule.onNodeWithTag("source_content").assertIsDisplayed()
+    }
+
+    @Test
+    fun utteranceLimitReplacesTheNextButtonWithGuidance() {
+        startLiveCapture()
+        repeat(ConversationSession.MAX_UTTERANCES) { index ->
+            if (index > 0) clickLiveControl("listen_next_utterance")
+            composeRule.runOnIdle {
+                val now = System.currentTimeMillis()
+                recognizer.emit(TranscriptEvent.Final("文$index", now, now))
+            }
+        }
+
+        composeRule.onNodeWithTag("live_conversation_content").performScrollToNode(hasTestTag("live_limit"))
+        composeRule.onNodeWithTag("live_limit").assertIsDisplayed()
+        composeRule.onNodeWithTag("listen_next_utterance").assertDoesNotExist()
+        clickLiveControl("live_finish")
+        composeRule.onNodeWithText(string(R.string.conversation_finish_title)).assertIsDisplayed()
     }
 
     private fun startLiveCapture() {

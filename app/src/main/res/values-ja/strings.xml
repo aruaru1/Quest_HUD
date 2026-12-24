@@ -108,6 +108,15 @@
     <string name="hud_reader_short">リーダー</string>
     <string name="hud_add_task_save">保存</string>
     <string name="hud_add_task_hint">この端末に保存 · 今日のタスクに追加</string>
+    <string name="hud_undo">元に戻す</string>
+    <string name="hud_task_edit">編集</string>
+    <string name="hud_task_edit_title">タスクを編集</string>
+    <string name="hud_task_edit_hint">この端末に保存</string>
+    <string name="hud_task_edit_description">%1$sを編集</string>
+    <string name="hud_task_delete">削除</string>
+    <string name="hud_task_delete_confirm">このタスクを削除しますか？元に戻せません。</string>
+    <string name="hud_task_linked">登録済みの現在の原文につながるタスクです。原文画面で新しい原文を始めると、編集や削除ができます。</string>
+    <string name="hud_task_missing">このタスクはもうありません。</string>
     <string name="hud_create_tasks_from_source">原文からタスクを作成</string>
     <string name="hud_open_reader">リーダー · 既存機能</string>
     <string name="hud_task_list_filter">タスクリスト · %1$s</string>

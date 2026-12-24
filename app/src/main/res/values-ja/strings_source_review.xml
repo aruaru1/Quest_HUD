@@ -6,8 +6,10 @@
     <string name="source_review_recovery_text">原文とローカルクエストのファイルを空の内容に置き換えます。元に戻せません。新しいバージョンのファイルの可能性があるため、先にアプリの更新と再読み込みを確認してください。</string>
     <string name="source_review_recovery_confirm">保存ファイルを初期化</string>
 
-    <string name="source_review_cleanup_title">以前のレビューの完了済みクエストを削除しますか？</string>
-    <string name="source_review_cleanup_text">現在の原文から追加したクエストは残ります。以前のレビューの完了済みクエストだけを削除し、元に戻せません。</string>
+    <plurals name="source_review_cleanup_title">
+        <item quantity="other">完了済みクエスト%d件を削除しますか？</item>
+    </plurals>
+    <string name="source_review_cleanup_text">自分で追加したクエストと以前の原文から作ったクエストのうち、完了済みのものを削除します。現在の原文につながるクエストは残ります。元に戻せません。</string>
     <string name="source_review_cleanup_confirm">完了済みクエストを整理</string>
 
     <string name="source_review_new_title">現在の原文を削除して新しく始めますか？</string>
@@ -22,6 +24,9 @@
     <string name="source_review_discard_text">原文とレビューは端末に保存され、アプリを閉じても残ります。現在の原文を削除すると元に戻せません。追加したクエストは残ります。</string>
     <string name="source_review_discard_keep">残してクエストへ</string>
     <string name="source_review_discard_delete">削除して終了</string>
+    <string name="source_review_discard_unsaved">最後の入力を保存できませんでした</string>
+    <string name="source_review_discard_leave_unsaved">保存せずに終了</string>
+    <string name="source_review_discard_candidate">まだ追加していないタスクの入力は残りません。</string>
 
     <string name="source_review_edit_source_title">原文を編集</string>
     <string name="source_review_edit_action_title">タスクを編集</string>
@@ -80,7 +85,7 @@
     <string name="source_review_followup_note">Google ToDo リスト・カレンダーへの新規登録と翻訳は今後対応予定です。</string>
 
     <string name="source_review_retention_count">%1$d/1,000件のローカルクエストを保存中</string>
-    <string name="source_review_cleanup_button">以前のレビューの完了済みクエストを整理</string>
+    <string name="source_review_cleanup_button">完了済みクエストを整理（%1$d件）</string>
     <string name="source_review_retention_note">現在の原文・レビュー1件とローカルクエストを端末に保存します。自動バックアップはありません。アプリの削除やデータ消去で削除されます。</string>
     <string name="source_review_delete_all_button">ローカルの保存内容をすべて削除</string>
     <string name="source_review_back">クエストに戻る</string>

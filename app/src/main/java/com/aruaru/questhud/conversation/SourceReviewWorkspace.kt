@@ -5,6 +5,7 @@ import com.aruaru.questhud.data.LocalWorkspaceStorage
 import com.aruaru.questhud.data.LocalWorkspaceCodec
 import com.aruaru.questhud.data.localQuestCandidates
 import com.aruaru.questhud.data.quickLocalQuest
+import com.aruaru.questhud.model.Quest
 import com.aruaru.questhud.model.QuestIdentity
 import com.aruaru.questhud.model.identity
 import com.aruaru.questhud.R
@@ -113,6 +114,20 @@ class SourceReviewWorkspace private constructor(
         update { if (it.review.session == null) it.copy(review = SourceReviewState(input = text)) else it }
     }
 
+    /** Saves [text] now, so the caller can leave the editor once [onResult] gets null. */
+    fun keepInput(text: String, onResult: (UiText?) -> Unit) {
+        if (!blocked && text.length <= 4000) {
+            inputJob?.cancel(); inputJob = null
+            pendingInput = null
+            lastQueuedInput = text
+            inputError = null
+        }
+        update(onResult) {
+            require(text.length <= 4000)
+            if (it.review.session == null) it.copy(review = SourceReviewState(input = text)) else it
+        }
+    }
+
     /** Only the explicitly confirmed recovery action may overwrite an unreadable file. */
     fun resetUnreadableStorage() {
         val owner = scope ?: return
@@ -160,10 +175,14 @@ class SourceReviewWorkspace private constructor(
         }
     }
 
-    fun editSource(id: String, text: String) = change { it.editSourceTranscript(id, text) }
-    fun addAction(text: String, evidenceId: String) = change { it.addSourceAction(UUID.randomUUID().toString(), text, listOf(evidenceId)) }
-    fun editAction(id: String, text: String) = change { it.editActionCandidateText(id, text) }
-    fun decide(id: String, accept: Boolean) = change {
+    // [onResult] gets null once the change is saved, so the caller can keep the typed text until then.
+    fun editSource(id: String, text: String, onResult: (UiText?) -> Unit = {}) =
+        change(onResult) { it.editSourceTranscript(id, text) }
+    fun addAction(text: String, evidenceId: String, onResult: (UiText?) -> Unit = {}) =
+        change(onResult) { it.addSourceAction(UUID.randomUUID().toString(), text, listOf(evidenceId)) }
+    fun editAction(id: String, text: String, onResult: (UiText?) -> Unit = {}) =
+        change(onResult) { it.editActionCandidateText(id, text) }
+    fun decide(id: String, accept: Boolean) = change({}) {
         it.reviewAction(id, if (accept) CandidateStatus.ACCEPTED else CandidateStatus.DISMISSED, if (accept) CandidateTarget.QUEST else null)
     }
 
@@ -201,10 +220,6 @@ class SourceReviewWorkspace private constructor(
      * the task is on disk, or the reason it was not saved, so the caller can keep the typed text.
      */
     fun quickAdd(title: String, onResult: (UiText?) -> Unit) {
-        if (blocked) {
-            onResult(UiText.of(R.string.source_review_error_write_failed))
-            return
-        }
         val quest = try { quickLocalQuest(UUID.randomUUID().toString(), title.trim()) } catch (_: IllegalArgumentException) {
             onResult(UiText.of(R.string.source_review_error_check_input))
             return
@@ -213,49 +228,90 @@ class SourceReviewWorkspace private constructor(
             onResult(UiText.of(R.string.source_review_error_quest_limit))
             return
         }
-        update(onDone = {
-            onResult(if (snapshot.quests.any { it.id == quest.id }) null
-                else snapshot.review.error ?: UiText.of(R.string.source_review_error_write_failed))
-        }) { current -> current.copy(quests = listOf(quest) + current.quests) }
+        update(onResult) { current -> current.copy(quests = listOf(quest) + current.quests) }
     }
 
-    fun completeLocal(identity: QuestIdentity) = update { current ->
-        current.copy(quests = current.quests.map { if (it.identity == identity) it.copy(completed = true) else it })
+    fun completeLocal(identity: QuestIdentity) = changeQuest(identity) { it.copy(completed = true) }
+
+    fun undoCompleteLocal(identity: QuestIdentity, onResult: (UiText?) -> Unit) =
+        changeQuest(identity, onResult) { it.copy(completed = false) }
+
+    fun editLocal(identity: QuestIdentity, title: String, onResult: (UiText?) -> Unit) {
+        val text = title.trim()
+        when {
+            text.isEmpty() || text.length > ConversationSession.MAX_ACTION_TEXT_LENGTH ->
+                onResult(UiText.of(R.string.source_review_error_check_input))
+            isLinkedToReview(identity) -> onResult(UiText.of(R.string.hud_task_linked))
+            else -> changeQuest(identity, onResult) { it.copy(title = text) }
+        }
     }
 
-    fun removeCompletedLocal() = update { current ->
-        val protectedIds = current.review.session?.takeIf { current.review.publishedCount != null }
+    fun deleteLocal(identity: QuestIdentity, onResult: (UiText?) -> Unit) {
+        if (isLinkedToReview(identity)) onResult(UiText.of(R.string.hud_task_linked))
+        else changeQuest(identity, onResult) { null }
+    }
+
+    /**
+     * The registered review and its quests are stored as one consistent pair, so those quests keep
+     * their title and stay present until the user starts a new source.
+     */
+    fun isLinkedToReview(identity: QuestIdentity): Boolean = identity.id in linkedQuestIds(snapshot)
+
+    /** How many quests [removeCompletedLocal] would delete now. */
+    fun removableCompletedCount(): Int = snapshot.quests.size - withoutRemovableCompleted(snapshot).size
+
+    fun removeCompletedLocal() = update { it.copy(quests = withoutRemovableCompleted(it)) }
+
+    private fun withoutRemovableCompleted(current: LocalWorkspaceSnapshot): List<Quest> {
+        val linkedIds = linkedQuestIds(current)
+        return current.quests.filterNot { it.completed && it.id !in linkedIds }
+    }
+
+    private fun linkedQuestIds(current: LocalWorkspaceSnapshot): Set<String> =
+        current.review.session?.takeIf { current.review.publishedCount != null }
             ?.let { localQuestCandidates(it.id, it.approvedExports()).map { quest -> quest.id }.toSet() }.orEmpty()
-        current.copy(quests = current.quests.filterNot { it.completed && it.id !in protectedIds })
-    }
+
+    /** [transform] returns null to delete the quest. */
+    private fun changeQuest(identity: QuestIdentity, onResult: (UiText?) -> Unit = {}, transform: (Quest) -> Quest?) =
+        update(onResult) { current ->
+            if (current.quests.none { it.identity == identity }) reject(R.string.hud_task_missing)
+            current.copy(quests = current.quests.mapNotNull { if (it.identity == identity) transform(it) else it })
+        }
 
     /** Explicit device-local deletion, including review and all user-created quests. */
     fun deleteAllLocal() = update { inputError = null; lastQueuedInput = ""; LocalWorkspaceSnapshot() }
 
-    private fun change(transform: (ConversationSession) -> ConversationSession) = review { current ->
+    private fun change(onResult: (UiText?) -> Unit, transform: (ConversationSession) -> ConversationSession) = review(onResult) { current ->
         if (current.publishedCount != null) reject(R.string.source_review_error_published_locked)
         current.copy(session = transform(requireNotNull(current.session)), confirmationRevision = null, error = null)
     }
 
-    private fun review(transform: (SourceReviewState) -> SourceReviewState) = update { it.copy(review = transform(it.review)) }
+    private fun review(onResult: (UiText?) -> Unit = {}, transform: (SourceReviewState) -> SourceReviewState) =
+        update(onResult) { it.copy(review = transform(it.review)) }
 
-    private fun update(onDone: () -> Unit = {}, transform: (LocalWorkspaceSnapshot) -> LocalWorkspaceSnapshot) {
+    /** [onResult] is always called once: null after a commit, otherwise the reason nothing was saved. */
+    private fun update(onResult: (UiText?) -> Unit = {}, transform: (LocalWorkspaceSnapshot) -> LocalWorkspaceSnapshot) {
+        val notSaved = UiText.of(R.string.source_review_error_write_failed)
         if (scope == null) {
-            applyMemory(transform)
-            onDone()
+            onResult(if (applyMemory(transform)) null else snapshot.review.error ?: notSaved)
             return
         }
-        if (blocked) return
+        if (blocked) {
+            onResult(notSaved)
+            return
+        }
         pending++
         mutableState.value = state.value.copy(busy = true)
         scope.launch {
             mutex.withLock {
+                var committed = false
                 try {
                     if (blocked) return@withLock
                     val next = transform(snapshot).let { it.copy(review = it.review.copy(error = null, busy = false, storageBlocked = false, storageError = false)) }
                     // A commit cannot be cancelled between disk success and updating authoritative memory.
                     withContext(NonCancellable + Dispatchers.IO) { requireNotNull(storage).write(next) }
                     snapshot = next
+                    committed = true
                 } catch (error: IllegalArgumentException) {
                     fail(error.toUiText(R.string.source_review_error_check_input))
                 } catch (error: IllegalStateException) {
@@ -269,17 +325,19 @@ class SourceReviewWorkspace private constructor(
                 } finally {
                     pending--
                     expose()
-                    onDone()
+                    onResult(if (committed) null else snapshot.review.error ?: notSaved)
                 }
             }
         }
     }
 
-    private fun applyMemory(transform: (LocalWorkspaceSnapshot) -> LocalWorkspaceSnapshot) {
-        try { snapshot = transform(snapshot) } catch (error: IllegalArgumentException) {
+    private fun applyMemory(transform: (LocalWorkspaceSnapshot) -> LocalWorkspaceSnapshot): Boolean {
+        var applied = false
+        try { snapshot = transform(snapshot); applied = true } catch (error: IllegalArgumentException) {
             fail(error.toUiText(null))
         } catch (error: IllegalStateException) { fail(error.toUiText(null)) }
         expose()
+        return applied
     }
 
     /** Localized rejections keep their resource; validation details from conversation-core stay raw. */

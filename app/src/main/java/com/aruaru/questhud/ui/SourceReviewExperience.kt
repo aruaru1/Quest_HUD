@@ -52,7 +52,7 @@ private fun SourceReviewContent(
     var captureToConfirm by remember { mutableStateOf<ConversationSession?>(null) }
     var editing by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var editText by remember { mutableStateOf("") }
-    var candidateText by remember { mutableStateOf("") }
+    var candidateText by remember(state.session?.id) { mutableStateOf("") }
     var evidenceId by remember(state.session?.id) { mutableStateOf(state.session?.utterances?.singleOrNull()?.id) }
     var draftInput by remember(workspace) { mutableStateOf<String?>(null) }
     var showNew by remember { mutableStateOf(false) }
@@ -61,6 +61,8 @@ private fun SourceReviewContent(
     val localQuests by workspace.localQuests.collectAsState()
     var showDeleteAll by remember { mutableStateOf(false) }
     var showDiscard by remember { mutableStateOf(false) }
+    var keepFailed by remember { mutableStateOf(false) }
+    val removableCount = remember(state, localQuests) { workspace.removableCompletedCount() }
     val session = state.session
     val locked = state.publishedCount != null
     val available = !state.busy && !state.storageBlocked
@@ -71,7 +73,7 @@ private fun SourceReviewContent(
         confirmButton = { TextButton(enabled = !state.busy, onClick = { workspace.resetUnreadableStorage(); draftInput = null; showRecovery = false }) { Text(stringResource(R.string.source_review_recovery_confirm)) } },
         dismissButton = { TextButton(onClick = { showRecovery = false }) { Text(stringResource(R.string.source_review_cancel)) } })
     if (showCleanup) AlertDialog(onDismissRequest = { showCleanup = false },
-        title = { Text(stringResource(R.string.source_review_cleanup_title)) },
+        title = { Text(pluralStringResource(R.plurals.source_review_cleanup_title, removableCount, removableCount)) },
         text = { Text(stringResource(R.string.source_review_cleanup_text)) },
         confirmButton = { TextButton(enabled = available, onClick = { workspace.removeCompletedLocal(); showCleanup = false }) { Text(stringResource(R.string.source_review_cleanup_confirm)) } },
         dismissButton = { TextButton(onClick = { showCleanup = false }) { Text(stringResource(R.string.source_review_cancel)) } })
@@ -110,28 +112,43 @@ private fun SourceReviewContent(
         return
     }
     fun leave() {
-        if (session != null && !locked || state.input.isNotBlank()) showDiscard = true else onClose()
+        keepFailed = false
+        val unsaved = state.input.isNotBlank() || workspace.hasInputDraft || !draftInput.isNullOrBlank()
+        if (session != null && !locked || unsaved) showDiscard = true else onClose()
     }
     BackHandler { leave() }
     if (showDiscard) AlertDialog(
         onDismissRequest = { showDiscard = false },
-        title = { Text(stringResource(R.string.source_review_discard_title)) },
-        text = { Text(stringResource(R.string.source_review_discard_text)) },
-        confirmButton = { TextButton(onClick = { showDiscard = false; onClose() }) { Text(stringResource(R.string.source_review_discard_keep)) } },
-        dismissButton = { TextButton(enabled = available, onClick = { workspace.startNew(); showDiscard = false; onClose() }) { Text(stringResource(R.string.source_review_discard_delete)) } },
+        title = { Text(stringResource(if (keepFailed) R.string.source_review_discard_unsaved else R.string.source_review_discard_title)) },
+        text = {
+            val body = if (keepFailed) state.error?.asString() ?: stringResource(R.string.source_review_error_write_failed)
+                else stringResource(R.string.source_review_discard_text)
+            Text(if (!locked && candidateText.isNotBlank()) body + "\n\n" + stringResource(R.string.source_review_discard_candidate) else body)
+        },
+        // Leaves only after the latest text is on disk; a failure keeps the editor and its text.
+        confirmButton = { TextButton(enabled = !state.busy || workspace.hasInputDraft, modifier = Modifier.testTag("source_keep"), onClick = {
+            workspace.keepInput(draftInput ?: state.input) { error ->
+                if (error == null) { showDiscard = false; onClose() } else keepFailed = true
+            }
+        }) { Text(stringResource(if (keepFailed) R.string.source_review_retry_save else R.string.source_review_discard_keep)) } },
+        dismissButton = {
+            if (keepFailed) TextButton(modifier = Modifier.testTag("source_leave_unsaved"), onClick = { showDiscard = false; onClose() }) { Text(stringResource(R.string.source_review_discard_leave_unsaved)) }
+            else TextButton(enabled = available, onClick = { workspace.startNew(); showDiscard = false; onClose() }) { Text(stringResource(R.string.source_review_discard_delete)) }
+        },
     )
     editing?.let { selected ->
         val limit = if (selected.first) ConversationSession.MAX_SOURCE_TEXT_LENGTH else ConversationSession.MAX_ACTION_TEXT_LENGTH
         val error = reviewEditError(editText, limit)
-        AlertDialog(onDismissRequest = { editing = null }, title = { Text(if (selected.first) stringResource(R.string.source_review_edit_source_title) else stringResource(R.string.source_review_edit_action_title)) },
-            text = { OutlinedTextField(editText, { editText = it }, isError = error != null,
-                supportingText = { error?.let { Text(it.asString()) } }, maxLines = 6,
+        AlertDialog(onDismissRequest = { if (!state.busy) editing = null }, title = { Text(if (selected.first) stringResource(R.string.source_review_edit_source_title) else stringResource(R.string.source_review_edit_action_title)) },
+            text = { OutlinedTextField(editText, { editText = it }, isError = error != null || state.error != null,
+                supportingText = { (error ?: state.error)?.let { Text(it.asString()) } }, maxLines = 6,
                 label = { Text(stringResource(R.string.source_review_edit_hint)) }, modifier = Modifier.testTag("source_edit_field")) },
             confirmButton = { TextButton(enabled = available && error == null, onClick = {
-                if (selected.first) workspace.editSource(selected.second, editText) else workspace.editAction(selected.second, editText)
-                editing = null
+                val onSaved: (UiText?) -> Unit = { if (it == null) editing = null }
+                if (selected.first) workspace.editSource(selected.second, editText, onSaved)
+                else workspace.editAction(selected.second, editText, onSaved)
             }) { Text(stringResource(R.string.source_review_edit_apply)) } },
-            dismissButton = { TextButton(enabled = available, onClick = { editing = null }) { Text(stringResource(R.string.source_review_cancel)) } })
+            dismissButton = { TextButton(enabled = !state.busy, onClick = { editing = null }) { Text(stringResource(R.string.source_review_cancel)) } })
     }
     if (state.confirmationRevision != null && session != null) {
         val accepted = session.review!!.actionCandidates.filter { it.status == CandidateStatus.ACCEPTED }
@@ -204,7 +221,10 @@ private fun SourceReviewContent(
                     isError = candidateText.isNotEmpty() && error != null, maxLines = 6,
                     supportingText = { if (candidateText.isNotEmpty() && error != null) Text(error.asString()) },
                     label = { Text(stringResource(R.string.source_review_candidate_label)) }, colors = reviewFieldColors(), modifier = Modifier.fillMaxWidth().testTag("source_action_input"))
-                Button(onClick = { workspace.addAction(candidateText, requireNotNull(evidenceId)); candidateText = "" },
+                Button(onClick = {
+                        val sent = candidateText
+                        workspace.addAction(sent, requireNotNull(evidenceId)) { if (it == null && candidateText == sent) candidateText = "" }
+                    },
                     enabled = available && evidenceId != null && error == null && session.review!!.actionCandidates.size < 20,
                     modifier = Modifier.fillMaxWidth().testTag("source_add_candidate")) { Text(stringResource(R.string.source_review_add_candidate)) }
             }
@@ -245,7 +265,7 @@ private fun SourceReviewContent(
         }
         item(key = "retention") {
             Text(stringResource(R.string.source_review_retention_count, localQuests.size), color = ReviewMuted, fontSize = 12.sp)
-            TextButton(enabled = available && localQuests.any { it.completed }, onClick = { showCleanup = true }) { Text(stringResource(R.string.source_review_cleanup_button)) }
+            TextButton(enabled = available && removableCount > 0, onClick = { showCleanup = true }) { Text(stringResource(R.string.source_review_cleanup_button, removableCount)) }
             Text(stringResource(R.string.source_review_retention_note), color = ReviewMuted, fontSize = 12.sp)
             TextButton(enabled = available, onClick = { showDeleteAll = true }) { Text(stringResource(R.string.source_review_delete_all_button)) }
         }

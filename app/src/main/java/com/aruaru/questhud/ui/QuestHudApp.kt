@@ -1141,20 +1141,9 @@ private fun TaskTitlePanel(
     BackHandler { if (saving) Unit else if (confirmDelete) confirmDelete = false else onDismiss() }
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
     TaskPanelFrame(tag, heading, modifier) {
-        OutlinedTextField(
-            value = title,
-            onValueChange = { title = it; saveError = null },
-            enabled = !saving && !confirmDelete,
-            singleLine = true,
-            isError = shownError != null,
-            label = { Text(stringResource(R.string.source_review_candidate_label)) },
-            supportingText = { Text(shownError?.asString() ?: hint) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { save() }),
-            colors = reviewFieldColors(),
-            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).testTag("${tag}_input"),
-        )
         if (confirmDelete && onDelete != null) {
+            // The saved title, readable: a disabled field is almost black on this panel.
+            Text(initialTitle, color = Color.White, fontSize = 16.sp, modifier = Modifier.testTag("${tag}_delete_title"))
             Text(stringResource(R.string.hud_task_delete_confirm), color = Color.White, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { confirmDelete = false }, enabled = !saving, modifier = Modifier.weight(1f)) {
@@ -1168,6 +1157,19 @@ private fun TaskTitlePanel(
                 ) { Text(stringResource(R.string.hud_task_delete), fontSize = 13.sp) }
             }
         } else {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it; saveError = null },
+                enabled = !saving,
+                singleLine = true,
+                isError = shownError != null,
+                label = { Text(stringResource(R.string.source_review_candidate_label)) },
+                supportingText = { Text(shownError?.asString() ?: hint) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { save() }),
+                colors = reviewFieldColors(),
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).testTag("${tag}_input"),
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.source_review_cancel), color = Color.White, fontSize = 13.sp)

@@ -97,6 +97,7 @@ class InputProtectionInstrumentedTest {
 
         composeRule.onNodeWithTag("quest_edit_$id").performScrollTo().performClick()
         composeRule.onNodeWithTag("hud_edit_task_delete").performClick()
+        composeRule.onNodeWithTag("hud_edit_task_delete_title").assertIsDisplayed()
         assertEquals(1, disk.snapshot.quests.size)
         composeRule.onNodeWithTag("hud_edit_task_delete_confirm").performClick(); awaitLocalSave(workspace)
         composeRule.onNodeWithTag("hud_edit_task_panel").assertDoesNotExist()
